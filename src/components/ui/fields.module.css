@@ -1,0 +1,513 @@
+.form {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  justify-items: start;
+}
+
+.field,
+.group {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--field-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.field label,
+.group legend {
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.input {
+  composes: control from "./control.module.css";
+}
+
+.passwordWrap {
+  composes: control from "./control.module.css";
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 6px;
+}
+
+.passwordInput {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--field-height, var(--control-height)) - 2px);
+  padding: var(--field-padding-y, 6px) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+.revealBtn {
+  --icon-size: 18px;
+  --tip-left: auto;
+  --tip-right: 0;
+  --tip-x: 0;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--field-height, var(--control-height)) - 8px);
+  height: calc(var(--field-height, var(--control-height)) - 8px);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .revealBtn::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((var(--field-height, var(--control-height)) - 8px - var(--touch-size)) / 2));
+  }
+}
+
+.revealBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .revealBtn:enabled:hover {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+}
+
+.field textarea {
+  resize: vertical;
+  padding: var(--field-padding-y, 8px) var(--field-padding-x, var(--control-padding));
+  min-height: 80px;
+  max-height: 280px;
+}
+
+@media (max-width: 48rem) {
+  .field textarea {
+    min-height: 88px;
+  }
+}
+
+.field :is(input, textarea)::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field [aria-invalid="true"],
+.passwordWrap:has([aria-invalid="true"]) {
+  border-color: var(--color-danger);
+  caret-color: var(--color-danger);
+}
+
+.field [role="alert"] {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.group > div {
+  display: flex;
+  gap: 4px 20px;
+  flex-wrap: wrap;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  font-size: var(--control-font);
+  cursor: pointer;
+  user-select: none;
+}
+
+.choice[data-hide-label] {
+  gap: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.choiceLabel {
+  line-height: var(--leading-control);
+}
+
+.choice input:not(.toggleInput) {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+  margin: 0;
+  background: var(--color-surface);
+  border: 0;
+  box-shadow: inset 0 0 0 1.5px var(--color-control-border);
+  border-radius: 5px;
+  cursor: inherit;
+}
+
+.choice:has(:disabled) {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+}
+
+.check svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--color-on-action);
+  pointer-events: none;
+  transform: scale(0.5);
+  opacity: 0;
+}
+
+.choice input[type="radio"] {
+  border-radius: 50%;
+}
+
+.choice input[type="radio"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--color-on-action);
+  width: 8px;
+  height: 8px;
+  transform: scale(0);
+}
+
+.choice input:not(.toggleInput):checked {
+  background: var(--color-action);
+  box-shadow: none;
+}
+
+.choice input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+
+.check input:checked + svg {
+  transform: scale(1);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .choice:hover input:not(.toggleInput):enabled:not(:checked) {
+    box-shadow: inset 0 0 0 1.5px var(--color-action-edge);
+  }
+}
+
+/* Tactile draggable Switch (borderless exact-integer centering on all 4 sides) */
+.toggleWrap {
+  --track-pad: 3px;
+  --track-w: 40px;
+  --track-h: 22px;
+  --thumb-size: 16px;
+  --thumb-travel: 18px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--track-w);
+  height: var(--track-h);
+  border-radius: var(--radius-round);
+  background: var(--track-bg);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--track-shadow);
+  touch-action: pan-y;
+}
+
+.choice[data-size="lg"] .toggleWrap {
+  --track-w: 44px;
+  --track-h: 24px;
+  --thumb-size: 18px;
+  --thumb-travel: 20px;
+}
+
+.toggleWrap[data-checked] {
+  background: var(--color-action);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.toggleWrap[data-disabled] {
+  opacity: 0.5;
+}
+
+.toggleInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.toggleWrap:has(.toggleInput:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
+}
+
+.toggleThumb {
+  position: absolute;
+  top: var(--track-pad);
+  left: var(--track-pad);
+  pointer-events: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border-radius: var(--radius-round);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transform: translate3d(calc(var(--switch-progress, 0) * var(--thumb-travel)), 0, 0);
+  transform-origin: center;
+}
+
+.toggleWrap[data-dragging] .toggleThumb,
+.toggleWrap[data-pressed]:not([data-disabled]) .toggleThumb {
+  width: calc(var(--thumb-size) + 3px);
+  transform: translate3d(
+    calc(var(--switch-progress, 0) * (var(--thumb-travel) - 3px)),
+    0,
+    0
+  );
+}
+
+/* Tactile draggable SegmentedControl (dark: subtle specular depth, light: sky-blue accent) */
+.segments {
+  display: inline-grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  isolation: isolate;
+  position: relative;
+  max-width: 100%;
+  --inset: 3px;
+  padding: var(--inset);
+  background: var(--track-bg);
+  border: 1px solid var(--track-border);
+  box-shadow: var(--track-shadow);
+  border-radius: var(--radius-round);
+  font-size: var(--control-font);
+  line-height: var(--leading-control);
+  font-weight: 500;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.segmentThumb {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  inset: var(--inset) auto var(--inset) var(--inset);
+  width: calc((100% - 2 * var(--inset)) / var(--count));
+  transform: translate3d(calc(var(--selected, 0) * 100%), 0, 0);
+  border-radius: var(--radius-round);
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  box-shadow: var(--pill-shadow);
+}
+
+.segments[data-dragging] .segmentThumb {
+  cursor: grabbing;
+}
+
+.segments label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: max(36px, calc(var(--control-height) + 2px));
+  height: calc(var(--control-height) - 2 * var(--inset) - 2px);
+  padding: 0 12px;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.segments[data-size="sm"] label {
+  font-size: 0.8125rem;
+  padding: 0 10px;
+}
+
+.segments label[data-tip] {
+  min-width: calc(var(--control-height) + 2px);
+  padding-inline: 8px;
+}
+
+.segments[data-size="lg"] label {
+  padding: 0 16px;
+}
+
+.segments :where(input) {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+@media (hover: hover) {
+  .segments label:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (pointer: coarse) {
+  .segments label::before {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--touch-size)) / 2));
+    inset-inline: 0;
+  }
+}
+
+.segments label[data-active] {
+  color: var(--pill-color);
+  font-weight: var(--weight-emphasis);
+}
+
+.segments label[data-active] svg {
+  color: var(--pill-icon);
+}
+
+.segments label:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.segments[data-full="true"] {
+  display: grid;
+  width: 100%;
+}
+
+.segments[data-full="true"] label {
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .segmentThumb {
+    transition: transform var(--motion-slide) var(--motion-ease);
+  }
+  .segments[data-dragging] .segmentThumb {
+    transition: none;
+  }
+  .toggleWrap {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      box-shadow var(--motion-fast) var(--motion-ease);
+  }
+  .toggleThumb {
+    transition:
+      transform var(--motion-slide) var(--motion-ease),
+      width var(--motion-fast) var(--motion-ease);
+  }
+  .toggleWrap[data-dragging] .toggleThumb {
+    transition: width var(--motion-fast) var(--motion-ease);
+  }
+  .choice input:not(.toggleInput) {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      box-shadow var(--motion-fast) var(--motion-ease),
+      transform var(--motion-fast) var(--motion-ease);
+  }
+  .choice:active input:not(.toggleInput):enabled {
+    transform: scale(0.92);
+  }
+  .choice input[type="radio"]::before {
+    transition: transform 200ms var(--motion-ease);
+  }
+  .check svg {
+    transition:
+      transform 180ms var(--motion-ease),
+      opacity 140ms var(--motion-ease);
+  }
+  .segments label {
+    transition: color var(--motion-fast) var(--motion-ease);
+  }
+}
+
+@media (forced-colors: active) {
+  .choice input:not(.toggleInput):checked,
+  .segments label[data-active] {
+    outline: 2px solid Highlight;
+  }
+  .choice input:not(.toggleInput):checked {
+    background: Highlight;
+  }
+  .toggleThumb {
+    background: CanvasText;
+  }
+}
+
+.field[data-layout="inline"] {
+  grid-template-columns: var(--field-label-width, 4.5rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+}
+
+.field[data-layout="inline"]:has(textarea) {
+  align-items: start;
+}
+
+.field[data-layout="inline"] > label {
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.field[data-layout="inline"]:has(textarea) > label {
+  padding-top: 6px;
+}
+
+.field[data-layout="inline"] > [role="alert"] {
+  grid-column: 2;
+}

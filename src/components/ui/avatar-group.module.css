@@ -1,0 +1,106 @@
+.group {
+  display: inline-flex;
+  align-items: center;
+  isolation: isolate;
+  --stack-overlap: -12px;
+}
+
+.group[data-size="sm"] {
+  --stack-overlap: -11px;
+}
+
+.group[data-size="md"] {
+  --stack-overlap: -13px;
+}
+
+.group[data-size="lg"] {
+  --stack-overlap: -16px;
+}
+
+.item {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--avatar-ring, var(--color-surface));
+}
+
+.item + .item {
+  margin-inline-start: var(--stack-overlap);
+}
+
+@media (hover: hover) {
+  .item:hover {
+    z-index: 4;
+  }
+}
+
+.more {
+  display: inline-grid;
+  place-items: center;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 80;
+  transform: translate3d(-50%, 0, 0);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-popup);
+}
+
+.tooltip[data-placement="top"] {
+  transform: translate3d(-50%, -100%, 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .item {
+    transition: transform var(--motion-fast) var(--motion-ease);
+  }
+  @media (hover: hover) {
+    .item:hover {
+      transform: translateY(-2px);
+    }
+  }
+  .tooltip[data-placement="bottom"] {
+    animation: avatar-tip-down 120ms var(--motion-ease);
+  }
+  .tooltip[data-placement="top"] {
+    animation: avatar-tip-up 120ms var(--motion-ease);
+  }
+  @keyframes avatar-tip-down {
+    from {
+      opacity: 0;
+      transform: translate3d(-50%, -4px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @keyframes avatar-tip-up {
+    from {
+      opacity: 0;
+      transform: translate3d(-50%, calc(-100% + 4px), 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(-50%, -100%, 0);
+    }
+  }
+}

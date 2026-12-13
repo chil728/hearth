@@ -1,0 +1,228 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  font-weight: var(--weight-normal);
+  line-height: var(--leading-body);
+  line-break: strict;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background-color: var(--color-accent-secondary);
+  color: var(--color-on-accent);
+}
+
+:where(button, input, select, textarea) {
+  padding: 0;
+  line-height: var(--leading-control);
+}
+
+button,
+input,
+select,
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+:where(input, select, textarea) {
+  border-radius: 0;
+}
+
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  label,
+  [role="button"],
+  [role="option"],
+  [role="menuitem"]
+) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, summary) {
+  touch-action: manipulation;
+}
+
+button:enabled,
+summary {
+  cursor: pointer;
+}
+
+/* React Aria uses offscreen form values for autofill. Only our controls may open pickers. */
+[data-react-aria-prevent-focus] :is(select, input[type="date"], input[type="time"]) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a, input, summary, textarea, [role="option"], [role="menuitem"]) {
+    transition-property: background-color, border-color, color, box-shadow, transform, opacity, text-decoration-color;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+
+  :where(button:enabled:active, button[data-pressed]):not([aria-haspopup]):not([data-no-press]) {
+    transform: scale(0.97);
+  }
+}
+
+[data-tip] {
+  position: relative;
+}
+
+[data-scroll-fade] {
+  scrollbar-width: none;
+}
+
+[data-scroll-fade]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-scroll-fade][data-fade-bottom="true"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+@media (hover: hover) {
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    right: var(--tip-right, auto);
+    left: var(--tip-left, 50%);
+    transform: translate3d(var(--tip-x, -50%), 4px, 0);
+    background: var(--color-text);
+    color: var(--color-bg);
+    padding: 4px 8px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    font-weight: 500;
+    border-radius: 6px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 30;
+    transition:
+      opacity 120ms var(--motion-exit),
+      transform 120ms var(--motion-exit),
+      visibility 0s linear 120ms;
+  }
+
+  [data-tip]:hover:not(:active, [aria-expanded="true"])::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(var(--tip-x, -50%), 0, 0);
+    transition:
+      opacity var(--motion-fast) var(--motion-ease) 320ms,
+      transform var(--motion-fast) var(--motion-ease) 320ms,
+      visibility 0s linear 320ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tip]::after {
+    transform: translate3d(var(--tip-x, -50%), 0, 0);
+    transition: none;
+  }
+}
+
+:where([data-size]) {
+  --control-height: var(--control-md);
+  --avatar-size: var(--control-md);
+  --control-padding: var(--space-3);
+  --field-height: var(--control-md);
+  --field-padding-x: var(--space-3);
+  --field-padding-y: 6px;
+  --control-font: var(--type-control);
+  --icon-size: 18px;
+}
+
+:where([data-size="sm"]) {
+  --control-height: var(--control-sm);
+  --avatar-size: var(--control-sm);
+  --control-padding: var(--space-2);
+  --field-height: var(--control-sm);
+  --field-padding-x: 10px;
+  --field-padding-y: 4px;
+  --control-font: var(--type-small);
+  --icon-size: 18px;
+}
+
+:where([data-size="lg"]) {
+  --control-height: var(--control-lg);
+  --avatar-size: var(--control-lg);
+  --control-padding: var(--space-4);
+  --field-height: var(--control-lg);
+  --field-padding-x: var(--space-4);
+  --field-padding-y: 8px;
+  --control-font: var(--type-body);
+  --icon-size: 20px;
+}
+
+@media (max-width: 48rem) {
+  :where([data-size]) {
+    --control-height: 40px;
+    --control-padding: 14px;
+    --field-height: 44px;
+    --field-padding-x: 14px;
+    --field-padding-y: 9px;
+  }
+
+  :where([data-size="sm"]) {
+    --control-height: 34px;
+    --control-padding: 10px;
+    --field-height: 38px;
+    --field-padding-x: 12px;
+    --field-padding-y: 6px;
+  }
+
+  :where([data-size="lg"]) {
+    --control-height: 46px;
+    --control-padding: 16px;
+    --field-height: 48px;
+    --field-padding-x: 16px;
+    --field-padding-y: 11px;
+  }
+}

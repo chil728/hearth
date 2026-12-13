@@ -1,0 +1,66 @@
+.control {
+  min-width: 0;
+  min-height: var(--field-height, var(--control-height));
+  padding: 0 var(--field-padding-x, var(--control-padding));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  box-shadow: var(--control-shadow);
+  color: var(--color-text);
+  font-size: var(--control-font);
+  line-height: var(--leading-control);
+  caret-color: var(--color-action-edge);
+}
+
+input.control {
+  height: var(--field-height, var(--control-height));
+  padding-block: var(--field-padding-y, 6px);
+}
+
+.control:is(:focus-within, [aria-expanded="true"]) {
+  background: var(--color-field-hover);
+  border-color: var(--control-focus-border);
+}
+
+@media (hover: hover) {
+  .control:hover:not(:disabled, [data-disabled]) {
+    background: var(--color-field-hover);
+    border-color: var(--color-line-strong);
+  }
+}
+
+.control:is(:disabled, [data-disabled]) {
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-surface-subtle) 65%, var(--color-surface));
+  border-color: var(--color-line);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.control:has(> input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .control {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease),
+      box-shadow var(--motion-fast) var(--motion-ease);
+  }
+}
+
+@media (max-width: 48rem) {
+  input.control,
+  textarea.control,
+  .control > input {
+    font-size: max(1rem, var(--control-font, 1rem));
+  }
+}
+
+@media (forced-colors: active) {
+  .control {
+    border: 1px solid ButtonText;
+  }
+}

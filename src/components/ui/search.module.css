@@ -1,0 +1,88 @@
+.search {
+  composes: control from "./control.module.css";
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  width: 100%;
+  border-radius: var(--radius-round);
+  padding-inline: 14px 7px;
+}
+
+.search label {
+  cursor: text;
+  font-size: 0.875rem;
+  flex: none;
+}
+
+.search label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.search button {
+  position: relative;
+  width: calc(var(--field-height, var(--control-height)) - 10px);
+  height: calc(var(--field-height, var(--control-height)) - 10px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.search input {
+  position: relative;
+  width: 0;
+  flex: 1;
+  outline: none;
+  padding: var(--field-padding-y, 6px) 0;
+  background: transparent;
+  color: var(--color-text);
+  height: calc(var(--field-height, var(--control-height)) - 2px);
+  border: 0;
+}
+
+.search input::-webkit-search-cancel-button,
+.search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.keys {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  pointer-events: none;
+}
+
+.keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--button-surface-bg);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--button-surface-shadow);
+  border-radius: var(--radius-round);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 7px;
+  color: var(--color-text-muted);
+}
+
+.keys kbd svg {
+  width: 13px;
+  height: 13px;
+}
+
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}
