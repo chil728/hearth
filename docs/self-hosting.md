@@ -1,0 +1,150 @@
+# Hearth 本機部署
+
+這份設定供一個家庭使用。Windows 上的 Next.js 與 MongoDB 只監聽迴圈位址。平時可用 [本機登入頁](http://127.0.0.1:3000/login)。公網部署另由 Caddy 接收 HTTPS，需手動啟用。
+
+## 安裝與啟動
+
+在專案目錄使用 PowerShell。需要 Node.js 22 以上、npm 和 MongoDB Community Server。這台主機已安裝 MongoDB 8.2，`mongod.exe` 可從 PATH 執行。原有 27017 服務與 Hearth 相互獨立。
+
+```powershell
+npm ci
+npm run db:start
+npm run check
+npm start
+```
+
+- 這台主機的管理員已建立。全新安裝才需在資料庫啟動後執行一次 `npm run admin -- you@example.com`。將範例換為本人的登入信箱。
+- 指令顯示初始密碼檔的路徑。首次登入後至「設定 → 帳號與安全 → 變更登入密碼」修改，並刪除該檔。管理員忘記密碼時可在主機執行 `npm run admin -- you@example.com --reset`。會產生新的檔案並使舊工作階段失效。
+- 管理員在「設定 → 空間與成員」建立成員，私下交付初始密碼。密碼長度為 12 到 256 個字元。停用成員會立即撤銷存取權，資料和信箱保留。目前沒有公開註冊、寄信重設、雙因素驗證或重新啟用介面。
+- 以上指令用於首次建置或未安裝開機工作的環境。這台電腦已安裝下方開機工作。開發或更新正式版時，先依下方步驟暫停自動啟動。
+- 在啟動網站的終端按 Ctrl+C 可停站。`npm run db:stop` 正常關閉專用資料庫，使用前先停站。`npm run db:schema` 可重新套用驗證規則及索引。
+
+## Windows 開機與維護
+
+`Hearth Local Host` 由工作排程器在開機時觸發。宿主以目前使用者的一般權限執行，使用 [S4U](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)，不儲存 Windows 密碼。程式和資料需留在本機。每 20 秒檢查 127.0.0.1 的 27018 和 3000。程序退出時，先啟動已有的 MongoDB，再啟動正式網站。若連接埠被其他程式占用，請先查明原因。背景工作不會強制結束其他程式。
+
+首次安裝時先完成建置、初始化資料庫與管理員。以下只需在新主機執行一次。請選擇全新的本機目錄。另以同一帳戶開啟系統管理員 PowerShell，執行最後一行以登記[開機觸發器](https://learn.microsoft.com/en-us/windows/win32/taskschd/boottrigger)。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-backup.ps1 -Destination 'D:\Hearth-Backups'
+npm run backup
+npm run host:install
+```
+
+在 [系統管理](http://127.0.0.1:3000/system) 查看執行狀態。頁面每分鐘讀取一次，最近 75 秒沒有收到背景工作更新時會標示未偵測到服務。網站與資料庫都無法登入時，請直接查閱 `%LOCALAPPDATA%\Hearth\host.log`、`mongo.log` 與 Windows 工作排程器。背景程序異常退出時排程器每分鐘嘗試重啟。
+
+更新前先執行 `npm run backup`。使用有權管理該工作的 PowerShell 在專案根目錄操作。
+
+```powershell
+Stop-ScheduledTask -TaskName 'Hearth Local Host'
+Get-NetTCPConnection -State Listen -LocalPort 3000,27018 -ErrorAction SilentlyContinue
+```
+
+確認舊網站已停，若是手動開啟的終端請按 Ctrl+C。需要停止仍在執行的專用資料庫時，使用 `npm run db:stop`。一般更新可保留資料庫，若已停止則先用 `npm run db:start`。變更程式後執行以下指令。
+
+```powershell
+npm run db:schema
+npm run check
+if ($LASTEXITCODE -eq 0) { Start-ScheduledTask -TaskName 'Hearth Local Host' }
+```
+
+移動專案路徑、Node.js 或 mongod.exe 時須重新登記工作。長期停用時，可在工作排程器中停用並結束這項工作。
+
+## 備份與還原
+
+更新至可調整版面版本時，先執行 `npm run db:schema` 以允許新的個人偏好欄位。舊帳號無須搬移資料。家庭總覽和系統管理的排列、寬高、隱藏項目分別存入 `users.preferences.overviewLayout` 與 `systemLayout`。主導覽和面板寬度獨立儲存。這些設定會隨帳號一起備份，編輯版面不會上傳記帳及行程內容。操作方法見 [UI 規格](ui-spec.md#可調整的版面)。
+
+- 依 Windows 本機時區每天 03:00 建立自動備份。錯過時補做最近一個時段一次。失敗後每五分鐘重試。手動備份獨立計算，網頁按鈕每帳號每十分鐘最多使用五次。
+- 這台主機的備份目錄為 `D:\Hearth-Backups`，金鑰為 `%LOCALAPPDATA%\Hearth\backup.key`。**請另存一份金鑰至安全的離線位置。** 若 C 槽損壞且無其他金鑰，D 槽備份無法解密。同機第二顆磁碟無法防止整機失竊或所有磁碟一起損壞。
+- [備份程式](../src/server/backups.mjs) 使用 MongoDB 驅動讀取 `users` 和 `households`，包括停用帳號、密碼雜湊與偏好。這是應用資料的邏輯備份，兩個集合分開讀取，沒有跨集合交易保證。排除登入工作階段、嘗試次數、資料庫服務帳號及瀏覽器資料。索引與驗證規則由初始化指令重建。單份解壓後的資料上限為 64 MiB。
+- BSON 壓縮後以 AES-256-GCM 加密。寫入暫存檔後讀回驗證，才正式命名並保留最近 14 份自動、10 份手動備份。失敗與損壞檔不計入汰換配額。檔名中的數字為 Unix 毫秒時間。可用 `npm run backup:verify` 重驗，頁面的「通過」表示檔案通過解密與內容檢查。還原演練另行執行。
+- 僅管理員可使用 `GET /api/system` 和 `POST /api/system`。頁面不提供還原、刪除、任意路徑存取或金鑰下載。
+
+### 在獨立資料庫演練還原
+
+另開 PowerShell，選擇未使用的連接埠與全新的資料目錄。還原指令會拒絕覆寫既有帳號、登入工作階段、嘗試紀錄或已修改的空間。正式資料庫保持原狀。
+
+```powershell
+$base = Join-Path $env:LOCALAPPDATA 'Hearth'
+$env:HEARTH_DATA_DIR = Join-Path $base ('recovery-' + [guid]::NewGuid().ToString('N'))
+$env:HEARTH_MONGO_PORT = '27020'
+$archive = Get-ChildItem -LiteralPath 'D:\Hearth-Backups' -Filter '*.hearth' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$key = Join-Path $base 'backup.key'
+npm run db:start
+if ($LASTEXITCODE -ne 0) { throw 'Database setup failed' }
+npm run backup:restore -- $archive.FullName $key
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+npm start -- --port 3200
+```
+
+在 [還原站](http://127.0.0.1:3200) 以該備份當時的帳號登入，核對成員和偏好。完成後按 Ctrl+C，於同一終端執行 `npm run db:stop`。確認是本次演練目錄再清理，並關閉測試終端。若需災難復原，先保留舊資料，在新主機或全新專用資料目錄進行上述還原。驗證成功後重新設定備份目的地並安裝開機工作。
+
+## 資料與權限
+
+預設資料夾為 `%LOCALAPPDATA%\Hearth`。資料在 `db`，MongoDB 記錄在 `mongo.log`。保護好 `mongo.json`，裡面含資料庫管理與應用程式兩組憑證。應用程式使用限於 hearth 資料庫的 readWrite 身分。此目錄初次建立時只允許目前 Windows 使用者與 SYSTEM 存取。主機帳戶有權讀取所有資料，請保護 Windows 登入。離線備份前先停站、停資料庫，再將整個受限資料夾複製到加密備份儲存裝置。還原時保留相同的權限與憑證，先驗證備份可用。設定頁的 JSON 匯出只含設定資料。
+
+[MongoDB 文件驗證](../scripts/collections.mjs) 和 [索引初始化](../scripts/mongo.mjs) 會在新實例啟動時套用。[API 資料格式](../src/server/schema.ts) 另限制信箱、欄位長度、頭像、時區和偏好值。
+
+| 集合 | 主要欄位與用途 | 索引 |
+| --- | --- | --- |
+| users | 個人資料、角色、啟用狀態、scrypt 雜湊、帳號偏好、version 與 authVersion | profile.email 唯一 |
+| households | 單筆 home，含名稱、時區與 version | _id 唯一 |
+| sessions | 工作階段識別碼、tokenHash、userId、authVersion、裝置、建立與到期時間 | tokenHash 唯一、userId、expiresAt TTL |
+| attempts | 時間窗與來源或帳號的雜湊鍵、嘗試次數、到期時間 | _id 唯一、expiresAt TTL |
+
+- `POST /api/session` 驗證信箱與密碼，`DELETE /api/session` 登出。登入次數以十分鐘為一個時間窗，每個帳號最多 10 次，每個來源最多 40 次。工作階段有效七天，過期時 API 立即拒絕，MongoDB 再以 TTL 清理。
+- `GET /api/household` 傳回目前帳號、成員、空間和自己的工作階段。一般成員看不到其他人的電子郵件。個人備註會向家庭成員顯示。
+- `PATCH /api/household` 接收 user、preferences、home、addMember、removeMember、password、revoke 其中一種操作。只有管理員能改家庭空間或增減成員。身分取自伺服器工作階段，X-Hearth-User 只用來確認分頁上的帳號仍相同。更新個人資料與空間時以 version 檢查衝突。密碼更換或帳號停用會增加 authVersion。
+- `preferences` 只更新當前帳號的 `users.preferences`，依[偏好格式](../src/preferences.ts)按欄位寫入，互不覆蓋其他欄位。同一欄位最後一次成功的寫入生效。外觀、側欄、導覽與日期語言、時間格式、總覽期間及圖表、行事曆檢視、分類篩選及色彩即時儲存。設定頁的記帳與行事曆表單需按「儲存變更」。本機舊版帳號已有的偏好僅在伺服器缺少該組設定時匯入。更新舊部署時先執行 `npm run db:schema`。
+- 登入前的外觀及元件庫的預覽尺寸以本機 Cookie 保留。登入後以帳號為準。英文選項套用於導覽與部分日期格式，操作文字保留繁體中文。
+- 收支和行程沒有 MongoDB 集合與寫入 API。試用資料放在目前瀏覽器的 localStorage，依帳號區分。同一瀏覽器設定檔的使用者仍可透過開發工具讀取。瀏覽器內原有紀錄不會上傳或刪除。切換 IP、連接埠或 HTTP／HTTPS 也會切換瀏覽器儲存空間。
+
+## 日後以公網 IPv4 存取
+
+目前僅備妥設定。以下步驟會讓網站對外提供服務，確定要開放後才執行。先改掉初始密碼、備份及更新主機，檢查路由器是否已存在舊的連接埠映射、DMZ 或遠端管理規則。
+
+1. 確認路由器 WAN 擁有可從外部連入的公網 IPv4。若經過電信商 CGNAT，先向電信商申請可入站的公網 IP。為這台電腦保留固定內網位址。
+2. 本機 Caddy 2.11.9 路徑在下方。另一台電腦可從 [Caddy 官方發行頁](https://github.com/caddyserver/caddy/releases) 取得相符版本。先停止原先的本機 Next.js。在同一個 PowerShell 設定實際 IP，使用純 IPv4 數字，無協定和路徑。
+
+   ```powershell
+   $env:HEARTH_PUBLIC_IP = Read-Host 'Public IPv4'
+   $env:HEARTH_ORIGIN = "https://$env:HEARTH_PUBLIC_IP"
+   $caddy = Join-Path $env:LOCALAPPDATA 'Hearth\caddy\caddy.exe'
+   & $caddy validate --config deploy/Caddyfile --adapter caddyfile
+   npm run db:start
+   npm start
+   ```
+
+3. 路由器只映射 TCP 80 到主機 80，以及 TCP 443 到主機 443。Windows 防火牆只允許 Caddy 接收這兩個埠。不要映射 3000、2019、27017、27018 或測試埠，也不要設定 DMZ。80 供 HTTP-01 驗證及 HTTPS 轉址使用，續期也需要它。
+4. 另開一個 PowerShell，在專案目錄輸入同一個 IP，再啟動 Caddy。
+
+   ```powershell
+   $env:HEARTH_PUBLIC_IP = Read-Host 'Public IPv4'
+   & "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config deploy/Caddyfile --adapter caddyfile
+   ```
+
+5. 用手機行動網路開啟 `https://公網IPv4/login`，確認瀏覽器信任憑證且 IP 相符，再登入。此模式只允許設定的 HTTPS 來源呼叫 API。家中使用同一個 IP 需要路由器支援 NAT loopback。若公網 IP 改變，更新兩個終端的設定並重啟服務，重新確認憑證及書籤。停用對外服務時也要撤掉路由器和防火牆規則。
+
+[公網 Caddyfile](../deploy/Caddyfile) 指定 [Let's Encrypt 的 shortlived IP 憑證](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)，有效 160 小時。讓 Caddy 持續運行、保留資料目錄並監看續期紀錄。[default_sni](https://caddyserver.com/docs/caddyfile/options#default-sni) 讓路由器轉送後、未提供 SNI 的 IP 連線選用公網 IP 憑證。公網設定擋下 /ui，並只轉交網站請求到 127.0.0.1:3000。
+
+## 本機 HTTPS 整合測試
+
+先完成 `npm run check`，確認測試用的 3101、8443 和 27019 可用。在專案目錄開兩個 PowerShell。第一個只執行本機測試代理，監聽 127.0.0.1:8443，使用內部憑證，不修改系統信任清單。
+
+```powershell
+& "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config deploy/Caddyfile.local --adapter caddyfile
+```
+
+第二個使用獨立的測試資料夾與 MongoDB。測試只對此資料庫建立測試資料。結束後關閉兩個測試終端，避免沿用測試環境變數。
+
+```powershell
+$env:HEARTH_DATA_DIR = Join-Path $env:LOCALAPPDATA 'Hearth\integration'
+$env:HEARTH_MONGO_PORT = '27019'
+$env:NODE_EXTRA_CA_CERTS = Join-Path $env:APPDATA 'Caddy\pki\authorities\local\root.crt'
+npm run db:start
+if (!(Get-ChildItem $env:HEARTH_DATA_DIR -Filter 'first-login-*.txt')) {
+  npm run admin -- test-admin@example.com
+}
+npm run test:backend
+npm run db:stop
+```

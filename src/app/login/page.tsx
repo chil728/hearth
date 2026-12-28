@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { LoginScreen } from "@/components/ui";
+import { cookies } from "next/headers";
+import { readTheme } from "../appearance";
+import { SignIn } from "./sign-in";
 
-export const metadata: Metadata = {
-  title: "登入 | 家庭平台",
-};
-
-export default function LoginPage() {
-  return <LoginScreen homeHref="/" successHref="/calendar" successLinkLabel="前往行事曆" />;
+export const metadata: Metadata = { title: "登入 | Hearth" };
+export default async function LoginPage() {
+  return <SignIn initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)} />;
 }

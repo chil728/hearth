@@ -4,14 +4,18 @@
 
 ## 平台介紹
 
-Hearth 集中整理家庭行事曆、日常收支、成員分工與空間偏好設定，提供一致的深色與淺色主題、響應式版面以及鍵盤無障礙操作。目前前端介面與互動流程皆以元件庫組合實作，尚未接入外部 API 或資料庫。
+Hearth 用本機 MongoDB 保存帳號、家庭空間、個人資料、帳號偏好與登入工作階段。網站只開放既有成員登入。外觀、導覽與日期語言、記帳及行事曆的顯示偏好跟隨帳號。收支與行程紀錄仍只存在當前瀏覽器，不會同步到其他裝置或成員。請勿在試用頁保存敏感資料。
+
+首次設定、完整 schema 索引與公網 IP 的 HTTPS 部署方式請見[本機部署指南](docs/self-hosting.md)。
 
 | 路由 | 說明 |
 | --- | --- |
-| `/` | 產品介紹與互動式家庭工作區預覽 |
-| `/calendar` | 獨立內嵌側欄行事曆，支援日／週／月檢視、分類篩選、成員多選、自訂重複與通知中心 |
+| `/` | 家庭總覽，提供個人收支統計、記帳、分類圖表、明細與近期家庭行程 |
+| `/?demo=1` | 示範帳本使用獨立的虛構交易，切換帳本後重設。家庭行事曆沿用同一份資料 |
+| `/calendar` | 試用行事曆，支援日／週／月檢視、分類篩選、成員多選與自訂重複 |
 | `/settings` | 個人資料、外觀主題、家庭成員、行事曆與記帳偏好設定 |
-| `/login` | 成員登入與邀請碼加入頁面 |
+| `/system` | 管理員查看服務、資料庫容量、備份紀錄及驗證結果，或立即備份 |
+| `/login` | 既有成員登入。無公開註冊，成員由管理員在設定頁新增 |
 | `/ui` | 共用 UI 元件庫展示頁，支援分類瀏覽、快捷鍵搜尋與範例程式碼複製 |
 
 ## 技術棧
@@ -22,7 +26,8 @@ Hearth 集中整理家庭行事曆、日常收支、成員分工與空間偏好�
 | 介面與無障礙 | CSS Modules、Design Tokens (`tokens.css`)、React Aria Components 1.23.0 |
 | 日期與圖表 | `@internationalized/date` 3.12.4、Recharts 3.11.3 |
 | 字型與圖示 | `@fontsource-variable/noto-sans-tc` 5.3.2、Google Material Symbols Rounded |
-| 品質與工具 | Biome 2.6.11、自訂 UI 規範檢查 (`scripts/check-ui.mjs`) |
+| 品質與工具 | Biome 2.6.11、Stylelint、Playwright、axe-core、自訂 UI 規範檢查 (`scripts/check-ui.mjs`) |
+| 後端 | Next.js Route Handlers、本機 MongoDB、MongoDB Node.js Driver、Zod |
 | 執行環境 | Node.js 22 以上、npm（本機直接執行，不使用 Docker） |
 
 ## 專案架構
@@ -34,12 +39,14 @@ Hearth 集中整理家庭行事曆、日常收支、成員分工與空間偏好�
 ├── scripts/
 │   └── check-ui.mjs         # 驗證頁面僅透過 @/components/ui 組合介面
 ├── src/
+│   ├── server/             # 驗證、資料存取、帳號與家庭權限
 │   ├── app/
+│   │   ├── api/             # 登入工作階段與家庭資料 API
 │   │   ├── tokens.css       # 淺色與深色主題語意色彩變數
 │   │   ├── globals.css      # 全站基礎樣式與動態曲線
 │   │   ├── calendar/        # 家庭行事曆正式頁面
 │   │   ├── settings/        # 系統與空間設定頁面
-│   │   ├── login/           # 登入與加入空間頁面
+│   │   ├── login/           # 成員登入頁面
 │   │   └── ui/              # UI 元件庫互動展示頁
 │   └── components/ui/       # 專案共用 UI 元件庫與組合區塊
 ├── AGENTS.md                # 專案開發與 UI 協作約定
@@ -48,10 +55,13 @@ Hearth 集中整理家庭行事曆、日常收支、成員分工與空間偏好�
 
 ## 本機開發
 
-需求：Node.js 22 以上與 npm。
+本機已安裝 Windows 排程工作 `Hearth Local Host`。會在開機時啟動網站和資料庫，每天 03:00 執行加密備份。請先閱讀[維護與還原流程](docs/self-hosting.md)，避免與正式版共用連接埠或覆寫建置產物。
+
+Windows 需備妥 Node.js 22 以上、npm、PowerShell 與可從 PATH 執行的 mongod.exe。首次安裝請依[指南](docs/self-hosting.md)建立管理員。
 
 ```sh
 npm ci
+npm run db:start
 npm run dev
 ```
 
@@ -59,8 +69,15 @@ npm run dev
 
 | 指令 | 用途 |
 | --- | --- |
+| `npm run db:start` | 啟動或檢查專用 MongoDB |
+| `npm run db:schema` | 套用 MongoDB 驗證規則與索引 |
+| `npm run host:install` | 以系統管理員權限安裝開機工作，日常使用一般權限執行 |
+| `npm run backup` | 建立並驗證手動備份 |
+| `npm run backup:verify` | 驗證現有備份檔 |
+| `npm run test:backups` | 在臨時目錄測試保留、驗證、互斥及失敗處理 |
 | `npm run dev` | 啟動本機開發伺服器 |
-| `npm run lint` | 執行 Biome 靜態檢查與 `scripts/check-ui.mjs` |
+| `npm run lint` | 執行 Biome、元件邊界檢查與 Stylelint |
+| `npm run test:ui` | 使用 Chromium 比對畫面、操作流程及無障礙規則，詳見[驗收方式](docs/ui-spec.md#介面驗收) |
 | `npm run typecheck` | 產生 Next.js 路由型別並執行 TypeScript 型別檢查 |
 | `npm run build` | 建立正式環境建置產物 |
 | `npm run check` | 依序執行 `lint`、`typecheck` 與 `build` |

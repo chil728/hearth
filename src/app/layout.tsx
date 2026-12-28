@@ -2,6 +2,8 @@ import "@fontsource-variable/noto-sans-tc";
 import "./globals.css";
 
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { readTheme } from "./appearance";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
@@ -19,9 +21,16 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const jar = await cookies();
+  const theme = readTheme(jar.get("hearth-theme")?.value);
+  const scale = jar.get("hearth-scale")?.value;
   return (
-    <html lang="zh-Hant">
+    <html
+      lang="zh-Hant"
+      data-theme={theme === "system" ? undefined : theme}
+      data-scale={scale === "sm" || scale === "lg" ? scale : undefined}
+    >
       <body>{children}</body>
     </html>
   );

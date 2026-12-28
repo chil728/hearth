@@ -7,20 +7,20 @@ import type {
 } from "@/components/ui";
 
 export const calendarUser: InsetShellUser = {
-  name: "林家豪",
+  name: "Tom",
   role: "管理員",
 };
 
 export const calendarNavItems: readonly SidebarItem[] = [
   {
-    href: "/calendar",
-    label: "行事曆",
-    icon: "calendar-month-outline",
-  },
-  {
     href: "/",
     label: "家庭總覽",
     icon: "home-outline",
+  },
+  {
+    href: "/calendar",
+    label: "行事曆",
+    icon: "calendar-month-outline",
   },
   {
     href: "/settings",
@@ -28,6 +28,22 @@ export const calendarNavItems: readonly SidebarItem[] = [
     icon: "settings-outline",
   },
 ];
+
+const navTitles: Record<string, string> = {
+  "/": "Overview",
+  "/calendar": "Calendar",
+  "/settings": "Settings",
+  "/system": "System",
+};
+export function navigation(language: "en" | "zh-Hant", role: string) {
+  const items: readonly SidebarItem[] =
+    role === "管理員"
+      ? [...calendarNavItems, { href: "/system", label: "系統管理", icon: "computer-outline" }]
+      : calendarNavItems;
+  return language === "en"
+    ? items.map((item) => ({ ...item, label: navTitles[item.href] ?? item.label }))
+    : items;
+}
 
 export const calendarCategories: readonly CalendarCategory[] = [
   { id: "family", label: "家庭行程", color: "#0EA5E9" },
@@ -47,7 +63,7 @@ export const calendarParticipants: readonly CalendarParticipant[] = [
   },
   {
     id: "lin",
-    name: "林家豪",
+    name: "Tom",
     role: "管理員",
     phone: "0928-112-340",
     note: "家庭行事曆與帳務管理",

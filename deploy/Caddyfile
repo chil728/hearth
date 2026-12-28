@@ -1,0 +1,31 @@
+{
+	default_sni {$HEARTH_PUBLIC_IP}
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$HEARTH_PUBLIC_IP} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+
+	@preview path /ui /ui/*
+	respond @preview 404
+	request_body {
+		max_size 64KB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+		-X-Powered-By
+	}
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

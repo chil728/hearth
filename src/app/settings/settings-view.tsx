@@ -1,116 +1,112 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  InsetShell,
-  InsetSidebarTrigger,
-  Navbar,
+  WorkspaceShell,
+  PageStatus,
   SearchField,
   SettingsWorkspace,
-  type InsetShellLanguage,
-  type InsetShellScale,
-  type InsetShellUser,
-  type InsetSidebarMode,
   type SettingsSectionId,
-  type Theme,
 } from "@/components/ui";
-import { calendarNavItems } from "../calendar/data";
-import {
-  initialSettingsAccountingPrefs,
-  initialSettingsCalendarPrefs,
-  initialSettingsHousehold,
-  initialSettingsMembers,
-  initialSettingsProfile,
-  initialSettingsSessions,
-} from "./data";
+import { useClock, useHousehold } from "../household";
+import { navigation } from "../calendar/data";
 
-export function SettingsView({ initialSection = "profile" }: { initialSection?: SettingsSectionId }) {
-  const [section, setSection] = useState<SettingsSectionId>(initialSection);
+const sections: SettingsSectionId[] = ["profile", "appearance", "security", "household", "calendar", "accounting"];
+
+export function SettingsView() {
+  const params = useSearchParams();
+  const section = sections.find((id) => id === params.get("section")) ?? "profile";
   const [query, setQuery] = useState("");
-  const [theme, setTheme] = useState<Theme>("system");
-  const [scale, setScale] = useState<InsetShellScale>("md");
-  const [language, setLanguage] = useState<InsetShellLanguage>("zh-Hant");
-  const [sidebarMode, setSidebarMode] = useState<InsetSidebarMode>("expanded");
-  const [spaceName, setSpaceName] = useState(initialSettingsHousehold.name);
-  const [user, setUser] = useState<InsetShellUser>({
-    name: initialSettingsProfile.name,
-    role: initialSettingsProfile.role,
-    src: initialSettingsProfile.src,
-  });
-
+  const state = useHousehold("settings");
+  const clock = useClock(state.data?.home.timezone);
+  if (state.error)
+    return <PageStatus title="無法載入設定" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+  if (!state.data) return <PageStatus title="正在載入設定" />;
+  const { shell, profile, home, members, preferences, save, savePrefs, data } = state;
+  function selectSection(next: SettingsSectionId, tab?: string) {
+    const search = new URLSearchParams();
+    if (next !== "profile") search.set("section", next);
+    if (tab) search.set("tab", tab);
+    const path = search.size ? `/settings?${search}` : "/settings";
+    if (path !== window.location.pathname + window.location.search) {
+      window.history.pushState(null, "", path);
+    }
+  }
   return (
-    <InsetShell
-      brand="Hearth"
-      spaceName={spaceName}
-      homeHref="/"
-      loginHref="/login"
-      navLabel="工作區導覽"
-      navGroupLabel="工作區"
-      items={calendarNavItems}
+    <WorkspaceShell
+      {...shell}
+      items={navigation(preferences.language, profile.role)}
       current="/settings"
-      user={user}
-      theme={theme}
-      onThemeChange={setTheme}
-      scale={scale}
-      onScaleChange={setScale}
-      language={language}
-      onLanguageChange={setLanguage}
-      mode={sidebarMode}
-      onModeChange={setSidebarMode}
       onProfileClick={() => {
         setQuery("");
-        setSection("profile");
+        selectSection("profile");
       }}
       onSettingsClick={() => {
         setQuery("");
-        setSection("household");
+        selectSection("household");
       }}
       surface="split"
-      navbar={
-        <Navbar
-          variant="plain"
-          leading={<InsetSidebarTrigger />}
-          title="設定"
-          search={
-            <SearchField
-              label="搜尋設定"
-              size="sm"
-              shortcut
-              value={query}
-              onChange={setQuery}
-            />
-          }
-        />
+      title={preferences.language === "en" ? "Settings" : "設定"}
+      search={
+        <SearchField label="搜尋設定" size="sm" shortcut value={query} onChange={setQuery} />
       }
     >
       <SettingsWorkspace
+        today={clock?.date}
+        time={clock?.time}
+        tab={params.get("tab") ?? ""}
+        settingsWidth={preferences.settingsWidth}
+        onSettingsWidthChange={(settingsWidth) => savePrefs({ settingsWidth })}
         section={section}
-        onSectionChange={setSection}
-        profile={initialSettingsProfile}
-        household={initialSettingsHousehold}
-        members={initialSettingsMembers}
-        calendarPrefs={initialSettingsCalendarPrefs}
-        accountingPrefs={initialSettingsAccountingPrefs}
-        sessions={initialSettingsSessions}
-        theme={theme}
-        onThemeChange={setTheme}
-        scale={scale}
-        onScaleChange={setScale}
-        language={language}
-        onLanguageChange={setLanguage}
-        sidebarMode={sidebarMode}
-        onSidebarModeChange={setSidebarMode}
+        onSectionChange={selectSection}
+        profile={profile}
+        household={home}
+        members={members}
+        calendarPrefs={state.calendar}
+        accountingPrefs={state.accounting}
+        sessions={data.sessions}
+        twoFactorEnabled={false}
+        timeFormat={preferences.timeFormat}
+        theme={shell.theme}
+        onThemeChange={shell.onThemeChange}
+        scale={shell.scale}
+        onScaleChange={shell.onScaleChange}
+        language={shell.language}
+        onLanguageChange={shell.onLanguageChange}
+        sidebarMode={shell.mode}
+        onSidebarModeChange={shell.onModeChange}
         query={query}
         onQueryChange={setQuery}
-        onProfileSave={(saved) =>
-          setUser({
-            name: saved.name,
-            role: saved.role,
-            src: saved.src,
-          })
-        }
-        onHouseholdSave={(saved) => setSpaceName(saved.name)}
+        accountActions={{
+          preferences,
+          save: async ({ profile, home, calendar, accounting }) => {
+            if (home && !(await save({ type: "home", home, version: data.homeVersion })))
+              return false;
+            if (
+              (calendar || accounting) &&
+              !(await savePrefs({
+                ...(calendar ? { calendar } : {}),
+                ...(accounting ? { accounting } : {}),
+              }))
+            )
+              return false;
+            if (!profile) return true;
+            const { name, email, phone, note, src } = profile;
+            return save({
+              type: "user",
+              version: data.version,
+              profile: { name, email, phone, note, src },
+            });
+          },
+          add: (name, email, password) => save({ type: "addMember", name, email, password }),
+          remove: (id) => save({ type: "removeMember", id }),
+          password: (current, password) => save({ type: "password", current, password }),
+          revoke: (id) => save({ type: "revoke", id }),
+          timeFormat: (timeFormat) => savePrefs({ timeFormat }),
+        }}
       />
-    </InsetShell>
+      {state.toast}
+    </WorkspaceShell>
   );
 }

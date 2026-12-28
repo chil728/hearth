@@ -6,28 +6,45 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0",
-    "lint": "biome lint src && node scripts/check-ui.mjs",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "biome lint src && node scripts/check-ui.mjs && npm run lint:css",
+    "lint:css": "stylelint \"src/components/ui/**/*.css\"",
+    "test:ui": "playwright test",
     "typecheck": "next typegen && tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run build",
+    "db:start": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/mongo.ps1",
+    "admin": "node scripts/admin.mjs",
+    "db:schema": "node scripts/mongo.mjs --schema",
+    "host:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-host.ps1",
+    "backup": "node scripts/backup.mjs manual",
+    "backup:verify": "node scripts/backup.mjs verify",
+    "backup:restore": "node scripts/backup.mjs restore",
+    "test:backups": "node scripts/test-backups.mjs",
+    "test:backend": "node scripts/test-backend.mjs",
+    "db:stop": "node scripts/stop-mongo.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-tc": "5.3.2",
     "@internationalized/date": "3.12.4",
+    "mongodb": "7.10.1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "react-is": "19.3.1",
-    "recharts": "3.11.3"
+    "recharts": "3.11.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "stylelint": "17.16.0",
     "typescript": "5.9.3"
   }
 }

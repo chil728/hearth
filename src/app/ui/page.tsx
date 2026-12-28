@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { readTheme } from "../appearance";
 import { Catalog } from "./catalog";
 
 export const metadata: Metadata = {
@@ -7,5 +9,13 @@ export const metadata: Metadata = {
 
 export default async function UIPage({ searchParams }: PageProps<"/ui">) {
   const { category } = await searchParams;
-  return <Catalog category={typeof category === "string" ? category : undefined} />;
+  const jar = await cookies();
+  const size = jar.get("hearth-preview")?.value;
+  return (
+    <Catalog
+      initialTheme={readTheme(jar.get("hearth-theme")?.value)}
+      initialSize={size === "sm" || size === "lg" ? size : "md"}
+      category={typeof category === "string" ? category : undefined}
+    />
+  );
 }

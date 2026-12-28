@@ -1,3 +1,7 @@
+export { FormActions, ConfirmDialog } from "./patterns/actions";
+export { WorkspaceShell, PageStatus } from "./patterns/workspace-shell";
+export { ModuleBoard, useBoardEditor, type BoardEditor } from "./patterns/module-board";
+export { Tooltip } from "./primitives/tooltip";
 export {
   Avatar,
   Badge,
@@ -12,12 +16,12 @@ export {
   type IconName,
   type Size,
   type Tone,
-} from "./base";
+} from "./primitives/base";
 export {
   AvatarGroup,
   type AvatarGroupItem,
   type AvatarGroupProps,
-} from "./avatar-group";
+} from "./components/avatar-group";
 export {
   Checkbox,
   Form,
@@ -27,8 +31,8 @@ export {
   TextArea,
   TextField,
   type FieldLayout,
-} from "./fields";
-export { ColorPicker, NumberField, Slider, ComboBox } from "./inputs";
+} from "./primitives/fields";
+export { ColorPicker, NumberField, Slider, ComboBox } from "./components/inputs";
 export {
   Select,
   DropdownMenu,
@@ -38,9 +42,9 @@ export {
   Calendar,
   RangeCalendar,
   type DateRange,
-} from "./pickers";
-export { SearchField } from "./search";
-export { AppShell } from "./shell";
+} from "./components/pickers";
+export { SearchField } from "./primitives/search";
+export { AppShell } from "./patterns/shell";
 export {
   InsetShell,
   InsetSidebarTrigger,
@@ -50,7 +54,7 @@ export {
   type InsetShellScale,
   type InsetShellUser,
   type InsetSidebarMode,
-} from "./inset-shell";
+} from "./patterns/inset-shell";
 export {
   Card,
   CardDateBadge,
@@ -68,14 +72,14 @@ export {
   type CardTag,
   type CardVariant,
   type SidebarItem,
-} from "./layout";
-export { ThemeSwitch, type Theme } from "./theme";
+} from "./components/layout";
+export { ThemeSwitch, type Theme } from "./primitives/theme";
 export {
   NotificationList,
   type NotificationFilter,
   type NotificationItem,
   type NotificationListProps,
-} from "./notifications";
+} from "./components/notifications";
 export {
   Alert,
   Dialog,
@@ -89,19 +93,21 @@ export {
   type ToastOptions,
   type ToastTone,
   type Notify,
-} from "./feedback";
-export { Breadcrumbs, Disclosure, Pagination, Tabs } from "./navigation";
-export { Navbar, type NavbarItem, type NavbarProps } from "./navbar";
+} from "./components/feedback";
+export { Breadcrumbs, Disclosure, Pagination, Tabs } from "./components/navigation";
+export { Navbar, type NavbarItem, type NavbarProps } from "./components/navbar";
 export {
   DataTable,
   Progress,
   type TableColumn,
   type TableRow,
   type TableVariant,
-} from "./data";
+} from "./components/data";
 export {
   AreaChart,
   RadialChart,
+  MiniChart,
+  type MiniChartVariant,
   BarChart,
   DonutChart,
   LineChart,
@@ -124,9 +130,9 @@ export {
   type Datum,
   type SeriesProps,
   type ComparisonProps,
-} from "./charts";
-export { Preview } from "./preview";
-export { DesignGuide } from "./guide";
+} from "./components/charts";
+export { Preview } from "./patterns/preview";
+export { DesignGuide } from "./patterns/guide";
 export {
   ChartBlock,
   CalendarBlock,
@@ -145,19 +151,19 @@ export {
   type EventValues,
   type Task,
   type Member,
-} from "./blocks";
+} from "./patterns/blocks";
 export {
   DashboardBlock,
   type DashboardBlockProps,
   type DashboardEvent,
   type DashboardView,
-} from "./dashboard";
+} from "./workspaces/dashboard";
 export {
   FamilyWorkspace,
   type FamilyWorkspaceProps,
   type WorkspaceEvent,
   type WorkspaceView,
-} from "./family-workspace";
+} from "./workspaces/family-workspace";
 export {
   CalendarWorkspace,
   type CalendarCategory,
@@ -167,7 +173,7 @@ export {
   type CalendarPreferences,
   type CalendarRepeat,
   type CalendarWorkspaceProps,
-} from "./calendar-workspace";
+} from "./workspaces/calendar-workspace";
 export {
   SettingsWorkspace,
   type SettingsAccountingPrefs,
@@ -178,18 +184,18 @@ export {
   type SettingsProfile,
   type SettingsSectionId,
   type SettingsWorkspaceProps,
-} from "./settings-workspace";
+} from "./workspaces/settings-workspace";
 export {
   AuthCardBlock,
   SettingsBlock,
   SidebarInsetBlock,
   SidebarTooltipBlock,
-} from "./sidebar-blocks";
+} from "./patterns/sidebar-blocks";
 export {
   LoginScreen,
   type LoginCredentials,
   type LoginScreenProps,
-} from "./login-screen";
+} from "./workspaces/login-screen";
 export {
   LandingHero,
   LandingSection,
@@ -198,4 +204,8 @@ export {
   type FooterColumn,
   type FooterLink,
   type LandingNavItem,
-} from "./landing";
+} from "./workspaces/landing";
+export { HouseholdDashboard, type HouseholdDashboardProps } from "./workspaces/household-dashboard";
+export type { Entry as LedgerEntry } from "./workspaces/ledger";
+
+export {SystemOverview,type SystemOverviewProps} from "./workspaces/system-overview";

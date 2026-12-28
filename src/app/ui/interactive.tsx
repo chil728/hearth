@@ -16,6 +16,8 @@ import {
   CardRow,
   Checkbox,
   Dialog,
+  FormActions,
+  ConfirmDialog,
   Drawer,
   NotificationList,
   type NotificationItem,
@@ -221,6 +223,28 @@ export function Checklist({ size }: Props) {
   );
 }
 
+export function ConfirmExample({ size, notify }: Props & { notify: Notify }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size={size} variant="danger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        刪除行程
+      </Button>
+      <ConfirmDialog
+        title="刪除行程"
+        message="確定刪除「家庭聚餐」嗎？"
+        confirmLabel="確認刪除"
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={() => {
+          setOpen(false);
+          notify("已刪除示範行程");
+        }}
+      />
+    </>
+  );
+}
+
 export function DialogExample({ size, notify }: Props & { notify: Notify }) {
   const [open, setOpen] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -232,23 +256,15 @@ export function DialogExample({ size, notify }: Props & { notify: Notify }) {
       <Dialog title="家庭聚餐" open={open} onClose={() => setOpen(false)}>
         <Stack gap={24}>
           <Text>{joined ? "要取消參加週日的家庭聚餐嗎？" : "要參加週日的家庭聚餐嗎？"}</Text>
-          <Stack direction="row" justify="end">
-            <Button variant="ghost" onClick={() => setOpen(false)}>
-              關閉
-            </Button>
-            <Button
-              onClick={() => {
-                setJoined(!joined);
-                setOpen(false);
-                notify(
-                  joined ? "已取消參加家庭聚餐" : "已接受家庭聚餐邀請",
-                  joined ? "info" : "success",
-                );
-              }}
-            >
-              {joined ? "取消參加" : "確認參加"}
-            </Button>
-          </Stack>
+          <FormActions
+            onCancel={() => setOpen(false)}
+            submitLabel={joined ? "取消參加" : "確認參加"}
+            onConfirm={() => {
+              setJoined(!joined);
+              setOpen(false);
+              notify(joined ? "已取消參加家庭聚餐" : "已接受家庭聚餐邀請", joined ? "info" : "success");
+            }}
+          />
         </Stack>
       </Dialog>
     </Stack>
@@ -295,20 +311,15 @@ export function DrawerExample({ size, notify }: Props & { notify: Notify }) {
               { label: "提前 1 小時", value: "60" },
             ]}
           />
-          <Stack direction="row" justify="end" gap={8}>
-            <Button variant="ghost" onClick={() => setOpen(false)}>
-              取消
-            </Button>
-            <Button
-              onClick={() => {
-                setSettings(draft);
-                setOpen(false);
-                notify("已儲存提醒設定", "success");
-              }}
-            >
-              儲存
-            </Button>
-          </Stack>
+          <FormActions
+            onCancel={() => setOpen(false)}
+            submitLabel="儲存"
+            onConfirm={() => {
+              setSettings(draft);
+              setOpen(false);
+              notify("已儲存提醒設定", "success");
+            }}
+          />
         </Stack>
       </Drawer>
     </Stack>

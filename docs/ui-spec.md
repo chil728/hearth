@@ -6,7 +6,7 @@
 
 [tokens.css](../src/app/tokens.css) 是色值來源。淺色頁面底色為 `#FAFAFA`，深色為 `#141415`。介面跟隨裝置的色彩偏好。
 
-天空藍 `#0EA5E9` 用於品牌、主要操作和選取狀態。所有實心主題藍底的文字與圖示用白色 `#FFFFFF`，包括導覽、選項、日期、分段控制與按鈕。柑橘橙 `#F97316` 用於重點提示與鍵盤焦點，淺色模式的焦點改用較深的橙色。
+天空藍 `#0EA5E9` 用於品牌與圖表，深藍 `#0369A1` 用於主要操作和實心選取狀態。所有實心主題藍底的文字與圖示用白色 `#FFFFFF`，包括導覽、選項、日期、分段控制與按鈕。柑橘橙 `#F97316` 用於重點提示與鍵盤焦點，淺色模式的焦點改用較深的橙色。
 
 | Token | 用途 |
 | --- | --- |
@@ -18,11 +18,11 @@
 | `--color-accent-primary`、`--color-accent-secondary` | 天空藍和柑橘橙的基準色 |
 | `--color-accent-primary-text`、`--color-accent-secondary-text` | 適合目前主題背景的天空藍與柑橘橙文字色 |
 | `--color-on-accent` | 橙底上的深色文字 |
-| `--color-action`、`--color-on-action` | 主題藍與藍底白色前景 |
+| `--color-action`、`--color-on-action` | 主要操作深藍與白色前景 |
 | `--color-focus` | 鍵盤焦點環 |
 | `--color-success`、`--color-warning`、`--color-danger` | 有文字標示的狀態 |
 
-正文與必要的輔助文字以 4.5:1 為目標。大型文字、可操作控制項的必要邊界和焦點指示以 3:1 為目標。指定的天空藍與白色對比約為 2.77:1，未達上述目標。狀態同時用文字或有無障礙名稱的圖示表達。
+正文與必要的輔助文字以 4.5:1 為目標。大型文字、可操作控制項的必要邊界和焦點指示以 3:1 為目標。主要操作深藍與白色對比約為 5.93:1。狀態同時用文字或有無障礙名稱的圖示表達。
 
 ## 版面與排版
 
@@ -48,11 +48,23 @@
 
 桌機與寬螢幕跨平台維持一致的控制項高度；窄螢幕（768 px 以下）統一放大按鈕、選單與分段控制高度至 34／40／46 px，並為輸入框提供較寬裕的 38／44／48 px 高度與四邊內距（觸控環境另以透明熱區將獨立按鈕點擊範圍補足至 44 px）。一般控制項圓角 8 px，面板 12 px，圖示按鈕、分段控制和滑桿使用全圓角。
 
+## 元件分層
+
+[公開入口](../src/components/ui/index.ts) 維持 `@/components/ui`。庫內用相對路徑直接引用實作，僅使用同層或表中更上方的檔案。層級依賴由 [check-ui.mjs](../scripts/check-ui.mjs) 檢查。
+
+| 目錄 | 職責 | 例子 |
+| --- | --- | --- |
+| `foundations` | 共用樣式與工具 | 控制項底層樣式、圖示路徑、時間格式 |
+| `primitives` | 基礎輸入及顯示 | Button、TextField、Switch、SearchField |
+| `components` | 可獨立使用的複合元件 | Dialog、DatePicker、Tabs、DataTable |
+| `patterns` | 多個頁面共用的操作與版面 | WorkspaceShell、PageStatus、FormActions、ConfirmDialog、ModuleBoard |
+| `workspaces` | 具體功能與資料呈現 | 家庭總覽、行事曆、設定、系統管理、登入 |
+
 ## 元件與互動
 
 - 網頁只從 [元件庫](../src/components/ui/index.ts) 的公開入口 `@/components/ui` 取用 UI。頁面負責資料與組合，尺寸用 `size="sm" | "md" | "lg"`，版面用 `Stack`、`Grid` 等元件的間距選項。缺少樣式或行為時先在庫內擴充，再加入 [/ui 範例](../src/app/ui/examples.tsx)。
 - `npm run lint` 會檢查庫外的原生 JSX、樣式覆寫和直接匯入。根版面的 `html`、`body`、字體與全站 CSS 保留在 `src/app`。
-- 使用 [shadcn.io 的 Google Material Symbols](https://www.shadcn.io/icons/material-symbols) 圓角版。只取需要的 SVG 路徑，加入 [圖示表](../src/components/ui/symbols.ts)，保留 [Apache 2.0 授權](../public/ui/material-symbols-LICENSE.txt)。圖示用來辨識導覽和操作，避免在每個標題或段落加圖示。範例頭像取自 Pablo Stanley 的 [Open Peeps](https://www.dicebear.com/styles/open-peeps/)（CC0）。
+- 使用 [shadcn.io 的 Google Material Symbols](https://www.shadcn.io/icons/material-symbols) 圓角版。只取需要的 SVG 路徑，加入 [圖示表](../src/components/ui/foundations/symbols.ts)，保留 [Apache 2.0 授權](../public/ui/material-symbols-LICENSE.txt)。圖示用來辨識導覽和操作，避免在每個標題或段落加圖示。範例頭像取自 Pablo Stanley 的 [Open Peeps](https://www.dicebear.com/styles/open-peeps/)（CC0）。
 - 圖表接受標籤唯一的 `{ label, value }` 陣列，數值為非負數，缺值傳 `null`。折線在缺值處中斷，環形圖在缺少任何一項時隱藏占比。
 - 輸入框、搜尋、選單與選擇器採用共用的無框中性底色，彈出面板用陰影區隔。鍵盤焦點保留 2 px 橙色指示和 3 px 預設外距。強制色彩模式保留辨識控制項所需的系統邊界。
 - 表單保留語意與鍵盤行為。選單、日期、時間、色彩、數字步進、驗證與提示皆由庫內元件呈現，避免觸發瀏覽器內建選擇器或提示框。日期用年、月、日，時間採 24 小時制。
@@ -64,3 +76,25 @@
 - 以列表和區塊處理一般內容。只有需要辨識單一物件時才用卡片。反覆出現的結構先用對齊和間距。
 - 載入、空白和失敗狀態用簡短文字表明當前狀況，有可執行的下一步時才顯示操作。資料缺失用 `—`，數值確定為零才顯示 `0`。
 - 動畫限於解釋操作結果或位置變化。移入、按壓約 140 ms，分段切換、抽屜約 220 ms。位移、縮放與透明度優先，拖曳時不延遲位置。遵從 `prefers-reduced-motion`，頁面內容進入視窗時直接可見。
+
+## 可調整的版面
+
+- 家庭總覽與系統管理分別使用 `ModuleBoard`。日常檢視只保留內容和欄間分隔線。按「編輯版面」才顯示各模組的標題把手、位置選單和尺寸控制。編輯時暫停模組內的操作，以免拖曳時改動資料。
+- 拖曳標題排序，或依次點選兩個標題交換位置。標題取得鍵盤焦點時，上下鍵排序，左右鍵換欄。位置選單可以將模組移到頂部或底部，也能設為半欄寬、填滿欄寬或自動高度。「模組」選單可以加回隱藏項目。至少保留一個模組。
+- 左右欄的比例以及模組寬度隨可用空間縮放。工作區小於 720 px 時以單欄顯示，保留桌機設定。每個模組高度預設跟隨內容，指定高度後可以在模組內捲動。「復原」逐步撤回最近 30 次編輯，「還原預設」重排目前頁面。按「儲存版面」才會寫入帳號，取消會捨棄草稿。
+- 主導覽、設定分類、月曆與篩選、行程詳情可直接拉動邊緣，放開即儲存。所有尺寸把手可用方向鍵微調，按 Shift 加大步幅，Home 和 End 跳到上下限，雙擊或按 Enter 還原。按 Esc 可取消進行中的拖曳。
+
+## 共同操作流程
+
+- 工作區使用 `WorkspaceShell` 提供導覽和標題，頁面傳入搜尋與操作。整頁載入、失敗或找不到內容使用 `PageStatus`。局部沒有資料使用 `EmptyState`，可解除篩選時提供清除操作。
+- `FormActions` 將取消與送出靠右排列，刪除獨立靠左。放在表單之外時用 `form` 指向表單，直接執行動作則使用 `onConfirm`。等待寫入時顯示進度並停用重複操作。
+- 送出後在欄位附近顯示錯誤，將焦點移至首個錯誤欄位。登入和設定以 [共用規則](../src/account-fields.ts) 檢查電子郵件。
+- 刪除行程、收支或移除成員時，使用 `ConfirmDialog` 指明對象和後果。取消或按 Esc 返回原操作，保留編輯草稿。行程刪除後可在通知中復原。
+
+## 介面驗收
+
+1. 在獨立開發目錄執行 `npm ci` 和 `npx playwright install chromium --only-shell`。若本機已架設正式站，請保留原站的 `.next`，依[部署指南](self-hosting.md)分開開發與正式建置。
+2. 執行 `npm run check`。Stylelint 會檢查元件 CSS 中的直接色碼與部分常用尺寸，新增樣式優先重用 [tokens.css](../src/app/tokens.css)。
+3. 執行 `npm run test:ui`。Playwright 從剛完成的建置啟動 127.0.0.1 的 3177 埠，測試後自動關閉。也可將 `UI_BASE_URL` 指向已啟動的本機測試站。測試使用登入頁和 `/ui` 的範例資料，不需要家庭帳號。
+4. [瀏覽器測試](../tests/ui/site.spec.ts) 使用桌機淺色與手機深色，並檢查平板側欄、鍵盤焦點、表單和刪除流程。axe 掃描涵蓋登入頁及九個展示分類。螢幕閱讀器朗讀與觸控手感仍需人工驗收。
+5. 在相同作業系統與瀏覽器版本比對截圖。先檢視 `test-results/` 的差異，確認預期變更後才使用 `npm run test:ui -- --update-snapshots` 並一併保存基準圖。

@@ -1,0 +1,204 @@
+.root {
+  container: system / inline-size;
+  --space: var(--page-gutter);
+  font-variant-numeric: tabular-nums;
+}
+.alert {
+  padding: var(--space) var(--space) 0;
+}
+.root h2 {
+  margin: 0;
+  font-size: var(--type-section);
+  line-height: var(--leading-section);
+  font-weight: var(--weight-emphasis);
+}
+.summary,
+.line {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.summary section {
+  display: grid;
+  gap: var(--space-2);
+}
+.summary h2,
+.summary section > span,
+.update,
+.root dt,
+.root th,
+.policy p,
+.empty {
+  color: var(--color-text-muted);
+  font-size: var(--type-small);
+  font-weight: var(--weight-normal);
+}
+.summary strong,
+.total {
+  display: block;
+  font-size: clamp(1.25rem, 4cqi, 1.75rem);
+  line-height: 1.35;
+  font-weight: var(--weight-emphasis);
+}
+.summary section > .verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-success);
+}
+.history,
+.policy,
+.info {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.root table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--type-small);
+}
+.root th,
+.root td {
+  text-align: start;
+  padding: 8px clamp(2px, 0.45cqi, 4px);
+}
+.root th:first-child,
+.root td:first-child {
+  padding-inline-start: 0;
+}
+.root th:last-child,
+.root td:last-child {
+  width: 32px;
+  padding-inline-end: 0;
+  text-align: end;
+}
+.root td:nth-child(3),
+.root th:nth-child(3) {
+  text-align: end;
+  padding-inline-end: clamp(12px, 4cqi, 48px);
+}
+.root time span {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+}
+.root tbody tr:hover {
+  background: var(--color-bg);
+}
+.root dl {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--type-small);
+}
+.root dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.root dt {
+  flex: none;
+}
+.root dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  font-weight: var(--weight-medium);
+}
+.policy dl > div {
+  justify-content: flex-start;
+}
+.policy dt {
+  width: 6rem;
+}
+.policy dd {
+  text-align: start;
+}
+.valid {
+  color: var(--color-success);
+}
+.invalid {
+  color: var(--color-danger);
+}
+.update,
+.empty {
+  margin: 0;
+}
+.bar {
+  height: 8px;
+  background: var(--chart-2);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+}
+.barFill {
+  display: block;
+  height: 100%;
+  background: var(--chart-1);
+}
+.data::before,
+.index::before {
+  content: "";
+  display: inline-block;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline-end: var(--space-2);
+  border-radius: 50%;
+  background: var(--chart-1);
+}
+.index::before {
+  background: var(--chart-2);
+}
+.more {
+  justify-self: start;
+}
+.detail {
+  font-size: var(--type-small);
+  overflow-wrap: anywhere;
+}
+.detail p:first-child {
+  margin-top: 0;
+  font-family: var(--font-mono);
+}
+.detail p:last-child {
+  margin-bottom: 0;
+}
+@container module (width < 36rem) {
+  .root time span {
+    display: block;
+    margin: 0;
+  }
+  .root td:nth-child(3),
+  .root th:nth-child(3) {
+    padding-inline-end: var(--space-4);
+  }
+
+  .summary strong {
+    font-size: var(--type-section);
+  }
+  .policy dt {
+    width: 4.5rem;
+  }
+  .line {
+    gap: var(--space-2);
+  }
+}
+@container module (width < 22rem) {
+  .root th:nth-child(3),
+  .root td:nth-child(3) {
+    display: none;
+  }
+  .summary {
+    gap: var(--space-3);
+  }
+  .summary strong {
+    font-size: 1.0625rem;
+  }
+}

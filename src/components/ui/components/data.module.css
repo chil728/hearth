@@ -1,0 +1,273 @@
+.wrap {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.captionTitle {
+  font-size: var(--control-font);
+  font-weight: var(--weight-emphasis);
+  color: var(--color-text);
+}
+
+.colButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 10px;
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+  background: var(--button-surface-bg);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--button-surface-shadow);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.colButton svg {
+  color: var(--color-text-muted);
+}
+
+.colButton:hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-control-border);
+}
+
+.colMenu {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) 10px;
+  min-width: 11rem;
+  display: grid;
+  gap: var(--space-1);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.colMenu::-webkit-scrollbar {
+  display: none;
+}
+
+.colMenuHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-line);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.resetButton {
+  border: 0;
+  background: transparent;
+  padding: 2px var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--color-accent-primary-text);
+  border-radius: var(--radius-inner);
+}
+
+.resetButton:hover {
+  background: var(--color-surface-subtle);
+}
+
+.colList {
+  display: grid;
+  gap: 0;
+}
+
+.table {
+  max-width: 100%;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-control);
+}
+
+.wrap[data-variant="bordered"] .table {
+  border: 1px solid var(--color-line-strong);
+}
+
+.table table {
+  text-align: left;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--control-font);
+}
+
+.table caption,
+.table th,
+.table td {
+  padding: 6px 10px;
+  text-align: start;
+  white-space: nowrap;
+  font-weight: var(--weight-normal);
+  height: var(--control-height);
+}
+
+.table caption {
+  font-weight: var(--weight-emphasis);
+  padding-inline: 2px;
+  padding-bottom: 6px;
+  height: auto;
+}
+
+.table thead th {
+  font-size: var(--type-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-line-strong);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.wrap[data-variant="compact"] .table th,
+.wrap[data-variant="compact"] .table td {
+  padding: 3px var(--space-2);
+  height: 28px;
+  font-size: var(--type-caption);
+}
+
+.wrap[data-variant="bordered"] .table thead th {
+  background: var(--color-surface-subtle);
+}
+
+.wrap[data-variant="bordered"] .table th:not(:last-child),
+.wrap[data-variant="bordered"] .table td:not(:last-child) {
+  border-inline-end: 1px solid var(--color-line);
+}
+
+.wrap[data-variant="striped"] .table tbody tr:nth-child(even) {
+  background: var(--color-stripe);
+}
+
+.wrap[data-variant] .table tbody tr:hover {
+  background: var(--color-surface-subtle);
+}
+
+.table [data-number="true"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.sortButton[data-number="true"] {
+  flex-direction: row-reverse;
+}
+
+.sortButton:hover {
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+}
+
+.sortButton[data-active] {
+  color: var(--color-accent-primary-text);
+  font-weight: var(--weight-emphasis);
+}
+
+.wrap[data-variant="bordered"] .sortButton {
+  margin-inline: 0;
+  padding-inline: 2px;
+}
+
+.sortIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  opacity: 0.55;
+}
+
+.sortButton:hover .sortIcon,
+.sortButton[data-active] .sortIcon {
+  opacity: 1;
+}
+
+.sortIcon[data-direction="desc"] {
+  transform: rotate(180deg);
+}
+
+/* Smooth GPU-animated Progress */
+.progress {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr auto;
+  font-variant-numeric: tabular-nums;
+  align-items: center;
+  font-size: var(--control-font);
+}
+
+.progressTrack {
+  grid-column: 1 / -1;
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-round);
+  overflow: hidden;
+  background: var(--track-bg);
+  border: 1px solid var(--track-border);
+  box-shadow: var(--track-shadow);
+}
+
+.progressFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-action);
+  transform-origin: left center;
+  transform: scaleX(var(--ratio, 0));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table tbody tr {
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  .sortIcon {
+    transition:
+      transform var(--motion-slide) var(--motion-ease),
+      opacity var(--motion-fast) var(--motion-ease);
+  }
+  .progressFill {
+    transition: transform 280ms var(--motion-ease);
+  }
+}

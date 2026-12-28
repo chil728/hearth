@@ -9,26 +9,25 @@ import type {
 
 export const initialSettingsProfile: SettingsProfile = {
   id: "lin",
-  name: "林家豪",
+  name: "Tom",
   role: "管理員",
-  email: "jiahao@hearth.family",
+  email: "admin@example.com",
   phone: "0928-112-340",
-  note: "家庭行事曆與帳務管理",
+  note: "家庭空間管理員",
 };
 
 export const initialSettingsHousehold: SettingsHousehold = {
-  name: "林家共享空間",
+  name: "家庭共享空間",
   timezone: "Asia/Taipei",
-  inviteCode: "HRT-8429",
 };
 
 export const initialSettingsMembers: readonly SettingsMember[] = [
   {
     id: "lin",
-    name: "林家豪",
-    email: "jiahao@hearth.family",
+    name: "Tom",
+    email: "admin@example.com",
     role: "管理員",
-    note: "家庭行事曆與帳務管理",
+    note: "家庭空間管理員",
   },
   {
     id: "an",
@@ -63,9 +62,8 @@ export const initialSettingsCalendarPrefs: SettingsCalendarPrefs = {
 export const initialSettingsAccountingPrefs: SettingsAccountingPrefs = {
   currency: "TWD",
   settlementDay: 1,
-  monthlyBudget: 45000,
+  monthlyBudget: 0,
   alertThreshold: 80,
-  splitMethod: "equal",
   monthEndReminder: true,
 };
 

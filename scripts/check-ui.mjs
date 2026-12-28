@@ -3,13 +3,20 @@ import { posix } from "node:path";
 import ts from "typescript";
 
 const entry = "@/components/ui";
+const ui = "src/components/ui/";
+const layers = ["foundations", "primitives", "components", "patterns", "workspaces"];
 const root = "src/app/layout.tsx";
 const allowedCss = new Set(["src/app/tokens.css", "src/app/globals.css"]);
 
 for (const path of readdirSync("src", { recursive: true })) {
   const file = "src/" + path.replaceAll("\\", "/");
-  if (file.startsWith("src/components/ui/")) continue;
-  if (/\.(css|scss|sass)$/.test(file) && !allowedCss.has(file)) {
+  const internal = file.startsWith(ui);
+  const layer = file.slice(ui.length).split("/")[0];
+  if (internal && file !== ui + "index.ts" && /\.(tsx?|css)$/.test(file) && !layers.includes(layer)) {
+    console.error(file, "請將元件和樣式放在對應的 UI 層級。");
+    process.exitCode = 1;
+  }
+  if (!internal && /\.(css|scss|sass)$/.test(file) && !allowedCss.has(file)) {
     console.error(file, "請將元件樣式移到 src/components/ui。");
     process.exitCode = 1;
   }
@@ -31,11 +38,23 @@ for (const path of readdirSync("src", { recursive: true })) {
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
     const module = statement.moduleSpecifier;
-    if (!module || !ts.isStringLiteral(module) || module.text === entry) continue;
+    if (!module || !ts.isStringLiteral(module)) continue;
     const name = module.text;
     const target = name.startsWith(".")
       ? posix.join(posix.dirname(file), name)
       : name.replace(/^@\//, "src/");
+    if (internal) {
+      if (name === entry || target === ui + "index") {
+        report(module, "庫內請直接匯入實作，避免透過公開入口循環引用。");
+      } else if (target.startsWith(ui) && file !== ui + "index.ts") {
+        const dependency = target.slice(ui.length).split("/")[0];
+        if (layers.indexOf(dependency) > layers.indexOf(layer)) {
+          report(module, `${layer} 不可反向依賴 ${dependency}。`);
+        }
+      }
+      continue;
+    }
+    if (name === entry) continue;
     if (/^src\/components\/ui(?:\/|$)/.test(target)) {
       report(module, `請從 ${entry} 公開入口匯入。`);
     }
@@ -75,5 +94,5 @@ for (const path of readdirSync("src", { recursive: true })) {
     }
     ts.forEachChild(node, visit);
   }
-  visit(source);
+  if (!internal) visit(source);
 }

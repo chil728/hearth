@@ -17,6 +17,7 @@ import {
   ThemeSwitch,
   useToast,
 } from "@/components/ui";
+import { rememberAppearance, rememberDisplay } from "../appearance";
 import { categories } from "./examples";
 
 const sizes = [
@@ -25,9 +26,17 @@ const sizes = [
   { label: "大", value: "lg" },
 ] as const;
 
-export function Catalog({ category }: { category?: string }) {
-  const [size, setSize] = useState<Size>("md");
-  const [theme, setTheme] = useState<Theme>("system");
+export function Catalog({
+  category,
+  initialSize,
+  initialTheme,
+}: {
+  category?: string;
+  initialSize: Size;
+  initialTheme: Theme;
+}) {
+  const [size, setSize] = useState<Size>(initialSize);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [search, setSearch] = useState("");
   const { notify, toast } = useToast();
   const groups = useMemo(
@@ -62,7 +71,15 @@ export function Catalog({ category }: { category?: string }) {
       current={query ? undefined : current.href}
       onNavigate={() => setSearch("")}
       search={<SearchField label="搜尋元件" value={search} onChange={setSearch} shortcut />}
-      actions={<ThemeSwitch value={theme} onChange={setTheme} />}
+      actions={
+        <ThemeSwitch
+          value={theme}
+          onChange={(next) => {
+            setTheme(next);
+            rememberAppearance(next);
+          }}
+        />
+      }
     >
       <Stack gap={24}>
         <PageHeader
@@ -78,7 +95,10 @@ export function Catalog({ category }: { category?: string }) {
                   size="sm"
                   options={sizes}
                   value={size}
-                  onChange={setSize}
+                  onChange={(next) => {
+                    setSize(next);
+                    rememberDisplay("preview", next);
+                  }}
                 />
               </Stack>
             )

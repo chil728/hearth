@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { randomBytes, randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { once } from "node:events";
+import { client } from "../src/server/local.mjs";
+
+// Only use the separate integration instance, never the household's database.
+const dir = join(process.env.LOCALAPPDATA, "Hearth", "integration");
+process.env.HEARTH_DATA_DIR = dir;
+process.env.HEARTH_MONGO_PORT = "27019";
+const origin = "https://127.0.0.1:8443";
+process.env.HEARTH_ORIGIN = origin;
+const adminPassword = readFileSync(
+  join(
+    dir,
+    readdirSync(dir).find((name) => name.startsWith("first-login-")),
+  ),
+  "utf8",
+).trim();
+const mongo = client();
+const db = mongo.db();
+const adminEmail = "test-admin@example.com";
+assert.ok(await db.collection("users").findOne({ "profile.email": adminEmail, role: "管理員" }));
+await db.collection("attempts").deleteMany({});
+await assert.rejects(db.collection("users").insertOne({ _id: "invalid" }), { code: 121 });
+const next = (await import("next")).default;
+const app = next({ dev: false, hostname: "127.0.0.1", port: 3101 });
+await app.prepare();
+const handler = app.getRequestHandler();
+const server = createServer((req, res) => handler(req, res));
+server.listen(3101, "127.0.0.1");
+await once(server, "listening");
+const call = (method, path, { token = "", id = "", body, source = origin } = {}) =>
+  fetch(origin + path, {
+    method,
+    headers: {
+      Origin: source,
+      Cookie: token,
+      "Content-Type": "application/json",
+      "X-Hearth-User": id,
+    },
+    body: JSON.stringify(body),
+    redirect: "manual",
+  });
+const login = (email, password) => call("POST", "/api/session", { body: { email, password } });
+const cookie = (r) => r.headers.get("set-cookie")?.split(";")[0];
+const get = (token) => call("GET", "/api/household", { token });
+const patch = (token, id, body) => call("PATCH", "/api/household", { token, id, body });
+const status = async (response, code) => {
+  const result = await response;
+  if (result.status !== code)
+    throw new Error(
+      "Expected " + code + " got " + result.status + " " + (await result.text()).slice(0, 150),
+    );
+  return result;
+};
+try {
+  for (const page of ["/", "/settings", "/calendar", "/system"])
+    assert.equal((await status(call("GET", page), 307)).headers.get("location"), "/login");
+  await status(get(""), 401);
+  await status(call("GET", "/api/system"), 401);
+  await status(call("POST", "/api/system"), 401);
+  await status(call("POST", "/api/session", { source: "https://example.com", body: {} }), 403);
+  await status(login(adminEmail, "invalid"), 401);
+  const res = await status(login(adminEmail, adminPassword), 200);
+  const token = cookie(res);
+  for (const part of ["HttpOnly", "Secure", "SameSite=lax", "__Host-hearth="])
+    assert.ok(res.headers.get("set-cookie").includes(part));
+  const state = await (await status(get(token), 200)).json();
+  assert.equal(state.profile.role, "管理員");
+  const overview = await (await status(call("GET", "/api/system", { token }), 200)).json();
+  assert.ok(overview.dataBytes >= 0 && overview.indexBytes >= 0);
+  for (const secret of ["backup.key", "passwordHash", "mongo.json", "tokenHash", adminEmail])
+    assert.ok(!JSON.stringify(overview).includes(secret));
+  await status(
+    call("POST", "/api/system", { token, id: state.profile.id, source: "https://example.com" }),
+    403,
+  );
+  await status(call("POST", "/api/system", { token, id: state.profile.id }), 400);
+  await status(patch(token, state.profile.id, { type: "event" }), 400);
+  await status(patch(token, state.profile.id, { type: "entry" }), 400);
+  for (const key of ["ledger", "entries", "events", "passwordHash", "tokenHash"])
+    assert.ok(!JSON.stringify(state).includes('"' + key + '"'));
+  const admin = (change) => patch(token, state.profile.id, change);
+  await status(admin({ type: "home", home: state.home, version: state.homeVersion }), 200);
+  await status(admin({ type: "home", home: state.home, version: state.homeVersion }), 409);
+  const email = randomUUID() + "@example.com";
+  const password = randomBytes(20).toString("hex");
+  await status(admin({ type: "addMember", name: "測試成員", email, password }), 200);
+  const member = cookie(await status(login(email, password), 200));
+  const other = cookie(await status(login(email, password), 200));
+  const account = await (await get(member)).json();
+  assert.equal(account.profile.role, "成員");
+  await status(call("GET", "/api/system", { token: member }), 403);
+  await status(call("POST", "/api/system", { token: member, id: account.profile.id }), 403);
+  assert.equal(
+    (await status(call("GET", "/system", { token: member }), 307)).headers.get("location"),
+    "/",
+  );
+  assert.ok(!JSON.stringify(account).includes(adminEmail));
+  const change = (body) => patch(member, account.profile.id, body);
+  await status(change({ type: "home", home: state.home, version: 1 }), 403);
+  await status(change({ type: "user", version: 0, role: "管理員" }), 400);
+  await status(change({ type: "user", preferences: { theme: "dark" }, version: 0 }), 200);
+  assert.equal((await (await get(member)).json()).preferences.theme, "dark");
+  const setPreferences = (preferences) => change({ type: "preferences", preferences });
+  const tiles = ["records", "trend", "balance", "calendar", "agenda", "members", "categories"].map(
+    (id, index) => ({
+      id,
+      lane: index === 0 ? "top" : "left",
+      width: index ? 50 : 100,
+      height: index ? 240 : 0,
+      hidden: id === "members",
+    }),
+  );
+  const settings = {
+    sidebarWidth: 208,
+    settingsWidth: 264,
+    calendarWidth: 356,
+    inspectorWidth: 432,
+    overviewLayout: { split: 52, tiles },
+    plot: "line",
+    period: "14",
+    view: "day",
+    calendarPanel: false,
+    colors: { chores: "#124ABC" },
+    hiddenCategories: ["outing"],
+    calendar: {
+      weekStart: "mon",
+      showWeekends: false,
+      density: "compact",
+      startHour: 7,
+      endHour: 22,
+      notificationChannel: "in-app",
+      advanceMinutes: 15,
+      instantChangeAlert: false,
+      weeklyDigest: false,
+    },
+    accounting: {
+      currency: "HKD",
+      settlementDay: 2,
+      monthlyBudget: 8400,
+      alertThreshold: 80,
+      monthEndReminder: true,
+    },
+  };
+  await status(setPreferences(settings), 200);
+  await Promise.all([
+    status(setPreferences({ scale: "lg" }), 200),
+    status(setPreferences({ timeFormat: "12h" }), 200),
+  ]);
+  const latest = await (await get(other)).json();
+  assert.deepEqual(latest.preferences, {
+    ...account.preferences,
+    theme: "dark",
+    ...settings,
+    scale: "lg",
+    timeFormat: "12h",
+  });
+  assert.equal(latest.version, 1);
+  assert.deepEqual((await (await get(token)).json()).preferences, state.preferences);
+  for (const invalid of [
+    {},
+    { sidebarWidth: 361 },
+    { settingsWidth: 124 },
+    { calendarWidth: 1.5 },
+    { inspectorWidth: -8 },
+    { overviewLayout: { split: 100, tiles } },
+    { overviewLayout: { split: 60, tiles: tiles.slice(1) } },
+    { overviewLayout: { split: 60, tiles: [tiles[1], ...tiles.slice(1)] } },
+    { overviewLayout: { split: 60, tiles: tiles.map((t) => ({ ...t, hidden: true })) } },
+    { overviewLayout: { split: 60, tiles: tiles.map((t) => ({ ...t, height: 1201 })) } },
+    { overviewLayout: { split: 60, tiles: tiles.map((t) => ({ ...t, width: 0 })) } },
+    { systemLayout: { split: 60, tiles } },
+    { colors: { outing: "black" } },
+    { colors: { unknown: "#FFFFFF" } },
+    { events: [] },
+    { hiddenCategories: ["family", "family"] },
+    { accounting: { ...settings.accounting, settlementDay: 30 } },
+    { calendar: { ...settings.calendar, events: [] } },
+  ])
+    await status(setPreferences(invalid), 400);
+  await status(
+    patch(member, state.profile.id, { type: "preferences", preferences: { theme: "light" } }),
+    401,
+  );
+  assert.deepEqual((await (await get(other)).json()).preferences, latest.preferences);
+  await status(change({ type: "revoke", id: "others" }), 200);
+  await status(get(other), 401);
+  const nextPassword = randomBytes(20).toString("hex");
+  const rotated = cookie(
+    await status(change({ type: "password", current: password, password: nextPassword }), 200),
+  );
+  await status(get(member), 401);
+  await status(get(rotated), 200);
+  await status(login(email, password), 401);
+  await status(admin({ type: "removeMember", id: account.profile.id }), 200);
+  await status(get(rotated), 401);
+  await status(login(email, nextPassword), 401);
+  await status(call("DELETE", "/api/session", { token }), 200);
+  await status(get(token), 401);
+  console.log(
+    "HTTPS authentication, roles, admin system access, account preferences, module layouts, stale writes, password rotation, revocation and logout passed",
+  );
+} finally {
+  server.closeAllConnections();
+  server.close();
+  await app.close();
+  await mongo.close();
+  await globalThis.hearth?.close();
+}

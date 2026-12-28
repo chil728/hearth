@@ -1,0 +1,172 @@
+.choices {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 2%, 16px);
+  width: 100%;
+  max-width: 720px;
+}
+
+.choice {
+  display: grid;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.frame {
+  position: relative;
+  height: clamp(64px, 16cqi, 116px);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: inherit;
+}
+
+.choice:hover .frame::after {
+  border-color: var(--color-text-muted);
+}
+
+.choice:has(:checked) .frame::after {
+  border: 2px solid var(--color-action-edge);
+}
+
+.caption {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: var(--weight-medium);
+  font-size: var(--type-small);
+}
+
+.choice:has(:checked) .caption {
+  color: var(--color-accent-primary-text);
+  font-weight: var(--weight-emphasis);
+}
+
+.caption input {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.caption input:checked {
+  background: var(--color-on-action);
+  border: 4px solid var(--color-action);
+}
+
+/* Keep both palettes visible regardless of the active page theme. */
+.sample {
+  --paper: var(--color-on-action);
+  --ink: var(--color-on-accent);
+  --base: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  --mark: color-mix(in srgb, var(--ink) 24%, var(--paper));
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 27% auto;
+  padding: 0 7%;
+  align-items: end;
+  background: var(--base);
+}
+
+.sample[data-dark] {
+  --paper: var(--color-on-accent);
+  --ink: var(--color-on-action);
+}
+
+.sample + .sample {
+  clip-path: inset(0 0 0 50%);
+}
+
+.sidebar, .sheet {
+  height: 83%;
+}
+
+.sidebar {
+  display: grid;
+  align-content: start;
+  gap: 12%;
+  padding: 18% 20% 0 4%;
+}
+
+:where(.sidebar) span, .heading {
+  height: clamp(3px, 0.8cqi, 6px);
+  background: var(--mark);
+  border-radius: var(--radius-inner);
+}
+
+.sidebar :where(span:first-child) {
+  background: var(--color-action);
+}
+
+.sidebar :where(span:last-child) {
+  width: 70%;
+}
+
+.sheet {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16%;
+  padding: 8% 10%;
+  background: var(--paper);
+  border-start-start-radius: 8px;
+  border-start-end-radius: 8px;
+}
+
+.heading {
+  width: 44%;
+  background: var(--ink);
+  opacity: 0.72;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: clamp(2px, 0.6cqi, 5px);
+}
+
+.days span {
+  background: var(--base);
+  border-radius: 2px;
+}
+
+.days span:nth-child(10) {
+  background: var(--color-action);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet, .sidebar {
+    transition: transform var(--motion-slide) var(--motion-ease);
+    transform-origin: bottom;
+  }
+
+  .frame::after, .caption, .caption input {
+    transition: border-color var(--motion-fast), color var(--motion-fast);
+  }
+
+  .choice:has(:focus-visible) :is(.sheet, .sidebar) {
+    transform: scale(1.05);
+  }
+
+  @media (hover: hover) {
+    .choice:hover :is(.sheet, .sidebar) {
+      transform: scale(1.05);
+    }
+  }
+}
+
+@container (max-width: 24rem) {
+  .caption {
+    gap: var(--space-1);
+    font-size: var(--type-caption);
+  }
+}

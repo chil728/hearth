@@ -10,27 +10,27 @@
 
 - **元件庫**共 9 類展示項目：基本元件（7）、表單輸入（16）、導覽元件（5）、頁面架構（10）、資料展示（8）、操作回饋（7）、圖表（21）、組合區塊 Blocks（16）與設計規範（6）。
 - **全系統 Inset 側欄與開放式無嵌套版面**：
-  - `AppShell`（[shell.tsx](src/components/ui/shell.tsx)）、`SidebarInsetBlock`、`SidebarTooltipBlock`（[sidebar-blocks.tsx](src/components/ui/sidebar-blocks.tsx)）、`DashboardBlock`（[dashboard.tsx](src/components/ui/dashboard.tsx)）、`FamilyWorkspace`（[family-workspace.tsx](src/components/ui/family-workspace.tsx)）與 `CalendarWorkspace`（[calendar-workspace.tsx](src/components/ui/calendar-workspace.tsx)）全面統一為「外層底色無框線側欄 ＋ 右側單一圓角內嵌（inset）面板」。
+  - `AppShell`（[shell.tsx](src/components/ui/patterns/shell.tsx)）、`SidebarInsetBlock`、`SidebarTooltipBlock`（[sidebar-blocks.tsx](src/components/ui/patterns/sidebar-blocks.tsx)）、`DashboardBlock`（[dashboard.tsx](src/components/ui/workspaces/dashboard.tsx)）、`FamilyWorkspace`（[family-workspace.tsx](src/components/ui/workspaces/family-workspace.tsx)）與 `CalendarWorkspace`（[calendar-workspace.tsx](src/components/ui/workspaces/calendar-workspace.tsx)）全面統一為「外層底色無框線側欄 ＋ 右側單一圓角內嵌（inset）面板」。
   - 遵循反堆砌原則避免多層邊框嵌套：寬幅展示區、設定頁、清單、成員、表格與行程列表直接以留白與單一細線開放呈現，僅在獨立對象（KPI 指標卡、項目卡、登入卡）保留 `Card`；設定列（`SettingsBlock` 與 `FamilyWorkspace` 設定）採全寬左右分列（左標題、右控制項／`Switch hideLabel`）並以全寬水平分隔線區隔各項。
 - **視覺質感與跨瀏覽器相容**：
-  - [tokens.css](src/app/tokens.css) 改採標準 CSS 變數搭配 `@media (prefers-color-scheme: dark)` 與 `[data-theme]`（不再依賴 `light-dark()`），並由 [theme.tsx](src/components/ui/theme.tsx) 同步至 `document.documentElement`，相容 Chrome、Edge、Safari、Firefox。
+  - [tokens.css](src/app/tokens.css) 改採標準 CSS 變數搭配 `@media (prefers-color-scheme: dark)` 與 `[data-theme]`（不再依賴 `light-dark()`），並由 [theme.tsx](src/components/ui/primitives/theme.tsx) 同步至 `document.documentElement`，相容 Chrome、Edge、Safari、Firefox。
   - 深色模式導入節制的光影與表面層次（頂部 1px 高光細線、內凹軌道陰影與微幅中性明暗階梯），淺色模式則以中性表面搭配天空藍重點點綴；收斂整體元件與頁面多餘留白，側邊欄桌面列高精簡為 32 px（觸控環境保留 44 px）。
 - **流暢動態與拖拽互動**：
   - 全站統一減速與滑動曲線（`cubic-bezier(0.22, 1, 0.36, 1)`），皆遵從 `prefers-reduced-motion`。
-  - [fields.tsx](src/components/ui/fields.tsx) 的 `SegmentedControl`（支援文字與純圖示模式）與 `Switch` 均支援指標拖曳拉扯、邊界微阻尼與平滑歸位；`Switch` 圓點精確置中。
-  - [inputs.tsx](src/components/ui/inputs.tsx) 的 `Slider` 支援點擊軌道平滑位移、拖曳時即時 1:1 跟隨。
-  - [feedback.tsx](src/components/ui/feedback.tsx) 的 `Drawer` 支援依開啟方向拖拽關閉與微阻尼回彈，`Toast` 支援下滑手勢關閉與平滑退場。
-  - [sidebar.tsx](src/components/ui/sidebar.tsx) 與 [navigation.tsx](src/components/ui/navigation.tsx) 的 `Sidebar`、`Tabs` 具滑動選取指示器，`Disclosure` 採跨瀏覽器 CSS Grid 平滑展開收合。
+  - [fields.tsx](src/components/ui/primitives/fields.tsx) 的 `SegmentedControl`（支援文字與純圖示模式）與 `Switch` 均支援指標拖曳拉扯、邊界微阻尼與平滑歸位；`Switch` 圓點精確置中。
+  - [inputs.tsx](src/components/ui/components/inputs.tsx) 的 `Slider` 支援點擊軌道平滑位移、拖曳時即時 1:1 跟隨。
+  - [feedback.tsx](src/components/ui/components/feedback.tsx) 的 `Drawer` 支援依開啟方向拖拽關閉與微阻尼回彈，`Toast` 支援下滑手勢關閉與平滑退場。
+  - [sidebar.tsx](src/components/ui/components/sidebar.tsx) 與 [navigation.tsx](src/components/ui/components/navigation.tsx) 的 `Sidebar`、`Tabs` 具滑動選取指示器，`Disclosure` 採跨瀏覽器 CSS Grid 平滑展開收合。
 - **瀏覽、搜尋與資料表**：
-  - [search.tsx](src/components/ui/search.tsx) 支援 `Ctrl + K` / `⌘ + K`（保留 `/` 相容）與置中按鍵帽提示，按 `Esc` 清除搜尋。
-  - [pickers.tsx](src/components/ui/pickers.tsx) 修正 `Calendar` 選取圓點比例與 SSR/Client 時區語系水合警告，`RangeCalendar` 以實心圓端點搭配不透明淺藍連續區間帶與列間距，消除跨週割裂感與重疊亮線。
-  - [data.tsx](src/components/ui/data.tsx) 的 `DataTable` 提供 `default / striped / bordered / compact` 四種樣式、點擊欄位升／降序排序與「欄位」勾選顯示切換；`Progress` 改為平滑縮放進度條。
+  - [search.tsx](src/components/ui/primitives/search.tsx) 支援 `Ctrl + K` / `⌘ + K`（保留 `/` 相容）與置中按鍵帽提示，按 `Esc` 清除搜尋。
+  - [pickers.tsx](src/components/ui/components/pickers.tsx) 修正 `Calendar` 選取圓點比例與 SSR/Client 時區語系水合警告，`RangeCalendar` 以實心圓端點搭配不透明淺藍連續區間帶與列間距，消除跨週割裂感與重疊亮線。
+  - [data.tsx](src/components/ui/components/data.tsx) 的 `DataTable` 提供 `default / striped / bordered / compact` 四種樣式、點擊欄位升／降序排序與「欄位」勾選顯示切換；`Progress` 改為平滑縮放進度條。
 - **圖表（21 項）**：
   - 保留 5 個手寫 SVG 圖表（`LineChart`、`AreaChart`、`BarChart`、`RadialChart`、`DonutChart`），並完整接線與打磨 16 個源自 shadcn/ui 的 Recharts 圖表（[series.tsx](src/components/ui/series.tsx)、[series-plot.tsx](src/components/ui/series-plot.tsx)）：`ColumnChart`、`HorizontalBarChart`、`GroupedBarChart`、`StackedBarChart`、`DivergingBarChart`、`MultiLineChart`、`StepLineChart`、`StackedAreaChart`、`StepAreaChart`、`ComposedChart`、`Sparkline`、`PieChart`、`RadarChart`、`ScatterChart`、`RingChart`、`RadialGaugeChart`。所有範例數值均由 [2026 年日曆計算](src/app/ui/calendar.ts) 與元件分類實測產出。
 
 ### 家庭情境組合區塊（16 項）
 
-[`/ui?category=blocks`](http://127.0.0.1:3000/ui?category=blocks) 皆改以基本元件組合實作（[blocks.tsx](src/components/ui/blocks.tsx)、[sidebar-blocks.tsx](src/components/ui/sidebar-blocks.tsx)、[dashboard.tsx](src/components/ui/dashboard.tsx) 等）：
+[`/ui?category=blocks`](http://127.0.0.1:3000/ui?category=blocks) 皆改以基本元件組合實作（[blocks.tsx](src/components/ui/patterns/blocks.tsx)、[sidebar-blocks.tsx](src/components/ui/patterns/sidebar-blocks.tsx)、[dashboard.tsx](src/components/ui/workspaces/dashboard.tsx) 等）：
 
 | 區塊 | 可操作的流程 |
 | --- | --- |
@@ -59,4 +59,4 @@
 
 - `npm run check` 已零錯誤、零警告通過（涵蓋 Biome、UI 規則檢查、Next.js 路由型別產生、TypeScript 與正式建置）。
 - 已透過瀏覽器進行深色／淺色主題、窄螢幕（390×844 與抽屜導覽）、鍵盤操作（`Ctrl+K`、`Esc`、焦點環）與模擬拖拽／排序／欄位切換／圖表／浮動選單卡視覺驗收，零水合錯誤與主控台報錯。
-- [UI 規格](docs/ui-spec.md) 已記錄天空藍 `#0EA5E9` 配白字的對比約為 2.77:1，低於專案設定的文字與控制項對比目標。
+- [UI 規格](docs/ui-spec.md) 將品牌天空藍與操作深藍分開，操作底色 `#0369A1` 配白字的對比約為 5.93:1。

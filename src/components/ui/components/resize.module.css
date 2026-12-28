@@ -1,0 +1,107 @@
+.handle {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: col-resize;
+  color: var(--color-control-border);
+}
+.handle::before {
+  content: "";
+  border-radius: var(--radius-control);
+  background: currentColor;
+  width: 3px;
+  height: 36px;
+}
+.handle[data-edge="left"] {
+  left: 0;
+  right: auto;
+}
+.handle[data-edge="split"] {
+  left: var(--split);
+  transform: translateX(-50%);
+  width: 24px;
+  right: auto;
+}
+.handle[data-edge="split"]::before {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  margin-top: var(--space-16);
+}
+.handle[data-edge="tile"] {
+  inset: 52px -7px 12px auto;
+  width: 16px;
+}
+.handle[data-edge="bottom"] {
+  cursor: row-resize;
+  inset: auto 12px -9px;
+  height: 20px;
+  width: auto;
+}
+.handle[data-edge="bottom"]::before {
+  width: 36px;
+  height: 3px;
+}
+.handle:is(:hover, :focus-visible, [data-dragging]) {
+  color: var(--color-accent-primary-text);
+}
+.handle:focus-visible {
+  outline: none;
+}
+.handle:focus-visible::before {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+.handle:is(:hover, [data-dragging])::before {
+  background: var(--color-action);
+}
+.handle span {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-text);
+  color: var(--color-surface);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  right: 12px;
+}
+.handle[data-edge="left"] span {
+  left: 12px;
+  right: auto;
+}
+.handle[data-edge="bottom"] span {
+  bottom: 16px;
+  right: auto;
+}
+.handle[data-edge="split"] span {
+  top: 20px;
+  right: auto;
+}
+.handle:is(:focus-visible, [data-dragging]) span {
+  display: block;
+}
+@media (pointer: coarse) {
+  .handle {
+    width: 16px;
+  }
+  .handle[data-edge="bottom"] {
+    height: 32px;
+    bottom: -16px;
+  }
+}
+@media (forced-colors: active) {
+  .handle::before {
+    background: ButtonText;
+  }
+}

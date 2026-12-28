@@ -9,6 +9,7 @@ const localIPv4s = Object.values(networkInterfaces())
 const host = hostname();
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   allowedDevOrigins: Array.from(new Set(["127.0.0.1", host, `${host}.local`, ...localIPv4s])),
 };
 

@@ -1,0 +1,123 @@
+.palette,
+.type,
+.rules,
+.scale,
+.corners {
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+.palette button {
+  display: grid;
+  align-items: center;
+  text-align: start;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  padding: var(--space-1);
+}
+.palette button:hover {
+  background: var(--color-surface-subtle);
+}
+.palette i {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  grid-row: span 2;
+  border: 1px solid var(--color-line);
+}
+.palette code,
+.type > :where(div:first-child),
+.rules dt,
+.scale {
+  color: var(--color-text-muted);
+}
+.type,
+.rules {
+  display: grid;
+  gap: var(--space-4);
+}
+.type > div {
+  display: grid;
+  grid-template-columns: 1fr 2.4fr 1.25fr 1fr;
+  gap: var(--space-2);
+  align-items: center;
+}
+.type [data-type="title"] {
+  font-size: var(--type-title);
+  line-height: var(--leading-title);
+  font-weight: var(--weight-title);
+}
+.type [data-type="section"] {
+  font-size: var(--type-section);
+  line-height: var(--leading-section);
+  font-weight: var(--weight-emphasis);
+}
+.type [data-type="body"] {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+.type [data-type="control"] {
+  font-size: var(--type-control);
+  line-height: var(--leading-control);
+  font-weight: var(--weight-medium);
+}
+.type [data-type="mono"] {
+  font-family: var(--font-mono);
+}
+.rules,
+.rules dd {
+  margin: 0;
+}
+.rules > div {
+  display: grid;
+  grid-template-columns: min(34%, 168px) 1fr;
+  gap: var(--space-4);
+}
+.scale,
+.corners {
+  display: flex;
+  gap: var(--space-3);
+  align-items: end;
+  flex-wrap: wrap;
+}
+.scale span {
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+}
+.scale i {
+  background: var(--color-action);
+  width: 20px;
+  border-radius: 3px;
+}
+.corners span {
+  border: 1px solid var(--color-control-border);
+  padding: var(--space-2) var(--space-3);
+}
+@media (max-width: 40rem) {
+  .type > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .type > div:first-child {
+    display: none;
+  }
+  .type [data-type] {
+    grid-column: 1 / -1;
+  }
+  .type > div:not(:first-child) > span:nth-child(3)::before {
+    content: "字級 / 行高 ";
+  }
+  .type > div:not(:first-child) > span:nth-child(4)::before {
+    content: "字重 ";
+  }
+  .scale {
+    gap: var(--space-2);
+  }
+}

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import {
   Alert,
+  FormActions,
+  PageStatus,
+  WorkspaceShell,
   AreaChart,
   AuthCardBlock,
   RadialChart,
@@ -35,9 +38,13 @@ import {
   DesignGuide,
   AppShell,
   InsetShell,
+  ModuleBoard,
   Avatar,
   AvatarGroup,
   Badge,
+  Card,
+  MiniChart,
+  Tooltip,
   BarChart,
   BrandMark,
   Breadcrumbs,
@@ -47,6 +54,8 @@ import {
   CalendarBlock,
   CalendarWorkspace,
   DashboardBlock,
+  HouseholdDashboard,
+  SystemOverview,
   FamilyWorkspace,
   SettingsWorkspace,
   Timeline,
@@ -85,6 +94,7 @@ import {
   type Theme,
   ThemeSwitch,
 } from "@/components/ui";
+import { demoLedger } from "../demo-ledger";
 import {
   dayTypes,
   fullYearSplit,
@@ -116,6 +126,7 @@ import {
   Household,
   EditEvent,
   DialogExample,
+  ConfirmExample,
   DrawerExample,
   NotificationListExample,
   IconButtons,
@@ -213,7 +224,7 @@ export function categories({
           title: "按鈕",
           wide: true,
           sample:
-            '<Button size="$size" variant="light" shape="pill" trailingIcon="arrow-forward">開始使用</Button>',
+            '<Button size="$size" variant="light" shape="pill">開始使用</Button>',
           children: (
             <Stack direction="row" gap={16} justify="center">
               <Button size={size} icon="add" onClick={() => notify("已按下「新增行程」")}>
@@ -231,7 +242,7 @@ export function categories({
                 size={size}
                 variant="light"
                 shape="pill"
-                trailingIcon="arrow-forward"
+
                 onClick={() => notify("已按下「開始使用」")}
               >
                 開始使用
@@ -298,6 +309,14 @@ export function categories({
             <Stack direction="row" gap={16} justify="center">
               <AvatarGroup items={people} size={size} />
             </Stack>
+          ),
+        },
+        {
+          name: "Tooltip",
+          title: "操作提示",
+          sample: '<Button size="$size">匯出<Tooltip label="下載本月收支明細" /></Button>',
+          children: (
+            <Button size={size}>匯出<Tooltip label="下載本月收支明細" /></Button>
           ),
         },
         {
@@ -504,6 +523,16 @@ export function categories({
           children: <Segments size={size} />,
         },
         {
+          name: "FormActions",
+          title: "表單操作",
+          stretch: true,
+          sample: '<FormActions size="$size" onCancel={cancel} submitLabel="儲存變更" onConfirm={save} />',
+          children: (
+            <FormActions size={size} onCancel={() => notify("已取消")} submitLabel="儲存變更"
+              onConfirm={() => notify("已儲存變更", "success")} />
+          ),
+        },
+        {
           name: "Form",
           title: "表單",
           stretch: true,
@@ -677,6 +706,39 @@ export function categories({
           ),
         },
         {
+          name: "ModuleBoard",
+          title: "可調整的模組版面",
+          stretch: true,
+          wide: true,
+          sample: '<ModuleBoard modules={{ agenda: { title: "行程", lane: "left" }, members: { title: "成員", lane: "right" } }} content={{ agenda: <Text>今天沒有行程。</Text>, members: <Text>尚無成員。</Text> }} />',
+          children: (
+            <ModuleBoard
+              modules={{
+                agenda: { title: "行程", lane: "left" },
+                members: { title: "成員", lane: "right" },
+                calendar: { title: "月曆", lane: "left" },
+              }}
+              content={{
+                agenda: <Text>今天沒有行程。</Text>,
+                members: <AvatarGroup items={people} />,
+                calendar: <Calendar label="月曆" />,
+              }}
+            />
+          ),
+        },
+        {
+          name: "WorkspaceShell",
+          title: "工作區版面",
+          stretch: true,
+          wide: true,
+          sample: '<WorkspaceShell title="行事曆" items={items} current="/calendar">{children}</WorkspaceShell>',
+          children: (
+            <WorkspaceShell title="行事曆" embedded items={calendarNavItems} current="/calendar" user={calendarUser}>
+              <EmptyState message="今天沒有行程。" />
+            </WorkspaceShell>
+          ),
+        },
+        {
           name: "InsetShell",
           title: "內嵌側欄框架",
           stretch: true,
@@ -761,6 +823,14 @@ export function categories({
           wide: true,
           sample: "<ThemeSwitch value={theme} onChange={setTheme} />",
           children: <ThemeSwitch value={theme} onChange={setTheme} />,
+        },
+        {
+          name: "ThemeSwitch",
+          title: "主題預覽",
+          wide: true,
+          stretch: true,
+          sample: "<ThemeSwitch preview value={theme} onChange={setTheme} />",
+          children: <ThemeSwitch preview value={theme} onChange={setTheme} />,
         },
         {
           name: "LandingHero",
@@ -932,6 +1002,12 @@ export function categories({
           ),
         },
         {
+          name: "ConfirmDialog",
+          title: "刪除確認",
+          sample: '<ConfirmDialog title="刪除行程" message="確定刪除「家庭聚餐」嗎？" confirmLabel="確認刪除" open={open} onClose={close} onConfirm={remove} />',
+          children: <ConfirmExample size={size} notify={notify} />,
+        },
+        {
           name: "Dialog",
           title: "對話框",
           sample:
@@ -1028,6 +1104,13 @@ export function categories({
           children: <Loading label="正在載入行程" />,
         },
         {
+          name: "PageStatus",
+          title: "載入失敗",
+          stretch: true,
+          sample: '<PageStatus title="無法載入行事曆" message="請檢查網路連線後再試一次。" onRetry={retry} />',
+          children: <PageStatus embedded title="無法載入行事曆" message="請檢查網路連線後再試一次。" onRetry={() => notify("已重新載入")} />,
+        },
+        {
           name: "EmptyState",
           title: "空白狀態",
           wide: true,
@@ -1073,6 +1156,17 @@ export function categories({
         sample: `<AreaChart title="2026 下半年每月週末天數" size="$size" data={${codeData(weekends.slice(6))}} />`,
         children: (
           <AreaChart title="2026 下半年每月週末天數" size={size} data={weekends.slice(6)} />
+        ),
+      },
+      {
+        name: "MiniChart",
+        title: "卡片迷你圖",
+        stretch: true,
+        sample: '<Card title="每月週末天數"><MiniChart label="每月週末天數" variant="bar" data={weekends} unit=" 天" /></Card>',
+        children: (
+          <Card title="每月週末天數">
+            <MiniChart label="每月週末天數" variant="bar" data={weekends} unit=" 天" />
+          </Card>
         ),
       },
       {
@@ -1305,6 +1399,26 @@ export function categories({
         stretch: true,
         sample: "<SidebarTooltipBlock />",
         children: <SidebarTooltipBlock />,
+      },
+      {
+        name: "SystemOverview",
+        title: "系統管理（離線狀態）",
+        wide: true,
+        stretch: true,
+        sample: '<SystemOverview status={null} error="無法取得主機狀態，請重新整理。" />',
+        children: <SystemOverview status={null} error="無法取得主機狀態，請重新整理。" />
+      },
+      {
+        name: "HouseholdDashboard",
+        title: "家庭總覽與個人收支",
+        wide: true,
+        stretch: true,
+        sample: '<HouseholdDashboard today="2026-12-15" time="17:00" events={events} participants={participants} entries={entries} preferences={preferences} demo embedded />',
+        children: (
+          <HouseholdDashboard today="2026-12-15" time="17:00" events={initialCalendarEvents}
+            participants={calendarParticipants} entries={demoLedger("2026-12-15")}
+            preferences={initialSettingsAccountingPrefs} demo embedded />
+        ),
       },
       {
         name: "CalendarWorkspace",

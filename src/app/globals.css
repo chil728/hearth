@@ -107,10 +107,6 @@ summary {
   }
 }
 
-[data-tip] {
-  position: relative;
-}
-
 [data-scroll-fade] {
   scrollbar-width: none;
 }
@@ -122,50 +118,6 @@ summary {
 [data-scroll-fade][data-fade-bottom="true"] {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
-}
-
-@media (hover: hover) {
-  [data-tip]::after {
-    content: attr(data-tip);
-    position: absolute;
-    top: calc(100% + 8px);
-    right: var(--tip-right, auto);
-    left: var(--tip-left, 50%);
-    transform: translate3d(var(--tip-x, -50%), 4px, 0);
-    background: var(--color-text);
-    color: var(--color-bg);
-    padding: 4px 8px;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    font-weight: 500;
-    border-radius: 6px;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    z-index: 30;
-    transition:
-      opacity 120ms var(--motion-exit),
-      transform 120ms var(--motion-exit),
-      visibility 0s linear 120ms;
-  }
-
-  [data-tip]:hover:not(:active, [aria-expanded="true"])::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate3d(var(--tip-x, -50%), 0, 0);
-    transition:
-      opacity var(--motion-fast) var(--motion-ease) 320ms,
-      transform var(--motion-fast) var(--motion-ease) 320ms,
-      visibility 0s linear 320ms;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-tip]::after {
-    transform: translate3d(var(--tip-x, -50%), 0, 0);
-    transition: none;
-  }
 }
 
 :where([data-size]) {
