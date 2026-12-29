@@ -253,7 +253,6 @@ export function WheelPicker({
           disabled={value <= min}
           onClick={() => onChange(clamp(value - 1))}
         />
-        <span>上下滑動或點擊數字輸入</span>
         <IconButton
           label="增加"
           icon="add"

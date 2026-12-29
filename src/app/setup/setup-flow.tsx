@@ -107,13 +107,6 @@ const CURRENCY_OPTIONS = [
   { value: "HKD", label: "港幣（HKD）" },
 ] as const;
 
-const GENDER_META: Record<(typeof genders)[number], string> = {
-  女性: "僅供個人帳號資料記錄，其他成員無法查看。",
-  男性: "僅供個人帳號資料記錄，其他成員無法查看。",
-  其他: "僅供個人帳號資料記錄，其他成員無法查看。",
-  不透露: "略過填寫性別資訊。",
-};
-
 function draftKey(userId: string) {
   return `hearth:setup:${userId}`;
 }
@@ -466,44 +459,18 @@ export function SetupFlow({
     goNext();
   }
 
-  const meta: Record<StepId, { title: string; description: string; wide?: boolean }> = {
-    password: {
-      title: "設定新密碼",
-      description: hasDetails
-        ? "你的帳號需要重設密碼，完成後即可回到總覽。"
-        : "首次登入請先將初始密碼改為只有你知道的新密碼。",
-    },
+  const meta: Record<StepId, { title: string; description?: string; wide?: boolean }> = {
+    password: { title: "設定新密碼" },
     username: {
-      title: "建立你的用戶名",
-      description: "3 至 24 個字，可用文字、數字、底線或連字號，不分大小寫，設定後可用來登入。",
+      title: "建立用戶名",
+      description: "3–24 字元，可用文字、數字、底線或連字號，不分大小寫。",
     },
-    age: {
-      title: "你的年齡是？",
-      description: "僅供個人帳號記錄，其他成員無法查看。",
-    },
-    gender: {
-      title: "你的性別是？",
-      description: "選擇後只會顯示在你的個人資料中，也可選擇不透露。",
-    },
-    google: {
-      title: "綁定 Google 帳號",
-      description: "綁定後可直接使用 Google 快速登入。也可以之後再到帳號安全設定。",
-    },
-    appearance: {
-      title: "外觀與介面",
-      description: "調整主題、顯示大小與時間格式，設定會立即套用。",
-      wide: true,
-    },
-    calendar: {
-      title: "行事曆偏好",
-      description: "決定週曆起始日、顯示密度與常用時間範圍。",
-      wide: true,
-    },
-    accounting: {
-      title: "記帳偏好",
-      description: "設定預設幣別、結算日與每月個人預算，進入後仍可隨時修改。",
-      wide: true,
-    },
+    age: { title: "你的年齡是？" },
+    gender: { title: "你的性別是？" },
+    google: { title: "綁定 Google 帳號" },
+    appearance: { title: "外觀與介面", wide: true },
+    calendar: { title: "行事曆偏好", wide: true },
+    accounting: { title: "記帳偏好", wide: true },
   };
 
   const stepMeta = meta[currentStep];
@@ -514,14 +481,14 @@ export function SetupFlow({
     ? "處理中"
     : previewMode
       ? isLast
-        ? "返回總覽"
-        : "下一步"
+        ? "完成"
+        : "繼續"
       : currentStep === "password"
         ? hasDetails
-          ? "更新密碼並進入總覽"
-          : "設定密碼並繼續"
+          ? "更新密碼"
+          : "繼續"
         : isLast
-          ? "完成並進入總覽"
+          ? "完成"
           : "繼續";
 
   const footer = (
@@ -549,17 +516,12 @@ export function SetupFlow({
       </Button>
       {!previewMode && isOptional && !isLast && (
         <Button type="button" variant="ghost" fullWidth disabled={busy || googleBusy} onClick={goNext}>
-          略過此步驟
+          略過
         </Button>
       )}
       {!previewMode && isOptional && isLast && (
         <Button type="button" variant="ghost" fullWidth disabled={busy} onClick={() => void submitAll()}>
-          使用預設值並完成
-        </Button>
-      )}
-      {previewMode && (
-        <Button type="button" variant="ghost" fullWidth onClick={() => window.location.replace("/")}>
-          離開檢視
+          略過
         </Button>
       )}
     </Stack>
@@ -575,12 +537,9 @@ export function SetupFlow({
       onBack={canGoBack ? goBack : undefined}
       headerLeft={<BrandMark size="sm" label="Hearth" />}
       headerRight={
-        <Stack direction="row" gap={8}>
-          {previewMode && <Badge size="sm" tone="info">管理員檢視</Badge>}
-          <Button variant="ghost" size="sm" disabled={busy || googleBusy} onClick={handleLogout}>
-            登出
-          </Button>
-        </Stack>
+        <Button variant="ghost" size="sm" disabled={busy || googleBusy} onClick={handleLogout}>
+          登出
+        </Button>
       }
       footer={footer}
     >
@@ -681,11 +640,7 @@ export function SetupFlow({
           label="性別"
           value={draft.gender}
           error={fieldError || undefined}
-          options={genders.map((value) => ({
-            value,
-            label: value,
-            description: GENDER_META[value],
-          }))}
+          options={genders.map((value) => ({ value, label: value }))}
           onChange={(gender) => {
             setDraft((prev) => ({ ...prev, gender }));
             if (fieldError) setFieldError("");
@@ -704,13 +659,11 @@ export function SetupFlow({
                   {googleLinked ? "已綁定" : "未綁定"}
                 </Badge>
               </Stack>
-              <Text muted small>
-                {googleLinked
-                  ? "此帳號已綁定 Google，之後可直接以 Google 登入。"
-                  : googleAvailable
-                    ? "請選擇與上方登入信箱相同的 Google 帳號進行綁定。"
-                    : "目前尚未啟用 Google 登入服務，可直接略過此步驟。"}
-              </Text>
+              {!googleLinked && !googleAvailable && (
+                <Text muted small>
+                  尚未啟用 Google 登入服務。
+                </Text>
+              )}
               {!googleLinked && googleAvailable && (
                 <Button
                   variant="outline"
@@ -720,14 +673,14 @@ export function SetupFlow({
                   onClick={handleGoogleLink}
                 >
                   <GoogleMark />
-                  {googleBusy ? "正在前往 Google" : "綁定 Google 帳號"}
+                  {googleBusy ? "連線中" : "綁定 Google"}
                 </Button>
               )}
             </Stack>
           </Card>
-          {googleStatus === "linked" && <Alert tone="success">已成功綁定 Google 帳號。</Alert>}
+          {googleStatus === "linked" && <Alert tone="success">已綁定 Google 帳號。</Alert>}
           {googleStatus === "failed" && (
-            <Alert tone="danger">綁定失敗，請確認所選的 Google 帳號與登入信箱相同。</Alert>
+            <Alert tone="danger">綁定失敗，請使用與登入信箱相同的 Google 帳號。</Alert>
           )}
         </Stack>
       )}
