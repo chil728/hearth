@@ -8,6 +8,8 @@ export type SetupWizardProps = {
   stepIndex: number;
   totalSteps: number;
   direction?: "forward" | "backward";
+  onStepSelect?: (index: number) => void;
+  stepLabels?: readonly string[];
   title: string;
   description?: string;
   onBack?: () => void;
@@ -24,6 +26,8 @@ export function SetupWizard({
   stepIndex,
   totalSteps,
   direction = "forward",
+  onStepSelect,
+  stepLabels,
   title,
   description,
   onBack,
@@ -57,29 +61,52 @@ export function SetupWizard({
         </div>
 
         <div className={styles.progressGroup}>
-          <div
-            className={styles.progress}
-            role="progressbar"
-            aria-label="設定進度"
-            aria-valuemin={1}
-            aria-valuemax={totalSteps}
-            aria-valuenow={stepIndex + 1}
-            aria-valuetext={`第 ${stepIndex + 1} 步，共 ${totalSteps} 步`}
-          >
-            {Array.from({ length: totalSteps }, (_, i) => i + 1).map((stepNumber) => (
-              <span
-                key={`step-${stepNumber}`}
-                className={styles.segment}
-                data-state={
-                  stepNumber - 1 < stepIndex
-                    ? "done"
-                    : stepNumber - 1 === stepIndex
-                      ? "current"
-                      : "todo"
-                }
-              />
-            ))}
-          </div>
+          {onStepSelect ? (
+            <nav className={styles.progress} aria-label="設定步驟">
+              {Array.from({ length: totalSteps }, (_, i) => i + 1).map((stepNumber) => {
+                const index = stepNumber - 1;
+                const state = index < stepIndex ? "done" : index === stepIndex ? "current" : "todo";
+                return (
+                  <button
+                    key={`step-${stepNumber}`}
+                    type="button"
+                    className={styles.segmentBtn}
+                    aria-label={stepLabels?.[index] ?? `第 ${stepNumber} 步`}
+                    aria-current={index === stepIndex ? "step" : undefined}
+                    onClick={() => {
+                      if (index !== stepIndex) onStepSelect(index);
+                    }}
+                  >
+                    <span className={styles.segment} data-state={state} />
+                  </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <div
+              className={styles.progress}
+              role="progressbar"
+              aria-label="設定進度"
+              aria-valuemin={1}
+              aria-valuemax={totalSteps}
+              aria-valuenow={stepIndex + 1}
+              aria-valuetext={`第 ${stepIndex + 1} 步，共 ${totalSteps} 步`}
+            >
+              {Array.from({ length: totalSteps }, (_, i) => i + 1).map((stepNumber) => (
+                <span
+                  key={`step-${stepNumber}`}
+                  className={styles.segment}
+                  data-state={
+                    stepNumber - 1 < stepIndex
+                      ? "done"
+                      : stepNumber - 1 === stepIndex
+                        ? "current"
+                        : "todo"
+                  }
+                />
+              ))}
+            </div>
+          )}
           <span className={styles.stepCounter} aria-hidden="true">
             {stepIndex + 1} / {totalSteps}
           </span>

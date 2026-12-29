@@ -514,6 +514,17 @@ export function SetupFlow({
       stepIndex={stepIndex}
       totalSteps={steps.length}
       direction={direction}
+      stepLabels={previewMode ? steps.map((id) => meta[id].title) : undefined}
+      onStepSelect={
+        previewMode
+          ? (nextIndex) => {
+              setError("");
+              setFieldError("");
+              setDirection(nextIndex > stepIndex ? "forward" : "backward");
+              setStepIndex(nextIndex);
+            }
+          : undefined
+      }
       title={stepMeta.title}
       wide={stepMeta.wide}
       onBack={canGoBack ? goBack : undefined}
