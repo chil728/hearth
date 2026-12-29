@@ -12,6 +12,7 @@ export function database() {
   return {
     users: db.collection<User>("users"),
     sessions: db.collection<Session>("sessions"),
+    codes: db.collection<{ _id: string; proof: string; remaining: number; expiresAt: Date }>("codes"),
     attempts: db.collection<{ _id: string; count: number; expiresAt: Date }>("attempts"),
     homes: db.collection<Home>("households"),
   };

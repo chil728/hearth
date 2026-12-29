@@ -181,7 +181,7 @@ export function Radios({ size }: Props) {
       size={size}
       onChange={setValue}
       options={[
-        { label: "全家人", value: "family" },
+        { label: "所有成員", value: "family" },
         { label: "僅自己", value: "private" },
       ]}
     />
@@ -395,7 +395,7 @@ export function InteractiveTable({ size }: Props) {
           {
             id: "picnic",
             cells: [
-              "家庭野餐",
+              "河濱野餐",
               "2026-12-13",
               "河濱公園",
               "4 人",
@@ -403,7 +403,7 @@ export function InteractiveTable({ size }: Props) {
                 已確認
               </Badge>,
             ],
-            sortValues: ["家庭野餐", "2026-12-13", "河濱公園", 4, "已確認"],
+            sortValues: ["河濱野餐", "2026-12-13", "河濱公園", 4, "已確認"],
           },
           {
             id: "library",
@@ -495,7 +495,7 @@ export function CardGallery({ notify }: { notify: Notify }) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => notify("已開啟家庭野餐詳情")}
+                onClick={() => notify("已開啟河濱野餐詳情")}
               >
                 查看詳情
               </Button>
@@ -537,7 +537,7 @@ export function CardGallery({ notify }: { notify: Notify }) {
           orientation="horizontal"
           media={<Avatar name="小安" src="/ui/aidan.svg" size="lg" />}
           title="小安"
-          subtitle="垂直分隔卡片：家庭成員與分工資訊"
+          subtitle="垂直分隔卡片：成員與分工資訊"
           action={
             <Badge size="sm" tone="info">
               成員
@@ -591,8 +591,8 @@ export function CardGallery({ notify }: { notify: Notify }) {
           variant="interactive"
           padding={16}
           leading={<Icon name="group-outline" />}
-          title="全家人共享"
-          subtitle="所有成員可檢視、新增並編輯家庭行程"
+          title="與成員共享"
+          subtitle="所有成員可檢視、新增並編輯行程"
           selected={scope === "family"}
           onClick={() => setScope("family")}
           footer={
@@ -665,7 +665,7 @@ export function CardGallery({ notify }: { notify: Notify }) {
 const sampleNotifications: readonly NotificationItem[] = [
   {
     id: "picnic",
-    title: "家庭野餐即將開始",
+    title: "河濱野餐即將開始",
     timeAgo: "5 分鐘前",
     description: "今日 09:30 於河濱公園草坪區，記得攜帶野餐墊、保溫水壺與餐盒。",
     unread: true,

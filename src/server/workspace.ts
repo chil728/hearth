@@ -11,7 +11,7 @@ function admin(user: User) {
   if (user.role !== "管理員") throw new ApiError(403, "只有管理員可以執行這項操作。");
 }
 
-export async function readHousehold() {
+export async function readWorkspace() {
   const { user, session } = await authorize();
   const { users, homes, sessions } = database();
   const preferences = {
@@ -28,25 +28,35 @@ export async function readHousehold() {
     colors: {} as Record<string, string>,
     ...user.preferences,
   };
-  const [home, people, devices] = await Promise.all([
-    homes.findOne({ _id: "home" }),
+  const [storedSpace, people, devices, applications] = await Promise.all([
+    user.role === "管理員" ? homes.findOne({ _id: "home" }) : user.personalHome,
     users.find({ active: true }, { projection: { role: 1, profile: 1 } }).toArray(),
     sessions
       .find({ userId: user._id, authVersion: user.authVersion, expiresAt: { $gt: new Date() } })
       .sort({ createdAt: -1 })
       .toArray(),
+    user.role === "管理員"
+      ? users
+          .find({ pending: true, active: false }, { projection: { "profile.email": 1 } })
+          .toArray()
+      : [],
   ]);
-  if (!home) throw new ApiError(503, "請先初始化家庭空間。");
+  const home = storedSpace ?? { name: "預設空間", timezone: "Asia/Taipei", version: 0 };
   return {
+    records: user.records ?? { events: [], ledger: {} },
+    recordVersion: user.recordVersion ?? 0,
+    applications: applications.map((row) => ({ id: row._id, email: row.profile.email })),
+    googleLinked: !!user.googleId,
+    details: user.details,
     profile: { id: user._id, role: user.role, ...user.profile },
     version: user.version,
     preferences,
     members: people.map(({ _id, role, profile }) => ({
       id: _id,
       role,
-      name: profile.name,
+      name: profile.name || "新成員",
       src: profile.src,
-      note: profile.note,
+      note: _id === user._id ? profile.note : "",
       email: user.role === "管理員" || _id === user._id ? profile.email : "",
     })),
     home: { name: home.name, timezone: home.timezone },
@@ -65,12 +75,25 @@ export async function readHousehold() {
     })),
   };
 }
-export type Snapshot = Awaited<ReturnType<typeof readHousehold>>;
+export type Snapshot = Awaited<ReturnType<typeof readWorkspace>>;
 
 async function apply(user: User, session: Session, change: Mutation) {
   const { users, homes, sessions } = database();
   const owner = user._id;
   switch (change.type) {
+    case "records": {
+      const result = await users.updateOne(
+        {
+          _id: owner,
+          active: true,
+          authVersion: user.authVersion,
+          recordVersion: change.version || { $exists: false },
+        },
+        { $set: { records: change.records }, $inc: { recordVersion: 1 } },
+      );
+      check(result.matchedCount);
+      break;
+    }
     case "preferences": {
       // Each control owns its field. A theme change must not replace profile or calendar edits.
       const fields = Object.fromEntries(
@@ -87,6 +110,8 @@ async function apply(user: User, session: Session, change: Mutation) {
       break;
     }
     case "user": {
+      if (change.profile && change.profile.email !== user.profile.email)
+        throw new ApiError(400, "無法直接變更登入信箱。");
       check(change.version === user.version);
       const fields = Object.fromEntries(
         Object.entries(change.preferences ?? {}).map(([key, value]) => [
@@ -102,12 +127,41 @@ async function apply(user: User, session: Session, change: Mutation) {
       break;
     }
     case "home": {
-      admin(user);
+      if (user.role !== "管理員") {
+        check(
+          (
+            await users.updateOne(
+              {
+                _id: owner,
+                active: true,
+                authVersion: user.authVersion,
+                "personalHome.version": change.version || { $exists: false },
+              },
+              {
+                $set: { personalHome: { ...change.home, _id: owner, version: change.version + 1 } },
+              },
+            )
+          ).matchedCount,
+        );
+        break;
+      }
       const result = await homes.updateOne(
         { _id: "home", version: change.version },
         { $set: change.home, $inc: { version: 1 } },
+        { upsert: change.version === 0 },
       );
-      check(result.matchedCount);
+      check(result.matchedCount || result.upsertedCount);
+      break;
+    }
+    case "review": {
+      admin(user);
+      const filter = { _id: change.id, role: "成員" as const, pending: true, active: false };
+      if (change.approve)
+        check(
+          (await users.updateOne(filter, { $set: { active: true }, $unset: { pending: "" } }))
+            .matchedCount,
+        );
+      else check((await users.deleteOne(filter)).deletedCount);
       break;
     }
     case "addMember": {
@@ -167,11 +221,11 @@ async function apply(user: User, session: Session, change: Mutation) {
   }
 }
 
-export async function updateHousehold(req: Request) {
+export async function updateWorkspace(req: Request) {
   const { user, session } = await authorize();
   if (req.headers.get("x-hearth-user") !== user._id)
     throw new ApiError(401, "登入帳號已切換，請重新登入。");
-  const change = mutation.parse(await body(req));
+  const change = mutation.parse(await body(req, 2 * 1024 * 1024));
   await apply(user, session, change);
   return { ok: true };
 }

@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Icon, type IconName, type Size } from "./base";
+import { Icon, IconButton, type IconName, type Size } from "./base";
 import { Tooltip } from "./tooltip";
 import styles from "./fields.module.css";
 
@@ -134,7 +134,7 @@ export function TextField({
         layout={layout}
         error={error}
       >
-        <div className={styles.passwordWrap}>
+        <div className={styles.passwordWrap} data-disabled={props.disabled || undefined}>
           <input
             autoComplete="off"
             {...props}
@@ -143,17 +143,13 @@ export function TextField({
             type={revealed ? "text" : "password"}
             {...validation(inputId, error, props["aria-describedby"])}
           />
-          <button
-            type="button"
-            className={styles.revealBtn}
-            aria-label={toggleLabel}
+          <IconButton
+            label={toggleLabel}
+            icon={revealed ? "visibility-off-outline" : "visibility-outline"}
             aria-pressed={revealed}
             disabled={props.disabled}
             onClick={() => setRevealed((prev) => !prev)}
-          >
-            <Tooltip label={toggleLabel} />
-            <Icon name={revealed ? "visibility-off-outline" : "visibility-outline"} size="sm" />
-          </button>
+          />
         </div>
       </Field>
     );

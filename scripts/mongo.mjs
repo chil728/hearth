@@ -44,16 +44,19 @@ const mongo = client();
 try {
   const db = mongo.db();
   await db.collection("users").createIndex({ "profile.email": 1 }, { unique: true });
+  for (const key of ["details.username", "googleId"]) {
+    await db.collection("users").createIndex({ [key]: 1 }, { unique: true, sparse: true });
+  }
   await db.collection("sessions").createIndex({ userId: 1 });
   await db.collection("sessions").createIndex({ tokenHash: 1 }, { unique: true });
-  for (const name of ["sessions", "attempts"]) {
+  for (const name of ["sessions", "attempts", "codes"]) {
     await db.collection(name).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   }
 
   await db.collection("households").updateOne(
     { _id: "home" },
     {
-      $setOnInsert: { name: "家庭共享空間", timezone: "Asia/Taipei", version: 0 },
+      $setOnInsert: { name: "預設空間", timezone: "Asia/Taipei", version: 0 },
     },
     { upsert: true },
   );

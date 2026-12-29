@@ -1,5 +1,8 @@
 "use client";
 
+import { nextOccurrence, occursOn } from "./recurrence";
+import { HearthLandscape } from "../primitives/hearth-landscape";
+
 import { ConfirmDialog, FormActions } from "../patterns/actions";
 
 import { overviewModules } from "@/boards";
@@ -8,11 +11,11 @@ import { parseDate } from "@internationalized/date";
 import NextLink from "next/link";
 import { useRef, useState } from "react";
 import { AvatarGroup } from "../components/avatar-group";
-import { Button, Icon, IconButton, Link, Text } from "../primitives/base";
+import { Button, IconButton, Link, Text } from "../primitives/base";
 import type { CalendarEvent, CalendarParticipant } from "./calendar-workspace";
 import { timeLabel } from "../foundations/time";
 import { DonutChart, GroupedBarChart, MultiLineChart } from "../components/charts";
-import { Dialog, EmptyState, useToast } from "../components/feedback";
+import { Alert, Dialog, EmptyState, useToast } from "../components/feedback";
 import { Form, SegmentedControl, TextField } from "../primitives/fields";
 import { PageHeader, Stack } from "../components/layout";
 import { categories, type Entry, shortDate, summarize } from "./ledger";
@@ -27,7 +30,8 @@ export type HouseholdDashboardProps = {
   events: readonly CalendarEvent[];
   participants: readonly CalendarParticipant[];
   entries: readonly Entry[];
-  onEntriesChange?: (entries: Entry[]) => void;
+  /** Return false to keep the editor open when persistence fails. */
+  onEntriesChange?: (entries: Entry[]) => boolean | Promise<boolean>;
   preferences: SettingsAccountingPrefs;
   demo?: boolean;
   onDemoChange?: (demo: boolean) => void;
@@ -68,13 +72,14 @@ function EntryEditor({
   entry: Entry;
   today: string;
   currency: string;
-  onSave: (entry: Entry) => void;
-  onRemove: () => void;
+  onSave: (entry: Entry) => boolean | Promise<boolean>;
+  onRemove: () => boolean | Promise<boolean>;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(entry);
   const [amount, setAmount] = useState(entry.amount ? String(entry.amount) : "");
   const [submitted, setSubmitted] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const valid = /^\d{1,9}(\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
   const title = entry.id ? "編輯紀錄" : "記一筆";
@@ -82,16 +87,17 @@ function EntryEditor({
     <Dialog title={title} open onClose={onClose}>
       <Form
         label={title}
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           setSubmitted(true);
           if (!valid || !draft.date || draft.date > today) return;
-          onSave({
+          const saved = await onSave({
             ...draft,
             id: draft.id || crypto.randomUUID?.() || String(Date.now()),
             title: draft.title.trim() || draft.category,
             amount: Number(amount),
           });
+          if (!saved) setFailed(true);
         }}
       >
         <Stack fullWidth>
@@ -138,6 +144,7 @@ function EntryEditor({
                 : undefined
             }
           />
+          {failed && <Alert tone="danger">變更未儲存。請檢查連線並重新整理後再試。</Alert>}
           <FormActions
             onCancel={onClose}
             onDelete={entry.id ? () => setConfirm(true) : undefined}
@@ -151,7 +158,10 @@ function EntryEditor({
         confirmLabel="確認刪除"
         open={confirm}
         onClose={() => setConfirm(false)}
-        onConfirm={onRemove}
+        onConfirm={async () => {
+          setConfirm(false);
+          if (!await onRemove()) setFailed(true);
+        }}
       />
     </Dialog>
   );
@@ -204,11 +214,9 @@ export function HouseholdDashboard({
     (row) => filter === "all" || row.kind === filter,
   );
   const week = Array.from({ length: 7 }, (_, i) => parseDate(today).add({ days: i }).toString());
+  const hasEvents = (date: string) => events.some((event) => occursOn(event, date));
   const upcoming = events
-    .filter(
-      (event) =>
-        event.date > today || (event.date === today && (event.allDay || event.startTime >= time)),
-    )
+    .flatMap((event) => nextOccurrence(event, today, time))
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
@@ -216,7 +224,8 @@ export function HouseholdDashboard({
     );
   const agenda = selectedDate
     ? events
-        .filter((event) => event.date === selectedDate)
+        .filter((event) => occursOn(event, selectedDate))
+        .map((event) => ({ ...event, date: selectedDate }))
         .sort((a, b) => a.startTime.localeCompare(b.startTime))
     : upcoming;
   const Chart = plot === "bars" ? GroupedBarChart : MultiLineChart;
@@ -241,13 +250,18 @@ export function HouseholdDashboard({
 
   return (
     <div className={styles.root}>
-      {embedded && <PageHeader title="家庭總覽" level={2} />}
+      {embedded && <PageHeader title="總覽" level={2} />}
+      {!editorLayout?.editing && editorLayout?.layout.tiles.some((tile) => tile.id === "balance" && tile.hidden) && (
+        <div className={styles.quickAdd}>
+          <Button icon="add" onClick={add}>記一筆</Button>
+        </div>
+      )}
       <ModuleBoard
         modules={overviewModules}
         editor={editorLayout}
         footer={
           <p className={styles.storage}>
-            {demo ? "示範帳本使用虛構資料，切換帳本後會重設。" : "收支和行程只儲存在這個瀏覽器。"}
+            {demo ? "示範帳本使用虛構資料，切換帳本後會重設。" : "只有你能查看收支和行程。"}
           </p>
         }
         content={{
@@ -329,7 +343,7 @@ export function HouseholdDashboard({
           records:
             !rows.length && !expanded ? (
               <div className={styles.empty}>
-                <Icon name="data-table-outline" size="lg" />
+                {!entries.length && <HearthLandscape />}
                 <h2>{entries.length ? "這段期間沒有收支" : "還沒有收支紀錄"}</h2>
                 <Text muted small>
                   {entries.length
@@ -407,32 +421,33 @@ export function HouseholdDashboard({
               </section>
             ),
           calendar: (
-            <section className={styles.planner} aria-label="家庭行程">
+            <section className={styles.planner} aria-label="行程">
               <div className={styles.toolbar}>
-                <h2>家庭行程</h2>
-                <Link href="/calendar" size="sm">
+                <h2>行程</h2>
+                <Link href={selectedDate ? `/calendar?date=${selectedDate}` : "/calendar"} size="sm">
                   開啟行事曆
                 </Link>
               </div>
               <div className={styles.month}>
                 <Calendar
-                  label="查看家庭行程"
+                  label="查看行程"
                   fullWidth
                   weekStart={weekStart}
                   locale={language === "en" ? "en-US" : "zh-TW"}
                   value={selectedDate ?? today}
-                  marked={events.map((event) => event.date)}
+                  isMarked={hasEvents}
                   onChange={setSelectedDate}
                 />
               </div>
               <div className={styles.week}>
+                <span className={styles.weekRange}>{shortDate(week[0])} – {shortDate(week[6])}</span>
                 {week.map((date) => (
                   <button
                     key={date}
                     type="button"
                     aria-label={`查看 ${shortDate(date)} 的行程`}
                     aria-pressed={date === (selectedDate ?? today)}
-                    data-busy={events.some((event) => event.date === date) || undefined}
+                    data-busy={hasEvents(date) || undefined}
                     onClick={() => setSelectedDate(date)}
                   >
                     <span>
@@ -500,9 +515,9 @@ export function HouseholdDashboard({
             </section>
           ),
           members: (
-            <NextLink className={styles.members} href="/settings?section=household">
+            <NextLink className={styles.members} href="/settings?section=household&tab=members">
               <AvatarGroup items={participants} max={4} />
-              <span>家庭成員</span>
+              <span>成員</span>
               <span>{participants.length} 位</span>
             </NextLink>
           ),
@@ -525,21 +540,24 @@ export function HouseholdDashboard({
           currency={currency}
           today={today}
           onClose={() => setEditor(null)}
-          onSave={(entry) => {
-            update(
+          onSave={async (entry) => {
+            const saved = await update(
               editor.id
                 ? entries.map((row) => (row.id === entry.id ? entry : row))
                 : [entry, ...entries],
             );
+            if (saved === false) return false;
             if (entry.date < summary.start) setExpanded(true);
             setFilter("all");
             setEditor(null);
-            notify(demo ? "已更新示範帳本，切換後將重設。" : "已儲存至這個瀏覽器。", "success");
+            notify(demo ? "已更新示範帳本，切換後將重設。" : "已儲存紀錄。", "success");
+            return true;
           }}
-          onRemove={() => {
-            update(entries.filter((row) => row.id !== editor.id));
+          onRemove={async () => {
+            if (await update(entries.filter((row) => row.id !== editor.id)) === false) return false;
             setEditor(null);
             notify("已刪除紀錄。", "info");
+            return true;
           }}
         />
       )}

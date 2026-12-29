@@ -1,5 +1,6 @@
 "use client";
 
+import { startGoogle } from "../google";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,7 +10,7 @@ import {
   SettingsWorkspace,
   type SettingsSectionId,
 } from "@/components/ui";
-import { useClock, useHousehold } from "../household";
+import { useClock, useWorkspace } from "../workspace";
 import { navigation } from "../calendar/data";
 
 const sections: SettingsSectionId[] = ["profile", "appearance", "security", "household", "calendar", "accounting"];
@@ -18,7 +19,7 @@ export function SettingsView() {
   const params = useSearchParams();
   const section = sections.find((id) => id === params.get("section")) ?? "profile";
   const [query, setQuery] = useState("");
-  const state = useHousehold("settings");
+  const state = useWorkspace("settings");
   const clock = useClock(state.data?.home.timezone);
   if (state.error)
     return <PageStatus title="無法載入設定" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
@@ -44,7 +45,7 @@ export function SettingsView() {
       }}
       onSettingsClick={() => {
         setQuery("");
-        selectSection("household");
+        selectSection("profile");
       }}
       surface="split"
       title={preferences.language === "en" ? "Settings" : "設定"}
@@ -80,6 +81,12 @@ export function SettingsView() {
         onQueryChange={setQuery}
         accountActions={{
           preferences,
+          details:data.details,
+          applications:data.applications,
+          review:(id,approve)=>save({type:"review",id,approve}),
+          googleLinked:data.googleLinked,
+          googleFailed:params.get("google")==="failed",
+          linkGoogle:()=>startGoogle(true),
           save: async ({ profile, home, calendar, accounting }) => {
             if (home && !(await save({ type: "home", home, version: data.homeVersion })))
               return false;

@@ -19,8 +19,8 @@ import {
   ModalOverlay,
   Popover as AriaPopover,
 } from "react-aria-components";
-import { type ButtonVariant, Icon, IconButton, type IconName, type Size, type Tone } from "../primitives/base";
-import base from "../primitives/base.module.css";
+import { Button, type ButtonVariant, Icon, IconButton, type IconName, type Size, type Tone } from "../primitives/base";
+import { AriaIconButton } from "../primitives/aria-button";
 import pickers from "./pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
 import styles from "./feedback.module.css";
@@ -224,23 +224,19 @@ export function Popover({
   icon?: IconName;
   iconOnly?: boolean;
   wide?: boolean;
-  variant?: ButtonVariant;
+  variant?: Exclude<ButtonVariant, "inline" | "field" | "entry">;
   children: ReactNode | ((props: { close: () => void }) => ReactNode);
   size?: Size;
 }) {
-  const isIconOnly = Boolean(iconOnly && icon);
   return (
     <DialogTrigger>
-      <Trigger
-        className={base.button}
-        data-size={size}
-        data-variant={variant}
-        data-circle={isIconOnly ? "" : undefined}
-        aria-label={isIconOnly ? label : undefined}
-      >
-        {icon && <Icon name={icon} size={size === "lg" ? "md" : "sm"} />}
-        {!isIconOnly && label}
-      </Trigger>
+      {iconOnly && icon ? (
+        <AriaIconButton icon={icon} label={label} size={size} variant={variant} />
+      ) : (
+        <Trigger render={props => (
+          <Button {...props} size={size} variant={variant} icon={icon}>{label}</Button>
+        )} />
+      )}
       <AriaPopover className={pickers.popup} placement="bottom end" offset={8}>
         <AriaDialog
           ref={scrollFadeRef}
@@ -390,9 +386,9 @@ export function Toast({
       <Icon name={icons[tone]} />
       <span className={styles.toastMessage}>{message}</span>
       {action && (
-        <button
-          type="button"
-          className={styles.toastAction}
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => {
             action.onClick();
             dismiss();
@@ -401,7 +397,7 @@ export function Toast({
           onBlur={() => setFocused(false)}
         >
           {action.label}
-        </button>
+        </Button>
       )}
       <span className={styles.toastClose}>
         <IconButton

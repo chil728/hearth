@@ -100,6 +100,7 @@ export type InsetShellProps = {
 };
 
 type InsetSidebarContextValue = {
+  mainId: string;
   open: boolean;
   mode: InsetSidebarMode;
   setMode: (mode: InsetSidebarMode) => void;
@@ -306,8 +307,8 @@ export function InsetShell({
 
   const hasNavbar = Boolean(navbar);
   const contextValue = useMemo<InsetSidebarContextValue>(
-    () => ({ open, mode, setMode, expanded, isDesktop, hasNavbar, toggle }),
-    [expanded, hasNavbar, isDesktop, mode, open, setMode, toggle],
+    () => ({ mainId, open, mode, setMode, expanded, isDesktop, hasNavbar, toggle }),
+    [expanded, hasNavbar, isDesktop, mainId, mode, open, setMode, toggle],
   );
 
   function renderSidebarBody(inDrawer: boolean) {
@@ -560,7 +561,7 @@ export function InsetShell({
           data-mode={isDesktop ? mode : "hidden"}
           data-collapsed={isDesktop && !open ? "true" : undefined}
         >
-          {!embedded && surface === "panel" && (
+          {!embedded && (
             <a href={`#${mainId}`} className={styles.skip}>
               跳到主要內容
             </a>

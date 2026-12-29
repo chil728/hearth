@@ -40,59 +40,11 @@
 }
 
 .passwordWrap {
-  composes: control from "../foundations/control.module.css";
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-inline-end: 6px;
+  composes: control inputGroup from "../foundations/control.module.css";
 }
 
 .passwordInput {
-  flex: 1;
-  min-width: 0;
-  height: calc(var(--field-height, var(--control-height)) - 2px);
-  padding: var(--field-padding-y, 6px) 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  outline: none;
-}
-
-.revealBtn {
-  --icon-size: 18px;
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--field-height, var(--control-height)) - 8px);
-  height: calc(var(--field-height, var(--control-height)) - 8px);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-inner);
-  background: transparent;
-  color: var(--color-text-muted);
-  user-select: none;
-}
-
-@media (pointer: coarse) {
-  .revealBtn::before {
-    content: "";
-    position: absolute;
-    inset: min(0px, calc((var(--field-height, var(--control-height)) - 8px - var(--touch-size)) / 2));
-  }
-}
-
-.revealBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-@media (hover: hover) {
-  .revealBtn:enabled:hover {
-    color: var(--color-text);
-    background: color-mix(in srgb, var(--color-text) 6%, transparent);
-  }
+  composes: innerInput from "../foundations/control.module.css";
 }
 
 .field textarea {
@@ -106,16 +58,6 @@
   .field textarea {
     min-height: 88px;
   }
-}
-
-.field :is(input, textarea)::placeholder {
-  color: var(--color-text-muted);
-}
-
-.field [aria-invalid="true"],
-.passwordWrap:has([aria-invalid="true"]) {
-  border-color: var(--color-danger);
-  caret-color: var(--color-danger);
 }
 
 .field [role="alert"] {
@@ -338,7 +280,8 @@
   width: calc((100% - 2 * var(--inset)) / var(--count));
   transform: translate3d(calc(var(--selected, 0) * 100%), 0, 0);
   border-radius: var(--radius-round);
-  background: var(--color-action);
+  background: var(--color-popup);
+  box-shadow: var(--button-surface-shadow), 0 0 0 1px var(--color-line);
 }
 
 .segments[data-dragging] .segmentThumb {
@@ -403,12 +346,12 @@
 }
 
 .segments label[data-active] {
-  color: var(--color-on-action);
+  color: var(--color-text);
   font-weight: var(--weight-emphasis);
 }
 
 .segments label[data-active] svg {
-  color: var(--color-on-action);
+  color: var(--color-text);
 }
 
 .segments label:has(:focus-visible) {

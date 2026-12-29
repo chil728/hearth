@@ -10,7 +10,7 @@
   touch-action: none;
   user-select: none;
   cursor: col-resize;
-  color: var(--color-control-border);
+  color: transparent;
 }
 .handle::before {
   content: "";

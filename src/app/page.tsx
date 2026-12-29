@@ -1,11 +1,21 @@
-import { requireLogin } from "@/server/auth";
+import { identity } from "@/server/auth";
+import { cookies } from "next/headers";
+import { readTheme } from "./appearance";
+import { Welcome } from "./welcome";
 import type { Metadata } from "next";
 import { Overview } from "./overview";
+import { cache } from "react";
 
-export const metadata: Metadata = { title: "家庭總覽 | Hearth" };
+const currentUser = cache(identity);
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await currentUser()) ? "總覽 | Hearth" : "Hearth | 一家人的日常" };
+}
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
-  await requireLogin();
+  if (!(await currentUser())) {
+    return <Welcome initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)} />;
+  }
   const { demo } = await searchParams;
   return <Overview demo={demo === "1"} />;
 }

@@ -1,15 +1,70 @@
 .control {
+  --field-action-size: calc(var(--field-height, var(--control-height)) - 8px);
   min-width: 0;
   min-height: var(--field-height, var(--control-height));
   padding: 0 var(--field-padding-x, var(--control-padding));
-  border: 1px solid var(--color-line);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
-  box-shadow: var(--control-shadow);
   color: var(--color-text);
   font-size: var(--control-font);
   line-height: var(--leading-control);
   caret-color: var(--color-action-edge);
+}
+
+.inputGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: 6px;
+}
+
+.trigger {
+  justify-content: space-between;
+  width: 100%;
+  padding-inline-end: var(--field-padding-x, var(--control-padding));
+  text-align: start;
+}
+
+.trigger > svg {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.control > [data-circle][data-variant="ghost"]:enabled {
+  color: var(--color-text-muted);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.control > [data-circle][data-variant="ghost"]:enabled[aria-expanded="true"] {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+@media (hover: hover) {
+  .control > [data-circle][data-variant="ghost"]:enabled:hover {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+}
+
+.innerInput {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: calc(var(--field-height, var(--control-height)) - 2px);
+  padding: var(--field-padding-y, 6px) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+.control::placeholder,
+.innerInput::placeholder {
+  color: var(--color-text-muted);
 }
 
 input.control {
@@ -18,14 +73,12 @@ input.control {
 }
 
 .control:is(:focus-within, [aria-expanded="true"]) {
-  background: var(--color-field-hover);
-  border-color: var(--control-focus-border);
+  border-color: var(--color-action-edge);
 }
 
 @media (hover: hover) {
   .control:hover:not(:disabled, [data-disabled]) {
     background: var(--color-field-hover);
-    border-color: var(--color-line-strong);
   }
 }
 
@@ -37,7 +90,12 @@ input.control {
   cursor: not-allowed;
 }
 
-.control:has(> input:focus-visible) {
+.control:is([aria-invalid="true"], [data-invalid], :has(> [aria-invalid="true"])) {
+  border-color: var(--color-danger);
+  caret-color: var(--color-danger);
+}
+
+.control:has(.innerInput:focus-visible) {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-gap);
 }
@@ -54,7 +112,7 @@ input.control {
 @media (max-width: 48rem) {
   input.control,
   textarea.control,
-  .control > input {
+  .innerInput {
     font-size: max(1rem, var(--control-font, 1rem));
   }
 }

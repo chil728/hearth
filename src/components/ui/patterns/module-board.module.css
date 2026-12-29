@@ -1,7 +1,7 @@
 .board {
   container: board / inline-size;
   --gutter: var(--page-gutter);
-  --gap: var(--space-8);
+  --gap: clamp(32px, 4vw, 64px);
   min-width: 0;
 }
 .actions,

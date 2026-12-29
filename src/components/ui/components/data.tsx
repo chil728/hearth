@@ -7,7 +7,7 @@ import {
   DialogTrigger,
   Popover as AriaPopover,
 } from "react-aria-components";
-import { Icon, type Size } from "../primitives/base";
+import { Button, Icon, type Size } from "../primitives/base";
 import { Checkbox } from "../primitives/fields";
 import pickers from "./pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
@@ -145,25 +145,23 @@ export function DataTable({
         <div className={styles.toolbar}>
           <span className={styles.captionTitle}>{caption}</span>
           <DialogTrigger>
-            <Trigger className={styles.colButton} aria-label="設定顯示欄位">
-              <Icon name="view-column-outline" size="sm" />
-              <span>
-                欄位
-                {hidden.size > 0 ? ` (${visibleColumns.length}/${columns.length})` : ""}
-              </span>
-            </Trigger>
+            <Trigger aria-label="設定顯示欄位" render={props => (
+              <Button {...props} variant="outline" size="sm" icon="view-column-outline">
+                欄位{hidden.size > 0 ? ` (${visibleColumns.length}/${columns.length})` : ""}
+              </Button>
+            )} />
             <AriaPopover className={pickers.popup} placement="bottom end" offset={6}>
               <AriaDialog ref={scrollFadeRef} aria-label="顯示欄位" className={styles.colMenu}>
                 <div className={styles.colMenuHeader}>
                   <span>顯示欄位</span>
                   {hidden.size > 0 && (
-                    <button
-                      type="button"
-                      className={styles.resetButton}
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setHidden(new Set())}
                     >
                       重設
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <div className={styles.colList}>

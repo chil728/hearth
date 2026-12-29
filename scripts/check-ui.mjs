@@ -77,6 +77,26 @@ for (const path of readdirSync("src", { recursive: true })) {
   }
 
   function visit(node) {
+    if (internal) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText(source);
+        if (["patterns", "workspaces"].includes(layer) && ["input", "textarea", "select"].includes(tag)) {
+          report(node, "請使用共用欄位元件，新增輸入類型時先在 primitives 或 components 實作。");
+        }
+        if (["button", "Trigger", "a", "NextLink"].includes(tag) && ts.isJsxElement(node.parent)) {
+          const children = node.parent.children.filter(child =>
+            !(ts.isJsxText(child) && !child.text.trim()) &&
+            !(ts.isJsxSelfClosingElement(child) && child.tagName.getText(source) === "Tooltip")
+          );
+          if (children.length === 1 && ts.isJsxSelfClosingElement(children[0]) &&
+              children[0].tagName.getText(source) === "Icon") {
+            report(node, "純圖示操作請使用 IconButton 或 AriaIconButton。");
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+      return;
+    }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(source);
       const documentTag = file === root && (tag === "html" || tag === "body");
@@ -94,5 +114,5 @@ for (const path of readdirSync("src", { recursive: true })) {
     }
     ts.forEachChild(node, visit);
   }
-  if (!internal) visit(source);
+  visit(source);
 }

@@ -51,7 +51,7 @@ export function api(action: (req: Request) => Promise<unknown>) {
     return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
   };
 }
-export async function body(req: Request) {
+export async function body(req: Request, limit=32768) {
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json" || !req.body)
     throw new ApiError(415, "請使用 JSON。");
   const stream = req.body.getReader();
@@ -61,7 +61,7 @@ export async function body(req: Request) {
     const { done, value } = await stream.read();
     if (done) break;
     bytes += value.length;
-    if (bytes > 32768) {
+    if (bytes > limit) {
       await stream.cancel();
       throw new ApiError(413, "內容太長，請縮短後重試。");
     }
@@ -76,7 +76,7 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 const lifetime = 7 * 86400;
 const cookieOptions = { httpOnly: true, sameSite: "lax", secure, path: "/" } as const;
 
-export async function identity() {
+export async function accountSession() {
   const token = (await cookies()).get(key)?.value;
   if (!token) return null;
   const { sessions, users } = database();
@@ -92,11 +92,17 @@ export async function identity() {
   });
   return user ? { user, session } : null;
 }
+export async function identity() {
+  const who = await accountSession();
+  if (who && !who.user.details) redirect("/setup");
+  return who;
+}
 export async function requireLogin() {
   if (!(await identity())) redirect("/login");
 }
 export async function authorize() {
-  const who = await identity();
+  const who = await accountSession();
+  if (who && !who.user.details) throw new ApiError(403, "請先完成基本資料。");
   if (!who) throw new ApiError(401, "請重新登入。");
   return who;
 }
@@ -129,19 +135,21 @@ export async function login(req: Request) {
   const { email, password } = loginSchema.parse(await body(req));
   await throttle(`login:${secure ? req.headers.get("x-real-ip") : "local"}`, 40);
   await throttle(`account:${email}`, 10);
-  const user = await database().users.findOne({ "profile.email": email, active: true });
+  const user = await database().users.findOne(email.includes("@") ? { "profile.email": email } : { "details.username": email });
   if (pendingLogins >= 2) throw new ApiError(429, "登入服務忙碌，請稍後重試。");
   pendingLogins++;
   try {
     if (!(await matches(password, user?.passwordHash)) || !user)
-      throw new ApiError(401, "電子郵件或密碼不正確。");
+      throw new ApiError(401, "帳號或密碼不正確。");
   } finally {
     pendingLogins--;
   }
+  if (user.pending) throw new ApiError(403, "信箱已驗證，請等待管理員核准。");
+  if (!user.active) throw new ApiError(401, "帳號或密碼不正確。");
   const agent = req.headers.get("user-agent") ?? "";
   const device = agent.match(/Windows|Android|iPhone|iPad|Macintosh|Linux/)?.[0] ?? "瀏覽器";
   await issueSession(user, device);
-  return { ok: true };
+  return { ok: true, next: user.details ? "/" : "/setup" };
 }
 export async function logout() {
   const jar = await cookies();

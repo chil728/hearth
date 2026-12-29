@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Hearth",
-  description: "為家人打造的日常記帳與事件行事曆空間。",
+  description: "記錄每日收支，查看支出分類與近期行程。",
 };
 
 export const viewport: Viewport = {

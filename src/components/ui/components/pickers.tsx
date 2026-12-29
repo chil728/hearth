@@ -30,6 +30,7 @@ import {
   TimeField,
 } from "react-aria-components";
 import { Button, Icon, type IconName, type Size } from "../primitives/base";
+import { AriaIconButton } from "../primitives/aria-button";
 import { scrollFadeRef } from "../foundations/scroll-fade";
 import styles from "./pickers.module.css";
 
@@ -201,9 +202,7 @@ export function DatePicker({ min, max, ...props }: PickerProps & { min?: string;
         <Label>{props.label}</Label>
         <Group className={styles.input}>
           <Parts />
-          <Trigger aria-label="開啟日曆" className={styles.circle}>
-            <Icon name="calendar-month-outline" />
-          </Trigger>
+          <AriaIconButton icon="calendar-month-outline" label="開啟日曆" />
         </Group>
         {props.error && <FieldError>{props.error}</FieldError>}
         <CalendarPopup />
@@ -212,24 +211,25 @@ export function DatePicker({ min, max, ...props }: PickerProps & { min?: string;
   );
 }
 
-function Month({ marked = [] }: { marked?: readonly string[] }) {
+type DateMarkers = {
+  marked?: readonly string[];
+  isMarked?: (date: string) => boolean;
+};
+
+function Month({ marked = [], isMarked }: DateMarkers) {
   return (
     <>
       <header>
-        <Trigger slot="previous" className={styles.circle} aria-label="上個月">
-          <Icon name="chevron-left" />
-        </Trigger>
+        <AriaIconButton slot="previous" icon="chevron-left" label="上個月" />
         <Heading />
-        <Trigger slot="next" className={styles.circle} aria-label="下個月">
-          <Icon name="chevron-right" />
-        </Trigger>
+        <AriaIconButton slot="next" icon="chevron-right" label="下個月" />
       </header>
       <CalendarGrid weekdayStyle="narrow">
         {(date) => (
           <CalendarCell
             className={styles.day}
             date={date}
-            data-marked={marked.includes(date.toString()) || undefined}
+            data-marked={(isMarked?.(date.toString()) ?? marked.includes(date.toString())) || undefined}
           >
             {({ formattedDate }) => <span className={styles.dayLabel}>{formattedDate}</span>}
           </CalendarCell>
@@ -256,10 +256,11 @@ export function Calendar({
   min,
   max,
   marked,
+  isMarked,
   weekStart,
   locale="zh-TW",
   fullWidth,
-}: CalendarProps<string> & { marked?: readonly string[];weekStart?:"sun"|"mon";locale?:string;fullWidth?:boolean }) {
+}: CalendarProps<string> & DateMarkers & { weekStart?:"sun"|"mon";locale?:string;fullWidth?:boolean }) {
   const mounted = useMounted();
   if (!mounted) {
     return <div className={styles.calendarSkeleton} aria-hidden="true" />;
@@ -277,7 +278,7 @@ export function Calendar({
         maxValue={max ? parseDate(max) : undefined}
         onChange={(date) => onChange?.(date.toString())}
       >
-        <Month marked={marked} />
+        <Month marked={marked} isMarked={isMarked} />
       </AriaCalendar>
     </I18nProvider>
   );
@@ -377,9 +378,7 @@ export function DateRangePicker({
             <span aria-hidden="true">至</span>
             <Parts slot="end" />
           </div>
-          <Trigger aria-label="開啟日期範圍" className={styles.circle}>
-            <Icon name="calendar-month-outline" />
-          </Trigger>
+          <AriaIconButton icon="calendar-month-outline" label="開啟日期範圍" />
         </Group>
         {props.error && <FieldError>{props.error}</FieldError>}
         <CalendarPopup range />
@@ -468,13 +467,7 @@ export function TimePicker(props: PickerProps) {
               if (open) setDraft(parseTime(value ?? "00:00"));
             }}
           >
-            <Trigger
-              isDisabled={props.disabled}
-              className={styles.circle}
-              aria-label="開啟時間選擇器"
-            >
-              <Icon name="schedule" />
-            </Trigger>
+            <AriaIconButton isDisabled={props.disabled} icon="schedule" label="開啟時間選擇器" />
             <Popover className={styles.popup} placement="bottom end" offset={6}>
               <Dialog ref={scrollFadeRef} className={styles.panel} aria-label="選擇時間">
                 {({ close }) => (

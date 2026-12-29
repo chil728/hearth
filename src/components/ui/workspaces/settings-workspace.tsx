@@ -115,6 +115,12 @@ export type SettingsWorkspaceProps = {
   onQueryChange?: (query: string) => void;
   accountActions?: {
     preferences: object;
+    details?: {username:string;age:number;gender:string};
+    applications: {id:string;email:string}[];
+    review:(id:string,approve:boolean)=>Promise<boolean>;
+    googleLinked:boolean;
+    googleFailed:boolean;
+    linkGoogle:()=>Promise<void>;
     save: (changes: {
       profile?: SettingsProfile;
       calendar?: SettingsCalendarPrefs;
@@ -159,25 +165,20 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { id: "appearance", label: "外觀與介面", icon: "format-paint-outline" },
       { id: "calendar", label: "行事曆", icon: "calendar-month-outline" },
       { id: "accounting", label: "記帳偏好", icon: "account-balance-wallet-outline" },
+      { id: "household", label: "空間與成員", icon: "group-outline" },
     ],
-  },
-  {
-    id: "space",
-    label: "家庭空間",
-    items: [{ id: "household", label: "空間與成員", icon: "group-outline" }],
   },
 ];
 
 const menuEnglish: Record<string, string> = {
   personal: "My account",
   preferences: "Preferences",
-  space: "Household",
   profile: "Profile",
   appearance: "Appearance",
   accounting: "Ledger",
   calendar: "Calendar",
   security: "Account & security",
-  household: "Home & members",
+  household: "Space & members",
 };
 const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items);
 const SESSIONS_PER_PAGE = 6;
@@ -510,6 +511,7 @@ export function SettingsWorkspace({
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [addMemberName, setAddMemberName] = useState("");
   const [addMemberEmail, setAddMemberEmail] = useState("");
+  const [addMemberFailed, setAddMemberFailed] = useState(false);
   const [addMemberErrors, setAddMemberErrors] = useState<{ name?: string; email?: string }>({});
   const [removingMember, setRemovingMember] = useState<SettingsMember | null>(null);
 
@@ -619,7 +621,7 @@ export function SettingsWorkspace({
     }
     setProfileErrors(nextProfileErrors);
 
-    if (!draftHousehold.name.trim()) {
+    if (householdDirty && !draftHousehold.name.trim()) {
       setHouseholdError("請輸入空間名稱。");
       hasError = true;
     } else {
@@ -720,12 +722,14 @@ export function SettingsWorkspace({
   function closeAddMember() {
     setInitialPassword("");
     setAddMemberOpen(false);
+    setAddMemberFailed(false);
     setAddMemberErrors({});
   }
 
   async function handleAddMemberSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isAdmin || addingMember || (accountActions && initialPassword.length < 12)) return;
+    setAddMemberFailed(false);
     const trimmedName = addMemberName.trim();
     const trimmedEmail = addMemberEmail.trim();
     const nextErrors: { name?: string; email?: string } = {};
@@ -737,7 +741,7 @@ export function SettingsWorkspace({
     if (emailIssue) {
       nextErrors.email = emailIssue;
     } else if (members.some((m) => m.email.toLowerCase() === trimmedEmail.toLowerCase())) {
-      nextErrors.email = "此電子郵件已在家庭成員名單中。";
+      nextErrors.email = "此電子郵件已在成員名單中。";
     }
 
     setAddMemberErrors(nextErrors);
@@ -752,7 +756,10 @@ export function SettingsWorkspace({
     if (accountActions) {
       setAddingMember(true);
       try {
-        if (!(await accountActions.add(trimmedName, trimmedEmail, initialPassword))) return;
+        if (!(await accountActions.add(trimmedName, trimmedEmail, initialPassword))) {
+          setAddMemberFailed(true);
+          return;
+        }
       } finally {
         setAddingMember(false);
       }
@@ -760,7 +767,7 @@ export function SettingsWorkspace({
     setAddMemberName("");
     setAddMemberEmail("");
     closeAddMember();
-    notify(`已新增家庭成員 ${trimmedName}`, "success");
+    notify(`已新增成員 ${trimmedName}`, "success");
   }
 
   async function confirmRemoveMember() {
@@ -864,7 +871,7 @@ export function SettingsWorkspace({
     link.download = "hearth-settings.json";
     link.click();
     URL.revokeObjectURL(url);
-    notify("已匯出家庭設定備份", "success");
+    notify("已匯出設定備份", "success");
   }
 
   // Calendar hour updates
@@ -905,6 +912,7 @@ export function SettingsWorkspace({
             <TextField
               id={`${uid}-profile-name`}
               label="顯示名稱"
+              maxLength={100}
               size="md"
               value={draftProfile.name}
               error={profileErrors.name}
@@ -926,15 +934,17 @@ export function SettingsWorkspace({
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>電子郵件</strong>
             <Text muted small>
-              用於登入家庭空間。
+              用於登入 Hearth。
             </Text>
           </div>
           <div className={styles.rowControl}>
             <TextField
               id={`${uid}-profile-email`}
               label="電子郵件"
+              maxLength={254}
               type="email"
               size="md"
+              disabled={!!accountActions}
               value={draftProfile.email}
               error={profileErrors.email}
               onChange={(event) => {
@@ -963,6 +973,7 @@ export function SettingsWorkspace({
             <TextField
               id={`${uid}-profile-phone`}
               label="聯絡電話"
+              maxLength={50}
               type="tel"
               size="md"
               placeholder="0912-345-678"
@@ -984,13 +995,14 @@ export function SettingsWorkspace({
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>個人備註</strong>
             <Text muted small>
-              家庭成員可看到這段備註。
+              只有你能看到這段備註。
             </Text>
           </div>
           <div className={styles.rowControl}>
             <TextArea
               id={`${uid}-profile-note`}
               label="個人備註"
+              maxLength={2000}
               size="md"
               rows={2}
               value={draftProfile.note}
@@ -1134,15 +1146,15 @@ export function SettingsWorkspace({
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>空間名稱</strong>
             <Text muted small>
-              顯示於家庭成員的側邊欄。
+              只有你能看到這個名稱。
             </Text>
           </div>
           <div className={styles.rowControl}>
             <TextField
               id={`${uid}-space-name`}
               label="空間名稱"
+              maxLength={100}
               size="md"
-              disabled={!isAdmin}
               value={draftHousehold.name}
               error={householdError}
               onChange={(event) => {
@@ -1163,14 +1175,13 @@ export function SettingsWorkspace({
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>空間時區</strong>
             <Text muted small>
-              用於顯示家庭時間。
+              用於顯示當地時間。
             </Text>
           </div>
           <div className={styles.rowControl}>
             <Select
               label="空間時區"
               size="md"
-              disabled={!isAdmin}
               value={draftHousehold.timezone}
               options={TIMEZONE_OPTIONS}
               onChange={(val) => {
@@ -1395,7 +1406,7 @@ export function SettingsWorkspace({
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>每週日傍晚寄送下週摘要</strong>
             <Text muted small>
-              彙整未來七天家庭行程與待準備項目。
+              彙整未來七天行程與待準備項目。
             </Text>
           </div>
           <div className={styles.rowEnd}>
@@ -1592,6 +1603,27 @@ export function SettingsWorkspace({
   ];
 
   const securityOptions: SearchableRow[] = [
+    ...(accountActions ? [{
+      id: "security-google",
+      section: "security" as const,
+      keywords: "Google 登入 綁定",
+      node: (
+        <div key="security-google" className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong className={styles.rowLabel}>Google 登入</strong>
+            {!accountActions.googleLinked && <Text muted small>
+              {accountActions.googleFailed ? "綁定失敗，請確認 Google 帳號與登入信箱相同。" : "請選擇與登入信箱相同的 Google 帳號。"}
+            </Text>}
+          </div>
+          <div className={styles.rowEnd}>
+            {accountActions.googleLinked ? <Text small>已綁定</Text> :
+              <Button variant="outline" onClick={() => accountActions.linkGoogle().catch(error => notify(error.message,"danger"))}>
+                綁定 Google
+              </Button>}
+          </div>
+        </div>
+      ),
+    }] : []),
     {
       id: "security-password",
       section: "security",
@@ -1726,7 +1758,7 @@ export function SettingsWorkspace({
                 >
                   <Icon name={item.icon} />
                   <span>{language === "en" ? menuEnglish[item.id] : item.label}</span>
-                  {item.id === "household" && (
+                  {item.id === "household" && members.length > 1 && (
                     <span className={styles.subNavCount}>{members.length}</span>
                   )}
                 </button>
@@ -1757,7 +1789,7 @@ export function SettingsWorkspace({
       data-in-shell={inShell || undefined}
       data-embedded={embedded || undefined}
     >
-      <StageEl className={styles.panel} style={{ "--settings-width": `${rail.width}px` } as CSSProperties} aria-label="設定工作區">
+      <StageEl id={embedded ? undefined : insetSidebar?.mainId} tabIndex={embedded ? undefined : -1} className={styles.panel} style={{ "--settings-width": `${rail.width}px` } as CSSProperties} aria-label="設定工作區">
         <aside className={styles.subNavRail} aria-label="設定分類">
           {rail.handle}
           <div className={styles.railScroll}>
@@ -1875,6 +1907,7 @@ export function SettingsWorkspace({
                           </strong>
                         </div>
                         <Text muted small>{draftProfile.role}</Text>
+                        {accountActions?.details && <Text small>用戶名 {accountActions.details.username}　{accountActions.details.age} 歲　性別 {accountActions.details.gender}</Text>}
                       </div>
                     </div>
 
@@ -1955,7 +1988,7 @@ export function SettingsWorkspace({
                         <div className={styles.groupHeader}>
                           <div className={styles.groupTitleWrap}>
                             <SubHeadingTag id={`${uid}-members-heading`} className={styles.groupTitle}>
-                              家庭成員
+                              成員
                             </SubHeadingTag>
                             <span className={styles.groupMeta}>{members.length} 位</span>
                           </div>
@@ -1966,6 +1999,13 @@ export function SettingsWorkspace({
                           )}
                         </div>
 
+                        {isAdmin && accountActions?.applications.map(row=><div key={row.id} className={styles.row}>
+                          <div className={styles.rowInfo}><strong className={styles.rowLabel}>待審核</strong><Text>{row.email}</Text></div>
+                          <div className={styles.rowEnd}>
+                            <Button size="sm" variant="outline" onClick={()=>accountActions.review(row.id,false)}>拒絕</Button>
+                            <Button size="sm" onClick={()=>accountActions.review(row.id,true)}>核准</Button>
+                          </div>
+                        </div>)}
                         <ul className={styles.entityList}>
                           {members.map((member) => {
                             const isSelf = member.id === savedProfile.id;
@@ -2213,16 +2253,17 @@ export function SettingsWorkspace({
       </Dialog>
 
       <Dialog
-        title="新增家庭成員"
+        title="新增成員"
         open={addMemberOpen}
         pending={addingMember}
         onClose={closeAddMember}
       >
-        <Form label="新增家庭成員" onSubmit={handleAddMemberSubmit}>
+        <Form label="新增成員" onSubmit={handleAddMemberSubmit}>
           <div className={styles.dialogBody}>
             <TextField
               id={`${uid}-addMember-name`}
               label="成員名稱"
+              maxLength={100}
               layout={dialogLayout}
               size="lg"
               value={addMemberName}
@@ -2236,6 +2277,7 @@ export function SettingsWorkspace({
             <TextField
               id={`${uid}-addMember-email`}
               label="電子郵件"
+              maxLength={254}
               type="email"
               layout={dialogLayout}
               size="lg"
@@ -2275,6 +2317,7 @@ export function SettingsWorkspace({
                 初始密碼至少需要 12 個字元
               </span>
             )}
+            {addMemberFailed && <p role="alert">無法確認是否已新增成員。請檢查連線與成員名單後再試。</p>}
             <FormActions
               onCancel={closeAddMember}
               disabled={Boolean(accountActions && initialPassword.length < 12)}
@@ -2287,7 +2330,7 @@ export function SettingsWorkspace({
       </Dialog>
 
       <ConfirmDialog
-        title="移除家庭成員"
+        title="移除成員"
         message={`確定要將「${removingMember?.name}」移出「${savedHousehold.name}」嗎？對方將無法登入，所有裝置也會登出。`}
         confirmLabel="確認移除"
         open={Boolean(removingMember)}

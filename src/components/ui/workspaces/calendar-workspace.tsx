@@ -1,5 +1,6 @@
 "use client";
 
+import { occursOn } from "./recurrence";
 import { ConfirmDialog, FormActions } from "../patterns/actions";
 
 import { usePanelWidth } from "../components/resize";
@@ -19,7 +20,7 @@ import { createPortal } from "react-dom";
 import { Dialog as AriaDialog, Popover as AriaPopover } from "react-aria-components";
 import { Avatar, Badge, Button, Icon, IconButton, Text } from "../primitives/base";
 import { AvatarGroup } from "../components/avatar-group";
-import { Drawer, EmptyState, type Notify, useToast } from "../components/feedback";
+import { Alert, Drawer, EmptyState, type Notify, useToast } from "../components/feedback";
 import { Checkbox, Form, SegmentedControl, Switch, TextArea, TextField } from "../primitives/fields";
 import { ColorPicker, NumberField } from "../components/inputs";
 import { InsetSidebarTrigger, useInsetSidebar } from "../patterns/inset-shell";
@@ -79,6 +80,8 @@ export type CalendarPreferences = {
   density: "compact" | "comfortable";
 };
 
+type EventUpdate = (events: CalendarEvent[]) => CalendarEvent[];
+
 type CalendarDisplay = {
   view: ViewMode;
   calendarPanel: boolean;
@@ -96,7 +99,8 @@ export type CalendarWorkspaceProps = {
   locale?: string;
   display?: CalendarDisplay;
   onDisplayChange?: (changes: Partial<CalendarDisplay>) => void;
-  onEventsChange?: (update: (events: CalendarEvent[]) => CalendarEvent[]) => void;
+  /** Return false to keep the editor open when persistence fails. */
+  onEventsChange?: (update: EventUpdate) => boolean | Promise<boolean>;
   currentTime?: string;
   categories: readonly CalendarCategory[];
   participants: readonly CalendarParticipant[];
@@ -393,7 +397,7 @@ function emptyDraft(
     place: "",
     notes: "",
     participantIds: [...defaultParticipantIds],
-    reminder: true,
+    reminder: false,
   };
 }
 
@@ -416,9 +420,6 @@ export function CalendarWorkspace({
   onNotify,
   embedded = false,
 }: CalendarWorkspaceProps) {
-  const startHour = Math.max(0, Math.min(22, preferences?.startHour ?? DEFAULT_START_HOUR));
-  const endHour = Math.max(startHour + 1, Math.min(23, preferences?.endHour ?? DEFAULT_END_HOUR));
-  const hourCount = endHour - startHour + 1;
   const hourHeight = preferences?.density === "compact" ? COMPACT_HOUR_HEIGHT : DEFAULT_HOUR_HEIGHT;
   const weekStart = preferences?.weekStart ?? "sun";
   const showWeekends = preferences?.showWeekends ?? true;
@@ -473,7 +474,7 @@ export function CalendarWorkspace({
   const [popover, setPopover] = useState<PopoverState | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const [inspector, setInspector] = useState<InspectorState | null>(null);
-  const [draftError, setDraftError] = useState<string | undefined>(undefined);
+  const [draftError, setDraftError] = useState<"title" | "date" | "start" | "end" | "storage">();
   const [customRepeatOpen, setCustomRepeatOpen] = useState(false);
   const [memberMenuOpen, setMemberMenuOpen] = useState(false);
   const repeatAnchorRef = useRef<HTMLDivElement>(null);
@@ -515,7 +516,7 @@ export function CalendarWorkspace({
         pendingCreate.current = false;
         const draft = emptyDraft(
           initialDate ?? defaultDate,
-          initialCategories[0]?.id ?? "family",
+          initialCategories[0]?.id ?? "general",
           "10:00",
           "11:00",
           defaultParticipantIds,
@@ -681,7 +682,7 @@ export function CalendarWorkspace({
     ? (participantMap.get(selectedParticipantId) ?? null)
     : null;
 
-  const markedDates = useMemo(() => visibleEvents.map((ev) => ev.date), [visibleEvents]);
+  const isMarked = (date: string) => visibleEvents.some((ev) => occursOn(ev, date));
 
   const currentWeek = useMemo(() => weekDates(selectedDate, weekStart), [selectedDate, weekStart]);
   const visibleDays = useMemo(() => {
@@ -694,6 +695,16 @@ export function CalendarWorkspace({
     }
     return currentWeek;
   }, [currentWeek, isMobile, selectedDate, showWeekends, view]);
+
+  // Expand the current grid only when an appointment falls outside preferred hours.
+  let startHour = Math.max(0, Math.min(22, preferences?.startHour ?? DEFAULT_START_HOUR));
+  let endHour = Math.max(startHour + 1, Math.min(23, preferences?.endHour ?? DEFAULT_END_HOUR));
+  for (const event of visibleEvents) {
+    if (event.allDay || !visibleDays.some((day) => occursOn(event, day))) continue;
+    startHour = Math.min(startHour, Math.floor(timeToMinutes(event.startTime) / 60));
+    endHour = Math.max(endHour, Math.ceil(timeToMinutes(event.endTime) / 60) - 1);
+  }
+  const hourCount = endHour - startHour + 1;
 
   // Use one tab stop for the time grid. Arrow keys move within the visible days.
   const slotDay =
@@ -711,7 +722,7 @@ export function CalendarWorkspace({
   const selectedParts = useMemo(() => parseIso(selectedDate), [selectedDate]);
 
   const hasAllDay = useMemo(
-    () => visibleDays.some((day) => visibleEvents.some((ev) => ev.date === day && ev.allDay)),
+    () => visibleDays.some((day) => visibleEvents.some((ev) => ev.allDay && occursOn(ev, day))),
     [visibleDays, visibleEvents],
   );
 
@@ -751,7 +762,7 @@ export function CalendarWorkspace({
   function openCreateDrawer(date = selectedDate, start = "10:00", end = "11:00") {
     const draft = emptyDraft(
       date,
-      categories[0]?.id ?? "family",
+      categories[0]?.id ?? "general",
       start,
       end,
       defaultParticipantIds,
@@ -768,9 +779,9 @@ export function CalendarWorkspace({
     }
   }
 
-  function openEventSurface(ev: CalendarEvent, e: MouseEvent<HTMLElement>) {
+  function openEventSurface(ev: CalendarEvent, date: string, e: MouseEvent<HTMLElement>) {
     e.stopPropagation();
-    setSelectedDate(ev.date);
+    setSelectedDate(date);
     setDraftError(undefined);
     if (isMobile) {
       setMobileTopSheet(null);
@@ -814,72 +825,52 @@ export function CalendarWorkspace({
     });
   }
 
-  function commitDraft(draft: DraftEvent) {
+  async function commitDraft(draft: DraftEvent) {
     const cleanTitle = draft.title.trim();
-    if (!cleanTitle) {
-      setDraftError("請輸入行程名稱。");
-      return;
-    }
-    setDraftError(undefined);
-    const endTime =
-      !draft.allDay && timeToMinutes(draft.endTime) <= timeToMinutes(draft.startTime)
-        ? minutesToTime(timeToMinutes(draft.startTime) + 60)
-        : draft.endTime;
+    if (!cleanTitle) return setDraftError("title");
+    if (!draft.date) return setDraftError("date");
+    if (!draft.allDay && !draft.startTime) return setDraftError("start");
+    if (!draft.allDay && (!draft.endTime || draft.endTime <= draft.startTime))
+      return setDraftError("end");
 
-    if (draft.id) {
-      setEvents((prev) =>
-        prev.map((ev) =>
-          ev.id === draft.id
-            ? {
-                ...ev,
-                title: cleanTitle,
-                date: draft.date,
-                startTime: draft.startTime,
-                endTime,
-                allDay: draft.allDay,
-                repeat: draft.repeat,
-                customRepeat: draft.repeat === "custom" ? draft.customRepeat : undefined,
-                categoryId: draft.categoryId,
-                place: draft.place.trim() || undefined,
-                notes: draft.notes.trim() || undefined,
-                participantIds: draft.participantIds,
-                reminder: draft.reminder,
-              }
-            : ev,
-        ),
-      );
-      notify(`已儲存「${cleanTitle}」`, "success");
-    } else {
-      const next: CalendarEvent = {
-        id: crypto.randomUUID(),
-        title: cleanTitle,
-        date: draft.date,
-        startTime: draft.startTime,
-        endTime,
-        allDay: draft.allDay,
-        repeat: draft.repeat,
-        customRepeat: draft.repeat === "custom" ? draft.customRepeat : undefined,
-        categoryId: draft.categoryId,
-        place: draft.place.trim() || undefined,
-        notes: draft.notes.trim() || undefined,
-        participantIds: draft.participantIds,
-        reminder: draft.reminder,
-        focusLevel: "detail",
-      };
-      setEvents((prev) => [...prev, next]);
-      setSelectedDate(next.date);
-      notify(`已新增「${cleanTitle}」`, "success");
-    }
+    const next: CalendarEvent = {
+      ...draft,
+      id: draft.id || crypto.randomUUID?.() || String(Date.now()),
+      title: cleanTitle,
+      startTime: draft.startTime || "10:00",
+      endTime: draft.endTime || "11:00",
+      customRepeat: draft.repeat === "custom" ? draft.customRepeat : undefined,
+      place: draft.place.trim() || undefined,
+      notes: draft.notes.trim() || undefined,
+      focusLevel: events.find((ev) => ev.id === draft.id)?.focusLevel ?? "detail",
+    };
+    const saved = await setEvents((prev) =>
+      draft.id ? prev.map((ev) => (ev.id === draft.id ? next : ev)) : [...prev, next],
+    );
+    if (saved === false) return setDraftError("storage");
+    setDraftError(undefined);
+    setPopover(null);
+    if (!draft.id || !occursOn(next, selectedDate)) setSelectedDate(next.date);
+    if (hidden.includes(next.categoryId)) hideCategories(hidden.filter((id) => id !== next.categoryId));
+    if (selectedParticipantId && !next.participantIds.includes(selectedParticipantId))
+      setSelectedParticipantId(null);
+    if (!isMobile && view === "week" && !showWeekends && [0, 6].includes(weekdayOf(next.date)))
+      setView("day");
+    notify(`已${draft.id ? "儲存" : "新增"}「${cleanTitle}」`, "success");
     setCustomRepeatOpen(false);
     setMemberMenuOpen(false);
     setInspector(null);
     setMobileTopSheet(null);
   }
 
-  function deleteEvent(id: string) {
+  async function deleteEvent(id: string) {
     const index = events.findIndex((ev) => ev.id === id);
     const target = index >= 0 ? events[index] : null;
-    setEvents((prev) => prev.filter((ev) => ev.id !== id));
+    if (await setEvents((prev) => prev.filter((ev) => ev.id !== id)) === false) {
+      if (inspector || mobileTopSheet) setDraftError("storage");
+      else notify("無法刪除行程，請檢查連線並重新整理。", "danger");
+      return;
+    }
     setPopover(null);
     setInspector(null);
     setMobileTopSheet(null);
@@ -890,13 +881,14 @@ export function CalendarWorkspace({
         duration: 6000,
         action: {
           label: "復原",
-          onClick: () => {
-            setEvents((prev) => {
+          onClick: async () => {
+            const restored = await setEvents((prev) => {
               if (prev.some((ev) => ev.id === target.id)) return prev;
               const next = [...prev];
               next.splice(Math.min(index, next.length), 0, target);
               return next;
             });
+            if (restored === false) return notify("無法復原行程，請檢查連線並重新整理。", "danger");
             notify(`已復原「${target.title}」`, "success");
           },
         },
@@ -906,13 +898,16 @@ export function CalendarWorkspace({
     }
   }
 
-  function toggleReminder(id: string) {
+  async function toggleReminder(id: string) {
     const target = events.find((ev) => ev.id === id);
     const nextReminder = !target?.reminder;
-    setEvents((prev) => prev.map((ev) => (ev.id === id ? { ...ev, reminder: !ev.reminder } : ev)));
+    const saved = await setEvents((prev) =>
+      prev.map((ev) => (ev.id === id ? { ...ev, reminder: !ev.reminder } : ev)),
+    );
+    if (saved === false) return notify("提醒未儲存，請檢查連線並重新整理。", "danger");
     if (target) {
       notify(
-        nextReminder ? `已開啟「${target.title}」提醒` : `已關閉「${target.title}」提醒`,
+        nextReminder ? `已標記「${target.title}」，不會傳送通知。` : `已移除「${target.title}」的提醒標記。`,
         "info",
       );
     }
@@ -933,13 +928,16 @@ export function CalendarWorkspace({
         }}
       >
         <div className={styles.formSections}>
+          {draft.id && events.some((ev) => ev.id === draft.id && ev.repeat && ev.repeat !== "none") && (
+            <Text muted small>正在編輯整組重複行程，日期為首次行程的日期。</Text>
+          )}
           <div className={styles.formGroup}>
             <TextField
               label="行程名稱"
               value={draft.title}
               required
-              placeholder="例如：家庭野餐"
-              error={draftError}
+              placeholder="例如：河濱野餐"
+              error={draftError === "title" ? "請輸入行程名稱。" : undefined}
               onChange={(e) => {
                 setDraftError(undefined);
                 onChange({ ...draft, title: e.target.value });
@@ -965,7 +963,10 @@ export function CalendarWorkspace({
                   label="全天行程"
                   hideLabel
                   checked={draft.allDay}
-                  onChange={(e) => onChange({ ...draft, allDay: e.target.checked })}
+                  onChange={(e) => {
+                    setDraftError(undefined);
+                    onChange({ ...draft, allDay: e.target.checked });
+                  }}
                 />
               </div>
             </div>
@@ -974,9 +975,13 @@ export function CalendarWorkspace({
               label="日期"
               layout="inline"
               size="sm"
-              value={draft.date}
+              value={draft.date || null}
               required
-              onChange={(val) => val && onChange({ ...draft, date: val })}
+              error={draftError === "date" ? "請選擇日期。" : undefined}
+              onChange={(val) => {
+                setDraftError(undefined);
+                onChange({ ...draft, date: val ?? "" });
+              }}
             />
 
             {!draft.allDay && (
@@ -985,17 +990,25 @@ export function CalendarWorkspace({
                   label="開始"
                   layout="inline"
                   size="sm"
-                  value={draft.startTime}
+                  value={draft.startTime || null}
                   required
-                  onChange={(val) => val && onChange({ ...draft, startTime: val })}
+                  error={draftError === "start" ? "請填寫開始時間。" : undefined}
+                  onChange={(val) => {
+                    setDraftError(undefined);
+                    onChange({ ...draft, startTime: val ?? "" });
+                  }}
                 />
                 <TimePicker
                   label="結束"
                   layout="inline"
                   size="sm"
-                  value={draft.endTime}
+                  value={draft.endTime || null}
                   required
-                  onChange={(val) => val && onChange({ ...draft, endTime: val })}
+                  error={draftError === "end" ? "結束時間須晚於開始時間。" : undefined}
+                  onChange={(val) => {
+                    setDraftError(undefined);
+                    onChange({ ...draft, endTime: val ?? "" });
+                  }}
                 />
               </>
             )}
@@ -1022,10 +1035,10 @@ export function CalendarWorkspace({
                   }}
                 />
                 {draft.repeat === "custom" && (
-                  <button
-                    type="button"
-                    className={styles.customRepeatTrigger}
-                    data-size="sm"
+                  <Button
+                    variant="field"
+                    size="sm"
+                    trailingIcon="expand-more"
                     aria-haspopup="dialog"
                     aria-expanded={customRepeatOpen}
                     onClick={() => setCustomRepeatOpen((prev) => !prev)}
@@ -1036,8 +1049,7 @@ export function CalendarWorkspace({
                         {formatRepeatSummary("custom", draft.customRepeat)}
                       </span>
                     </span>
-                    <Icon name="expand-more" size="sm" />
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -1111,18 +1123,18 @@ export function CalendarWorkspace({
                               {INTERVAL_PRESETS.map((days) => {
                                 const active = custom.interval === days;
                                 return (
-                                  <button
+                                  <Button
                                     key={days}
-                                    type="button"
-                                    className={styles.repeatPresetBtn}
-                                    data-active={active || undefined}
+                                    size="sm"
+                                    variant="outline"
+                                    shape="pill"
                                     aria-pressed={active}
                                     onClick={() =>
                                       updateCustom({ kind: "interval", interval: days })
                                     }
                                   >
                                     每 {days} 天
-                                  </button>
+                                  </Button>
                                 );
                               })}
                             </div>
@@ -1131,15 +1143,14 @@ export function CalendarWorkspace({
 
                         {custom.kind === "weekdays" && (
                           <div className={styles.repeatModeBody}>
-                            <div className={styles.weekdayGrid}>
+                            <div className={styles.repeatGrid}>
                               {weekdayIndices.map((dayIdx) => {
                                 const active = custom.weekdays.includes(dayIdx);
                                 return (
-                                  <button
+                                  <Button
                                     key={dayIdx}
-                                    type="button"
-                                    className={styles.weekdayBtn}
-                                    data-active={active || undefined}
+                                    size="sm"
+                                    variant="outline"
                                     aria-pressed={active}
                                     aria-label={`星期${WEEKDAYS[dayIdx]}`}
                                     onClick={() => {
@@ -1151,42 +1162,43 @@ export function CalendarWorkspace({
                                     }}
                                   >
                                     {WEEKDAYS[dayIdx]}
-                                  </button>
+                                  </Button>
                                 );
                               })}
                             </div>
                             <div className={styles.repeatPresetRow}>
-                              <button
-                                type="button"
-                                className={styles.repeatPresetBtn}
-                                data-active={
-                                  (custom.weekdays.length === 5 &&
-                                    [1, 2, 3, 4, 5].every((d) => custom.weekdays.includes(d))) ||
-                                  undefined
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                shape="pill"
+                                aria-pressed={
+                                  custom.weekdays.length === 5 &&
+                                    [1, 2, 3, 4, 5].every((d) => custom.weekdays.includes(d))
                                 }
                                 onClick={() =>
                                   updateCustom({ kind: "weekdays", weekdays: [1, 2, 3, 4, 5] })
                                 }
                               >
                                 平日
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.repeatPresetBtn}
-                                data-active={
-                                  (custom.weekdays.length === 2 &&
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                shape="pill"
+                                aria-pressed={
+                                  custom.weekdays.length === 2 &&
                                     custom.weekdays.includes(0) &&
-                                    custom.weekdays.includes(6)) ||
-                                  undefined
+                                    custom.weekdays.includes(6)
                                 }
                                 onClick={() => updateCustom({ kind: "weekdays", weekdays: [0, 6] })}
                               >
                                 週末
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.repeatPresetBtn}
-                                data-active={custom.weekdays.length === 7 || undefined}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                shape="pill"
+                                aria-pressed={custom.weekdays.length === 7}
                                 onClick={() =>
                                   updateCustom({
                                     kind: "weekdays",
@@ -1195,22 +1207,21 @@ export function CalendarWorkspace({
                                 }
                               >
                                 每天
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         )}
 
                         {custom.kind === "monthday" && (
                           <div className={styles.repeatModeBody}>
-                            <div className={styles.monthdayGrid}>
+                            <div className={styles.repeatGrid}>
                               {Array.from({ length: 31 }, (_, i) => i + 1).map((dayNum) => {
                                 const active = custom.days.includes(dayNum);
                                 return (
-                                  <button
+                                  <Button
                                     key={dayNum}
-                                    type="button"
-                                    className={styles.monthdayBtn}
-                                    data-active={active || undefined}
+                                    size="sm"
+                                    variant="ghost"
                                     aria-pressed={active}
                                     aria-label={`每月 ${dayNum} 號`}
                                     onClick={() => {
@@ -1222,7 +1233,7 @@ export function CalendarWorkspace({
                                     }}
                                   >
                                     {dayNum}
-                                  </button>
+                                  </Button>
                                 );
                               })}
                             </div>
@@ -1275,11 +1286,11 @@ export function CalendarWorkspace({
 
                 return (
                   <>
-                    <button
+                    <Button
                       ref={memberTriggerRef}
-                      type="button"
-                      className={styles.memberPickerTrigger}
-                      data-size="sm"
+                      variant="field"
+                      size="sm"
+                      trailingIcon="expand-more"
                       aria-haspopup="dialog"
                       aria-expanded={memberMenuOpen}
                       onClick={() => setMemberMenuOpen((prev) => !prev)}
@@ -1301,8 +1312,7 @@ export function CalendarWorkspace({
                           {summaryText}
                         </span>
                       </span>
-                      <Icon name="expand-more" size="sm" />
-                    </button>
+                    </Button>
 
                     <AriaPopover
                       triggerRef={memberTriggerRef}
@@ -1379,11 +1389,11 @@ export function CalendarWorkspace({
             </div>
 
             <div className={styles.toggleRow}>
-              <span className={styles.inlineLabel}>提醒</span>
+              <span className={styles.inlineLabel}>提醒標記</span>
               <div className={styles.toggleControl}>
                 <Switch
                   size="sm"
-                  label="行前提醒"
+                  label="提醒標記"
                   hideLabel
                   checked={draft.reminder}
                   onChange={(e) => onChange({ ...draft, reminder: e.target.checked })}
@@ -1391,6 +1401,7 @@ export function CalendarWorkspace({
               </div>
             </div>
 
+            {draft.reminder && <Text muted small>僅標記這筆行程，不會傳送通知。</Text>}
             <TextArea
               label="備註"
               layout="inline"
@@ -1409,6 +1420,7 @@ export function CalendarWorkspace({
   function renderEditorFooter(draft: DraftEvent, formId: string, onCancel: () => void) {
     return (
       <div className={styles.inspectorFooter}>
+        {draftError === "storage" && <Alert tone="danger">行程未儲存。請檢查連線並重新整理後再試。</Alert>}
         <FormActions
           size="sm"
           form={formId}
@@ -1482,7 +1494,7 @@ export function CalendarWorkspace({
               setPopover(null);
               if (inDrawer) setUtilityDrawerOpen(false);
             }}
-            marked={markedDates}
+            isMarked={isMarked}
             weekStart={weekStart}
             locale={locale}
           />
@@ -1490,7 +1502,7 @@ export function CalendarWorkspace({
 
         <section className={styles.railSection} aria-label="行事曆分類">
           <div className={styles.sectionHead}>
-            <h2 className={styles.groupLabel}>家庭行事曆</h2>
+            <h2 className={styles.groupLabel}>分類</h2>
             {enabledCats.length < categories.length && (
               <Button size="sm" variant="ghost"
                 onClick={() => {
@@ -1536,10 +1548,10 @@ export function CalendarWorkspace({
           </ul>
         </section>
 
-        {participants.length > 0 && (
+        {participants.length > 1 && (
           <section className={styles.railSection} aria-label="成員篩選">
             <div className={styles.sectionHead}>
-              <h2 className={styles.groupLabel}>家庭成員</h2>
+              <h2 className={styles.groupLabel}>參與者</h2>
               {selectedParticipantId && (
                 <Button size="sm" variant="ghost"
                   onClick={() => {
@@ -1601,7 +1613,7 @@ export function CalendarWorkspace({
         } as CSSProperties
       }
     >
-      {!embedded && (
+      {!embedded && !insetSidebar && (
         <a href={`#${mainId}`} className={styles.skip}>
           跳到主要內容
         </a>
@@ -1617,7 +1629,7 @@ export function CalendarWorkspace({
         )}
 
         {/* Center Main Calendar Area (Inset rounded panel) */}
-        <MainEl id={mainId} tabIndex={-1} className={styles.center}>
+        <MainEl id={insetSidebar?.mainId ?? mainId} tabIndex={-1} className={styles.center}>
           {/* Desktop Toolbar */}
           <header className={styles.toolbar}>
             <div className={styles.toolbarLeft}>
@@ -1657,9 +1669,11 @@ export function CalendarWorkspace({
                 />
               </div>
               {selectedParticipant && (
-                <button
-                  type="button"
-                  className={styles.activeFilterPill}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  shape="pill"
+                  trailingIcon="close"
                   aria-label={`清除成員篩選：${selectedParticipant.name}`}
                   onClick={() => {
                     setSelectedParticipantId(null);
@@ -1667,8 +1681,7 @@ export function CalendarWorkspace({
                   }}
                 >
                   <span>成員：{selectedParticipant.name}</span>
-                  <Icon name="close" size="sm" />
-                </button>
+                </Button>
               )}
             </div>
 
@@ -1738,7 +1751,7 @@ export function CalendarWorkspace({
                   setSelectedDate(date);
                   setMobileMonthOpen(false);
                 }}
-                marked={markedDates}
+                isMarked={isMarked}
                 weekStart={weekStart}
                 locale={locale}
               />
@@ -1757,13 +1770,14 @@ export function CalendarWorkspace({
               {currentWeek.map((dayIso) => {
                 const { day } = parseIso(dayIso);
                 const selected = dayIso === selectedDate;
-                const hasEvents = visibleEvents.some((ev) => ev.date === dayIso);
+                const hasEvents = isMarked(dayIso);
                 return (
                   <button
                     key={dayIso}
                     type="button"
                     className={styles.stripDayBtn}
                     data-selected={selected || undefined}
+                    aria-label={formatDateHeading(dayIso)}
                     aria-pressed={selected}
                     onClick={() => setSelectedDate(dayIso)}
                   >
@@ -1782,8 +1796,8 @@ export function CalendarWorkspace({
             />
           </section>
 
-          {isMobile && !markedDates.includes(selectedDate) && (
-            <div className={styles.noEvents}>當天沒有行程</div>
+          {isMobile && !isMarked(selectedDate) && (
+            <div className={styles.noEvents}>{events.some((ev) => occursOn(ev, selectedDate)) ? "篩選後沒有行程" : "當天沒有行程"}</div>
           )}
           {/* Main View Body: Month vs Week/Day Time Grid */}
           {!isMobile && view === "month" ? (
@@ -1802,7 +1816,7 @@ export function CalendarWorkspace({
                     const { month, day } = parseIso(dayIso);
                     const outside = month !== selectedParts.month;
                     const dayEvents = visibleEvents
-                      .filter((ev) => ev.date === dayIso)
+                      .filter((ev) => occursOn(ev, dayIso))
                       .sort((a, b) => a.startTime.localeCompare(b.startTime));
                     return (
                       <div
@@ -1813,6 +1827,7 @@ export function CalendarWorkspace({
                         <button
                           type="button"
                           className={styles.monthDayBtn}
+                          aria-label={formatDateHeading(dayIso)}
                           data-selected={dayIso === selectedDate || undefined}
                           onClick={() => {
                             setSelectedDate(dayIso);
@@ -1829,7 +1844,7 @@ export function CalendarWorkspace({
                               type="button"
                               className={styles.monthEventChip}
                               style={{ "--ev-color": color } as CSSProperties}
-                              onClick={(e) => openEventSurface(ev, e)}
+                              onClick={(e) => openEventSurface(ev, dayIso, e)}
                             >
                               <span
                                 className={styles.catDot}
@@ -1871,6 +1886,8 @@ export function CalendarWorkspace({
                           key={dayIso}
                           type="button"
                           className={styles.dayHeaderCell}
+                          aria-label={formatDateHeading(dayIso)}
+                          aria-pressed={isSelected}
                           data-today={isToday || undefined}
                           data-today-col={isTodayCol || undefined}
                           data-selected={isSelected || undefined}
@@ -1893,7 +1910,7 @@ export function CalendarWorkspace({
                       {visibleDays.map((dayIso) => {
                         const isTodayCol = !isMobile && view === "week" && dayIso === defaultDate;
                         const allDayEvents = visibleEvents.filter(
-                          (ev) => ev.date === dayIso && ev.allDay,
+                          (ev) => occursOn(ev, dayIso) && ev.allDay,
                         );
                         return (
                           <div
@@ -1908,7 +1925,7 @@ export function CalendarWorkspace({
                                   key={ev.id}
                                   type="button"
                                   className={styles.allDayChip}
-                                  onClick={(e) => openEventSurface(ev, e)}
+                                  onClick={(e) => openEventSurface(ev, dayIso, e)}
                                 >
                                   <span
                                     className={styles.catDot}
@@ -1935,13 +1952,11 @@ export function CalendarWorkspace({
                         <span
                           key={hour}
                           className={styles.hourLabel}
-                          style={{ top: `${i * hourHeight}px` }}
+                          style={{ top: `${i === 0 ? 12 : i * hourHeight}px` }}
                         >
-                          {i > 0
-                            ? timeFormat === "12h"
-                              ? `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`
-                              : `${String(hour).padStart(2, "0")}:00`
-                            : ""}
+                          {timeFormat === "12h"
+                            ? `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`
+                            : `${String(hour).padStart(2, "0")}:00`}
                         </span>
                       );
                     })}
@@ -1966,7 +1981,7 @@ export function CalendarWorkspace({
 
                   {visibleDays.map((dayIso) => {
                     const isTodayCol = !isMobile && view === "week" && dayIso === defaultDate;
-                    const timed = visibleEvents.filter((ev) => ev.date === dayIso && !ev.allDay);
+                    const timed = visibleEvents.filter((ev) => occursOn(ev, dayIso) && !ev.allDay);
                     const placed = layoutDayEvents(timed, startHour, endHour, hourHeight);
                     return (
                       <div
@@ -2053,7 +2068,7 @@ export function CalendarWorkspace({
                                   width: `calc(${widthPct}% - 6px)`,
                                 } as CSSProperties
                               }
-                              onClick={(e) => openEventSurface(event, e)}
+                              onClick={(e) => openEventSurface(event, dayIso, e)}
                             >
                               <div className={styles.eventBlockHead}>
                                 <span
@@ -2167,7 +2182,7 @@ export function CalendarWorkspace({
                     <Icon name="schedule" />
                     <div className={styles.detailStack}>
                       <span className={styles.detailPrimary}>
-                        {formatDateHeading(popoverEvent.date)}
+                        {formatDateHeading(selectedDate)}
                       </span>
                       <span className={styles.detailSecondary}>
                         {popoverEvent.allDay
@@ -2218,7 +2233,7 @@ export function CalendarWorkspace({
                     <IconButton
                       icon={popoverEvent.reminder ? "notifications" : "notifications-outline"}
                       size="sm"
-                      label={popoverEvent.reminder ? "關閉提醒" : "開啟提醒"}
+                      label={popoverEvent.reminder ? "移除提醒標記" : "加入提醒標記"}
                       aria-pressed={Boolean(popoverEvent.reminder)}
                       onClick={() => toggleReminder(popoverEvent.id)}
                     />
@@ -2253,14 +2268,13 @@ export function CalendarWorkspace({
                   commitDraft({
                     ...emptyDraft(
                       popover.date,
-                      categories[0]?.id ?? "family",
+                      categories[0]?.id ?? "general",
                       popover.startTime,
                       popover.endTime,
                       defaultParticipantIds,
                     ),
                     title: quickTitle.trim(),
                   });
-                  setPopover(null);
                 }}
               >
                 <div className={styles.popoverHeader}>
@@ -2277,6 +2291,7 @@ export function CalendarWorkspace({
                   label="行程名稱"
                   size="sm"
                   placeholder="輸入行程標題"
+                  error={draftError === "storage" ? "行程未儲存，請檢查連線並重新整理。" : undefined}
                   value={quickTitle}
                   onChange={(e) => setQuickTitle(e.target.value)}
                   required
@@ -2295,7 +2310,7 @@ export function CalendarWorkspace({
                       const draft = {
                         ...emptyDraft(
                           popover.date,
-                          categories[0]?.id ?? "family",
+                          categories[0]?.id ?? "general",
                           popover.startTime,
                           popover.endTime,
                           defaultParticipantIds,
@@ -2446,7 +2461,7 @@ export function CalendarWorkspace({
                             : `${formatTime(mobileEvent.startTime)} – ${formatTime(mobileEvent.endTime)}`}
                         </Text>
                         <Text small muted>
-                          {formatDateHeading(mobileEvent.date)}
+                          {formatDateHeading(selectedDate)}
                         </Text>
                       </Stack>
                     </div>
@@ -2484,7 +2499,7 @@ export function CalendarWorkspace({
                     <IconButton
                       icon={mobileEvent.reminder ? "notifications" : "notifications-outline"}
                       size="sm"
-                      label={mobileEvent.reminder ? "關閉提醒" : "開啟提醒"}
+                      label={mobileEvent.reminder ? "移除提醒標記" : "加入提醒標記"}
                       aria-pressed={Boolean(mobileEvent.reminder)}
                       onClick={() => toggleReminder(mobileEvent.id)}
                     />
@@ -2646,7 +2661,9 @@ export function CalendarWorkspace({
       {/* Mobile & Compact Tablet Calendar Utility Drawer */}
       <ConfirmDialog
         title="刪除行程"
-        message={`確定刪除「${deleting?.title}」嗎？`}
+        message={deleting?.repeat && deleting.repeat !== "none"
+          ? `確定刪除「${deleting.title}」的所有重複行程嗎？`
+          : `確定刪除「${deleting?.title}」嗎？`}
         confirmLabel="確認刪除"
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}

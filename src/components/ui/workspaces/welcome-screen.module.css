@@ -1,0 +1,545 @@
+.page {
+  background: light-dark(var(--color-surface), var(--color-bg));
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  container-type: inline-size;
+  timeline-scope: --footer;
+}
+
+.hero {
+  background: light-dark(var(--color-surface), color-mix(in srgb, var(--ink) 42%, var(--color-bg)));
+  position: relative;
+
+  display: grid;
+  place-items: center;
+  min-height: max(550px, 100dvh);
+  border-radius: 0 0 var(--corners) var(--corners);
+  padding: 88px var(--page-gutter) max(235px, 36svh);
+  overflow: hidden;
+}
+
+.page[data-embedded] .hero {
+  min-height: 640px;
+}
+
+.copy {
+  position: relative;
+  text-align: center;
+}
+
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-top: var(--space-2);
+  z-index: 1;
+}
+
+.copy h1 {
+  margin: 0 0 24px;
+  font-size: clamp(2rem, 5.2cqw, 5rem);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-title);
+}
+
+.copy p {
+  margin: 0;
+  color: var(--color-text-muted);
+  text-wrap: balance;
+  font-size: clamp(1rem, 1.4cqw, 1.25rem);
+}
+
+.action {
+  width: 176px;
+  margin: 32px auto 0;
+}
+
+.discover {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.footer {
+  overflow: clip;
+  view-timeline-name: --footer;
+}
+
+.signature, .controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reveal {
+  min-height: clamp(320px, 54svh, 760px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px var(--page-gutter) max(24px, env(safe-area-inset-bottom));
+  gap: var(--space-8);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  color: var(--color-text-muted);
+  font-size: var(--type-small);
+}
+
+.page {
+  --blue: var(--color-accent-primary);
+  --deep: var(--color-action);
+  --ink: color-mix(in srgb, var(--deep) 28%, var(--color-on-accent));
+  --pine: light-dark(color-mix(in srgb, var(--deep) 62%, var(--color-on-accent)), var(--ink));
+  --shore: light-dark(var(--deep), color-mix(in srgb, var(--deep) 46%, var(--color-bg)));
+  --wood: color-mix(in srgb, var(--deep) 67%, var(--color-bg));
+  --hill: light-dark(color-mix(in srgb, var(--blue) 37%, var(--color-bg)), color-mix(in srgb, var(--chart-4) 36%, var(--deep)));
+  --distant: light-dark(color-mix(in srgb, var(--blue) 18%, var(--color-bg)), color-mix(in srgb, var(--chart-4) 52%, var(--color-bg)));
+  --lake: light-dark(color-mix(in srgb, var(--blue) 30%, var(--color-bg)), color-mix(in srgb, var(--chart-4) 38%, var(--ink)));
+  --wall: light-dark(var(--color-bg), var(--wood));
+  --timber: light-dark(var(--distant), var(--shore));
+  --window: light-dark(var(--pine), var(--chart-5));
+}
+
+.scene {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 58%;
+  container-type: size;
+  pointer-events: none;
+}
+
+.kite svg { width: 100%; }
+
+.scene > svg:first-of-type {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.sun, .moon {
+  position: absolute;
+  top: 26%;
+  left: 24%;
+  width: min(8cqw, 15svh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-accent-secondary);
+  transform: translateX(-50%);
+}
+
+.cabin {
+  position: absolute;
+  bottom: 29%;
+  left: 78%;
+  width: 9%;
+  transform: translateX(-50%);
+}
+
+@container (width < 800px) {
+  .scene {
+    height: min(48%, 78cqw);
+  }
+
+  :is(.sun, .moon) {
+    width: 12cqw;
+    top: 22%;
+  }
+
+  .cabin {
+    width: 12%;
+  }
+
+  .hero {
+    padding-bottom: min(40svh, 62cqw);
+  }
+
+  .copy h1 {
+    font-size: clamp(2rem, 9.7cqw, 3.5rem);
+  }
+}
+
+.cabin {
+  overflow: visible;
+}
+
+.birds {
+  fill: light-dark(var(--pine), var(--color-text-muted));
+}
+
+.smoke {
+  fill: var(--color-on-action);
+}
+
+.wave, .smoke circle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes rise {
+  15% { opacity: .7; }
+  52% { transform: translate(8px, -24px) scale(1.5); }
+  100% { transform: translate(26px, -52px) scale(2.5); }
+}
+
+@keyframes glide {
+  0% { transform: translate(-24px, 8px); }
+  45% { transform: translate(6px, -14px); }
+  100% { transform: translate(50px, 3px); }
+}
+
+@keyframes current {
+  from { transform: translateX(-18px); opacity: .06; }
+  to { transform: translateX(18px); opacity: .24; }
+}
+
+@keyframes uncover {
+  from { transform: translateY(-18%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .birds {
+    animation: glide 11s ease-in-out infinite alternate;
+  }
+
+  .ripples {
+    animation: current 4s ease-in-out infinite alternate;
+  }
+
+  .smoke circle {
+    animation: rise 4.8s linear infinite;
+  }
+
+  .smoke circle:nth-child(2) { animation-delay: -1.6s; }
+  .smoke circle:nth-child(3) { animation-delay: -3.2s; }
+
+  .page[data-paused] :is(.cloud, .kite svg, .birds, .ripples, .smoke circle, .reflection, .sky circle) {
+    animation-play-state: paused;
+  }
+
+  .page:not([data-paused]) .water {
+    pointer-events: fill;
+  }
+
+  @supports (animation-timeline: view()) {
+    .wordmark {
+      animation: uncover linear both;
+      animation-timeline: --footer;
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion { display: none; }
+}
+
+.sky, .meteor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: light-dark(transparent, var(--color-text));
+  pointer-events: none;
+}
+
+.sky {
+  width: 100%;
+  height: 66%;
+  fill: currentColor;
+}
+
+.sky circle { opacity: .55; }
+.sky .constellation circle { opacity: 1; }
+
+.meteor {
+  width: min(20vw, 152px);
+  height: 3px;
+  opacity: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform-origin: left;
+}
+
+.moon span {
+  display: block;
+  position: absolute;
+  inset: 20% 22% 58% 56%;
+  border-radius: 50%;
+  background: light-dark(transparent, color-mix(in srgb, var(--distant) 14%, transparent));
+}
+
+.moon span::before, .moon span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  transform: translate(-156%, 92%) scale(.65);
+}
+
+.moon span::after { transform: translate(48%, 112%) scale(.43); }
+
+.reflection {
+  fill: light-dark(var(--color-on-action), var(--color-text));
+  opacity: .5;
+}
+
+.wordmark {
+  width: 100%;
+  display: block;
+  font-weight: var(--weight-title);
+  font-size: 432px;
+  letter-spacing: -.026em;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.traveler {
+  fill: light-dark(var(--color-accent-secondary), var(--color-text));
+  transform: translate(225px, 95px);
+}
+
+@keyframes starlight {
+  from { opacity: .28; }
+  to { opacity: .94; }
+}
+
+@keyframes shimmer {
+  from { transform: translateX(-9px); opacity: .24; }
+  to { transform: translateX(9px); opacity: .68; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reflection { animation: shimmer 3.6s ease-in-out infinite alternate; }
+  .sky > circle:nth-child(3n) { animation: starlight 3s ease-in-out infinite alternate; }
+  .sky > circle:nth-child(5n) { animation: starlight 4.3s -3s ease-in-out infinite alternate; }
+  .traveler { transition: transform 550ms var(--motion-ease); }
+
+  .page[data-paused] .traveler {
+    transition: none;
+
+  }
+}
+
+@container (width < 800px) {
+  .sky { height: 74%; }
+  .sky > circle {
+    r: 2.5px;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(.4);
+  }
+
+  .constellation {
+    transform: translateY(-100px) scale(1.4, .48);
+    transform-origin: 1150px 215px;
+  }
+  .reveal { min-height: clamp(280px, 40svh, 420px); }
+}
+
+.page {
+  --day: 1;
+  --night: 0;
+  --corners: clamp(24px, 5vw, 80px);
+}
+
+.page[data-cycle="dark"] {
+  --day: 0;
+  --night: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .page[data-cycle="system"] {
+    --day: 0;
+    --night: 1;
+  }
+}
+
+.day, .dusk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dusk {
+  opacity: 0;
+  background: color-mix(in srgb, var(--color-accent-secondary) 65%, var(--color-on-action));
+}
+
+.day { opacity: var(--day); }
+
+.cloud {
+  position: absolute;
+  top: 22%;
+  width: 16%;
+  left: 7%;
+  fill: color-mix(in srgb, var(--blue) 12%, var(--color-bg));
+}
+
+.cloud:nth-child(2) {
+  top: 42%;
+  width: 12%;
+  left: 84%;
+}
+
+.kite {
+  position: absolute;
+  top: 24%;
+  left: 79%;
+  width: clamp(40px, 5.6vw, 96px);
+  transform: translate(-50%, -24%);
+}
+
+.moon {
+  left: 76%;
+  top: 12%;
+  background: var(--color-on-action);
+  transform: translate(calc(-50% - var(--day) * 4cqw), calc(var(--day) * 33cqh));
+}
+
+.sun {
+  transform: translate(calc(-50% + var(--night) * 4cqw), calc(var(--night) * 30cqh));
+}
+
+.reflection path:first-child {
+  transform: translateX(calc(var(--night) * 480px));
+}
+
+@keyframes float {
+  from { transform: translate(-5px, 4px) rotate(-8deg); }
+  to { transform: translate(8px, -12px) rotate(9deg); }
+}
+
+@keyframes drift {
+  to { transform: translateX(25%); }
+}
+
+@keyframes round {
+  from { border-radius: 0; }
+  to { border-radius: 0 0 var(--corners) var(--corners); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page:not([data-paused]) .hero {
+    transition: background-color 1.7s ease-in-out, color 0s linear calc(710ms + var(--night) * 340ms);
+  }
+
+  .page:not([data-paused]) .copy p { transition: color 0s linear calc(710ms + var(--night) * 340ms); }
+  .page:not([data-paused]) .scene :is(path, use, g):not(.door) { transition: fill 1.65s ease-in-out, transform 1.6s ease-in-out; }
+  .page:not([data-paused]) .sky { transition: color 1.7s ease-in-out; }
+  .page:not([data-paused]) .day { transition: opacity 850ms ease-in-out; }
+
+  .page:not([data-paused]) .sun {
+    transition: transform 1.3s cubic-bezier(.42, 0, .44, 1) calc(var(--day) * 540ms);
+  }
+
+  .page:not([data-paused]) .moon {
+    transition: transform 1.3s cubic-bezier(.42, 0, .44, 1) calc(var(--night) * 540ms);
+  }
+
+  .day .kite svg { animation: float 3.8s ease-in-out infinite alternate; }
+  .kite { transition: left 1.45s var(--motion-glide), top 1.25s var(--motion-glide); }
+  .cloud { animation: drift 22s ease-in-out infinite alternate; }
+  .cloud:nth-child(2) { animation-direction: alternate-reverse; }
+
+  @supports (animation-timeline: view()) {
+    :where(.hero) {
+      animation: round linear both;
+      animation-timeline: --footer;
+      animation-range: entry 0% entry 62%;
+    }
+  }
+}
+
+@container (width < 800px) {
+  .kite { top: 17%; left: 78%; }
+  .cloud { top: 20%; width: 24%; }
+  .cloud:nth-child(2) { top: 62%; left: 69%; width: 21%; }
+
+}
+
+.together {
+  position: relative;
+  display: inline-block;
+}
+
+.copy .together svg {
+  position: absolute;
+  width: 104%;
+  left: -2%;
+  top: 95%;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.message, .glyphs {
+  display: grid;
+  overflow: hidden;
+}
+
+.message span, .glyphs span {
+  grid-area: 1 / 1;
+}
+
+.glyphs span { display: flex; }
+
+.message span:last-child, .glyphs span:last-child {
+  opacity: 0;
+  transform: translateY(105%);
+}
+
+.door {
+  fill: var(--chart-5);
+  transform-box: fill-box;
+  transform-origin: right;
+  transform: scaleX(var(--open, 0));
+}
+
+.hero:has(.action a:is(:hover, :focus-visible, :active)) {
+  --window: var(--chart-5);
+  --open: 1;
+}
+
+.copy:has(.action a:is(:hover, :focus-visible, :active)) .together svg {
+  stroke-dashoffset: 0;
+}
+
+.copy:has(.action a:is(:hover, :focus-visible, :active)) :is(.message, .glyphs) span:first-child {
+  opacity: 0;
+  transform: translateY(-105%);
+}
+
+.copy:has(.action a:is(:hover, :focus-visible, :active)) :is(.message, .glyphs) span:last-child {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page:not([data-paused]) .together svg {
+    transition: stroke-dashoffset 520ms var(--motion-glide);
+  }
+
+  .page:not([data-paused]) :is(.message, .glyphs) span {
+    transition: transform 360ms var(--motion-ease), opacity 280ms ease;
+  }
+
+  .page:not([data-paused]) .scene .cabin .windows { transition-duration: 420ms; }
+
+  .page:not([data-paused]) .door {
+    transition: transform 440ms var(--motion-ease);
+  }
+}
+
+@container (width < 48rem) {
+  .nav { padding-top: 0; }
+  .kite { top: max(21%, 126px); }
+  .cloud { top: max(23%, 134px); }
+  .constellation { transform: translateY(-58px) scale(1.4, .48); }
+}

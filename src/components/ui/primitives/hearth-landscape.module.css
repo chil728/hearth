@@ -1,0 +1,135 @@
+.scene {
+  --x: 0;
+  --y: 0;
+  --night: var(--theme-dark);
+  --day: calc(1 - var(--night));
+  --white: var(--color-on-action);
+  --navy: color-mix(in srgb, var(--chart-4) 24%, var(--color-on-accent));
+  --sky: color-mix(in srgb, var(--navy) calc(var(--night) * 100%), var(--color-range-bg));
+  --blue: var(--color-accent-primary);
+  --snow: color-mix(in srgb, var(--chart-4) calc(var(--night) * 55%), var(--white));
+  --cloud: color-mix(in srgb, var(--navy) calc(var(--night) * 55%), var(--snow));
+  --sun: var(--color-accent-secondary);
+  --moon: color-mix(in srgb, var(--white) 78%, var(--chart-5));
+  --roof: color-mix(in srgb, var(--navy) calc(var(--night) * 40%), var(--sun));
+  --light: color-mix(in srgb, var(--chart-5) calc(var(--night) * 100%), var(--sun));
+  --lake: color-mix(in srgb, var(--blue) 74%, var(--snow));
+  --ridge: color-mix(in srgb, var(--blue) 40%, var(--sky));
+  --water: color-mix(in srgb, var(--blue) 15%, var(--sky));
+  --pine: color-mix(in srgb, var(--navy) calc(var(--night) * 32%), var(--color-action));
+  --ink: color-mix(in srgb, var(--pine) 54%, var(--color-on-accent));
+
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 540px;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sun,
+.birds {
+  opacity: var(--day);
+}
+
+.moon,
+.night {
+  opacity: var(--night);
+}
+
+.wave ellipse,
+.smoke circle {
+  opacity: 0;
+}
+
+.scene[data-cabin] {
+  --light: var(--moon);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene :where(path, circle, g) {
+    transition:
+      fill 480ms var(--motion-glide),
+      stroke 480ms var(--motion-glide),
+      opacity 320ms var(--motion-glide),
+      transform 380ms var(--motion-ease);
+  }
+
+  .orbit {
+    transform: translate(calc(var(--x) * 4px), calc(var(--y) * 3px));
+  }
+
+  .sun,
+  .moon {
+    transform-origin: 238px 172px;
+    transition:
+      opacity 260ms var(--motion-glide),
+      transform 640ms var(--motion-glide);
+  }
+
+  .sun {
+    transform: rotate(calc(var(--night) * 76deg));
+  }
+
+  .moon {
+    transform: rotate(calc(var(--day) * -72deg));
+  }
+
+  .clouds {
+    transform: translate(calc(var(--x) * -13px), calc(var(--y) * -5px));
+  }
+
+  .mountains {
+    transform: translate(calc(var(--x) * -5px), calc(var(--y) * -2px));
+  }
+
+  .trees {
+    transform-origin: center 228px;
+    transform: skewX(calc(var(--x) * -1.6deg));
+  }
+
+  .birds {
+    transform: translate(calc(var(--x) * 20px), calc(var(--y) * 10px));
+  }
+
+  .reflection {
+    transform: translateX(calc(var(--x) * 6px));
+  }
+
+  .waterlines {
+    transform: translateX(calc(var(--x) * -9px));
+  }
+
+  .wave {
+    transition: none;
+  }
+
+  .scene[data-cabin] .smoke circle {
+    animation: drift 1400ms ease-out both;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .scene[data-cabin] .smoke circle:nth-child(2) {
+    animation-delay: 320ms;
+  }
+
+  .scene[data-cabin] .smoke circle:last-child {
+    animation-delay: 640ms;
+  }
+}
+
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.5);
+  }
+  25% {
+    opacity: 0.9;
+    transform: translate(-4px, -14px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-24px, -48px) scale(1.7);
+  }
+}

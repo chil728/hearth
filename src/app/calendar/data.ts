@@ -14,7 +14,7 @@ export const calendarUser: InsetShellUser = {
 export const calendarNavItems: readonly SidebarItem[] = [
   {
     href: "/",
-    label: "家庭總覽",
+    label: "總覽",
     icon: "home-outline",
   },
   {
@@ -46,10 +46,11 @@ export function navigation(language: "en" | "zh-Hant", role: string) {
 }
 
 export const calendarCategories: readonly CalendarCategory[] = [
-  { id: "family", label: "家庭行程", color: "#0EA5E9" },
+  { id: "general", label: "一般", color: "#64748B" },
   { id: "outing", label: "出遊聚餐", color: "#F97316" },
-  { id: "chores", label: "家務採買", color: "#14B8A6" },
+  { id: "chores", label: "雜事與採買", color: "#14B8A6" },
   { id: "anniversary", label: "重要紀念日", color: "#6366F1" },
+  { id: "family", label: "家庭", color: "#0EA5E9" },
 ];
 
 export const calendarParticipants: readonly CalendarParticipant[] = [
@@ -66,7 +67,7 @@ export const calendarParticipants: readonly CalendarParticipant[] = [
     name: "Tom",
     role: "管理員",
     phone: "0928-112-340",
-    note: "家庭行事曆與帳務管理",
+    note: "行事曆與帳務管理",
   },
   {
     id: "qing",
@@ -81,7 +82,7 @@ export const calendarParticipants: readonly CalendarParticipant[] = [
 export const initialCalendarEvents: readonly CalendarEvent[] = [
   {
     id: "picnic",
-    title: "家庭野餐",
+    title: "河濱野餐",
     date: "2026-12-13",
     startTime: "09:30",
     endTime: "11:30",

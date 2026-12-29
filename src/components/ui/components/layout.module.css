@@ -150,6 +150,9 @@
 /* Compact Sidebar with smooth sliding active highlight */
 .nav {
   position: relative;
+  --active-item-bg: var(--color-action);
+  --active-item-color: var(--color-on-action);
+  --active-item-icon: var(--color-on-action);
   display: grid;
   gap: 2px;
   isolation: isolate;
@@ -174,7 +177,7 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  min-height: 34px;
+  min-height: 40px;
   font-size: var(--type-control);
   line-height: var(--leading-control);
   padding: var(--space-1) var(--space-2) var(--space-1) 10px;

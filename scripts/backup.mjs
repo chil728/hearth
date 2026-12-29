@@ -20,7 +20,7 @@ try {
     // Never overwrite user data. The destination must have just been provisioned.
     const snapshot = readBackup(resolve(file), key && resolve(key));
     const db = mongo.db();
-    for (const name of ["users", "sessions", "attempts"]) {
+    for (const name of ["users", "sessions", "attempts","codes"]) {
       if (await db.collection(name).findOne({}))
         throw new Error("Restore requires a fresh empty database");
     }

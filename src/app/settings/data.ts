@@ -13,11 +13,11 @@ export const initialSettingsProfile: SettingsProfile = {
   role: "管理員",
   email: "admin@example.com",
   phone: "0928-112-340",
-  note: "家庭空間管理員",
+  note: "管理員",
 };
 
 export const initialSettingsHousehold: SettingsHousehold = {
-  name: "家庭共享空間",
+  name: "預設空間",
   timezone: "Asia/Taipei",
 };
 
@@ -27,7 +27,7 @@ export const initialSettingsMembers: readonly SettingsMember[] = [
     name: "Tom",
     email: "admin@example.com",
     role: "管理員",
-    note: "家庭空間管理員",
+    note: "管理員",
   },
   {
     id: "an",
@@ -83,7 +83,7 @@ export const initialSettingsSessions: readonly SettingsDeviceSession[] = [
   },
   {
     id: "ipad-app",
-    device: "iPad Air，家庭客廳平板",
+    device: "iPad Air，客廳平板",
     location: "新北",
     lastActive: "2026/12/11 21:15",
   },

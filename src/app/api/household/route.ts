@@ -1,5 +1,2 @@
-import { api } from "@/server/auth";
-import { readHousehold, updateHousehold } from "@/server/household";
-
-export const GET = api(readHousehold);
-export const PATCH = api(updateHousehold);
+// Keep existing clients working during upgrades.
+export { GET, PATCH } from "../workspace/route";

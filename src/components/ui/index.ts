@@ -1,3 +1,4 @@
+export { HearthLandscape } from "./primitives/hearth-landscape";
 export { FormActions, ConfirmDialog } from "./patterns/actions";
 export { WorkspaceShell, PageStatus } from "./patterns/workspace-shell";
 export { ModuleBoard, useBoardEditor, type BoardEditor } from "./patterns/module-board";
@@ -196,6 +197,7 @@ export {
   type LoginCredentials,
   type LoginScreenProps,
 } from "./workspaces/login-screen";
+export { WelcomeScreen } from "./workspaces/welcome-screen";
 export {
   LandingHero,
   LandingSection,

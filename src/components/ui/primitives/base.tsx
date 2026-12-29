@@ -3,6 +3,7 @@ import NextLink from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { paths } from "../foundations/symbols";
 import { Tooltip } from "./tooltip";
+import control from "../foundations/control.module.css";
 import styles from "./base.module.css";
 
 export type Size = "sm" | "md" | "lg";
@@ -53,6 +54,8 @@ export type ButtonVariant =
   | "primary"
   | "secondary"
   | "outline"
+  | "inline"
+  | "field"
   | "ghost"
   | "danger"
   | "light"
@@ -62,6 +65,7 @@ export type ButtonVariant =
 export type ButtonShape = "default" | "pill";
 
 type ButtonProps = Omit<ComponentProps<"button">, "style" | "className" | "children"> & {
+  "data-circle"?: "";
   variant?: ButtonVariant;
   size?: Size;
   shape?: ButtonShape;
@@ -83,6 +87,12 @@ export function Button({
   children,
   ...props
 }: ButtonProps & { children: ReactNode }) {
+  const className =
+    variant === "inline"
+      ? styles.inlineLink
+      : variant === "field"
+        ? [control.control, control.inputGroup, control.trigger].join(" ")
+        : styles.button;
   const isEntry = variant === "entry";
   const entryGlyph = trailingIcon ?? icon ?? "login";
 
@@ -110,11 +120,12 @@ export function Button({
     return (
       <NextLink
         href={href}
-        className={styles.button}
+        className={className}
         data-variant={variant}
         data-size={size}
         data-shape={isEntry ? "pill" : shape}
         data-full={fullWidth}
+        data-circle={props["data-circle"]}
         aria-label={props["aria-label"]}
       >
         {content}
@@ -126,7 +137,7 @@ export function Button({
     <button
       {...props}
       type={type}
-      className={styles.button}
+      className={className}
       data-variant={variant}
       data-size={size}
       data-shape={isEntry ? "pill" : shape}
@@ -142,7 +153,11 @@ export function IconButton({
   label,
   variant = "ghost",
   ...props
-}: Omit<ButtonProps, "fullWidth"> & { icon: IconName; label: string }) {
+}: Omit<ButtonProps, "fullWidth" | "shape" | "trailingIcon" | "variant"> & {
+  icon: IconName;
+  label: string;
+  variant?: Exclude<ButtonVariant, "inline" | "field" | "entry">;
+}) {
   return (
     <Button {...props} variant={variant} aria-label={label} data-circle="">
       <Icon name={icon} />

@@ -1,9 +1,10 @@
 "use client";
 
 import { overviewModules } from "@/boards";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  useBoardEditor,
+  Button, ConfirmDialog, useBoardEditor,
   Stack,
   HouseholdDashboard,
   WorkspaceShell,
@@ -12,12 +13,13 @@ import {
 } from "@/components/ui";
 import { navigation } from "./calendar/data";
 import { demoLedger } from "./demo-ledger";
-import { useClock, useHousehold } from "./household";
+import { useClock, useWorkspace } from "./workspace";
 import { initialSettingsAccountingPrefs } from "./settings/data";
 
 export function Overview({ demo }: { demo: boolean }) {
+  const [moving,setMoving]=useState(false);
   const router = useRouter();
-  const state = useHousehold();
+  const state = useWorkspace();
   const board = useBoardEditor(
     overviewModules,
     state.preferences?.overviewLayout,
@@ -25,8 +27,8 @@ export function Overview({ demo }: { demo: boolean }) {
   );
   const clock = useClock(state.data?.home.timezone);
   if (state.error)
-    return <PageStatus title="無法載入家庭總覽" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
-  if (!state.data || !clock) return <PageStatus title="正在載入家庭總覽" />;
+    return <PageStatus title="無法載入總覽" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+  if (!state.data || !clock) return <PageStatus title="正在載入總覽" />;
   const { events, members, entries, saveEntries, accounting } = state;
   const shared = {
     editorLayout: board,
@@ -48,7 +50,7 @@ export function Overview({ demo }: { demo: boolean }) {
       {...state.shell}
       current="/"
       items={navigation(state.preferences.language, state.profile.role)}
-      title={state.preferences.language === "en" ? "Overview" : "家庭總覽"}
+      title={state.preferences.language === "en" ? "Overview" : "總覽"}
       actions={
         <Stack direction="row" gap={8} align="center">
           {board.actions}
@@ -67,6 +69,8 @@ export function Overview({ demo }: { demo: boolean }) {
         </Stack>
       }
     >
+      {state.legacy && <Button variant="outline" onClick={()=>setMoving(true)}>匯入此瀏覽器的舊紀錄</Button>}
+      <ConfirmDialog open={moving} title="匯入舊紀錄" message="將此帳號在這個瀏覽器的收支與行程存到個人帳號，成功後移除瀏覽器內的舊副本。" confirmLabel="匯入" onClose={()=>setMoving(false)} onConfirm={async()=>{if(await state.importLegacy())setMoving(false);}}/>
       {demo ? (
         <HouseholdDashboard
           key={clock.date}

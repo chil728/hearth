@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { once } from "node:events";
 import { client } from "../src/server/local.mjs";
@@ -12,6 +12,8 @@ process.env.HEARTH_DATA_DIR = dir;
 process.env.HEARTH_MONGO_PORT = "27019";
 const origin = "https://127.0.0.1:8443";
 process.env.HEARTH_ORIGIN = origin;
+const secret=randomUUID();
+Object.assign(process.env,{SMTP_HOST:"127.0.0.1",SMTP_USER:"test",SMTP_PASSWORD:secret,SMTP_FROM:"test@example.com",GOOGLE_CLIENT_ID:"test",GOOGLE_CLIENT_SECRET:secret});
 const adminPassword = readFileSync(
   join(
     dir,
@@ -46,8 +48,8 @@ const call = (method, path, { token = "", id = "", body, source = origin } = {})
   });
 const login = (email, password) => call("POST", "/api/session", { body: { email, password } });
 const cookie = (r) => r.headers.get("set-cookie")?.split(";")[0];
-const get = (token) => call("GET", "/api/household", { token });
-const patch = (token, id, body) => call("PATCH", "/api/household", { token, id, body });
+const get = (token) => call("GET", "/api/workspace", { token });
+const patch = (token, id, body) => call("PATCH", "/api/workspace", { token, id, body });
 const status = async (response, code) => {
   const result = await response;
   if (result.status !== code)
@@ -57,7 +59,8 @@ const status = async (response, code) => {
   return result;
 };
 try {
-  for (const page of ["/", "/settings", "/calendar", "/system"])
+  await status(call("GET", "/"), 200);
+  for (const page of ["/settings", "/calendar", "/system"])
     assert.equal((await status(call("GET", page), 307)).headers.get("location"), "/login");
   await status(get(""), 401);
   await status(call("GET", "/api/system"), 401);
@@ -68,8 +71,29 @@ try {
   const token = cookie(res);
   for (const part of ["HttpOnly", "Secure", "SameSite=lax", "__Host-hearth="])
     assert.ok(res.headers.get("set-cookie").includes(part));
+  const setup=(token,id,username)=>call("POST","/api/setup",{token,id,body:{username,age:30,gender:"不透露"}});
+  if ((await get(token)).status===403) await status(setup(token,"admin","test-admin"),200);
+  const oauth=await status(call("POST","/api/google",{body:{link:false}}),200);
+  const authUrl=new URL((await oauth.json()).url);
+  assert.equal(authUrl.searchParams.get("redirect_uri"),origin+"/api/google");
+  const invalid=await status(call("GET","/api/google?code=invalid&state=wrong",{token:cookie(oauth)}),303);
+  assert.match(invalid.headers.get("location"),/google=failed/);
   const state = await (await status(get(token), 200)).json();
+  await status(call("GET", "/api/household", { token }), 200);
   assert.equal(state.profile.role, "管理員");
+  const spaces = db.collection("households");
+  const original = await spaces.findOneAndDelete({ _id: "home" });
+  assert.ok(original);
+  try {
+    const solo = await (await status(get(token), 200)).json();
+    assert.equal(solo.profile.id, state.profile.id);
+    assert.equal(solo.home.timezone, "Asia/Taipei");
+    await status(patch(token, solo.profile.id, {
+      type: "home", home: solo.home, version: solo.homeVersion,
+    }), 200);
+  } finally {
+    await spaces.replaceOne({ _id: "home" }, original, { upsert: true });
+  }
   const overview = await (await status(call("GET", "/api/system", { token }), 200)).json();
   assert.ok(overview.dataBytes >= 0 && overview.indexBytes >= 0);
   for (const secret of ["backup.key", "passwordHash", "mongo.json", "tokenHash", adminEmail])
@@ -81,7 +105,7 @@ try {
   await status(call("POST", "/api/system", { token, id: state.profile.id }), 400);
   await status(patch(token, state.profile.id, { type: "event" }), 400);
   await status(patch(token, state.profile.id, { type: "entry" }), 400);
-  for (const key of ["ledger", "entries", "events", "passwordHash", "tokenHash"])
+  for (const key of ["passwordHash", "tokenHash", "googleId"])
     assert.ok(!JSON.stringify(state).includes('"' + key + '"'));
   const admin = (change) => patch(token, state.profile.id, change);
   await status(admin({ type: "home", home: state.home, version: state.homeVersion }), 200);
@@ -90,7 +114,12 @@ try {
   const password = randomBytes(20).toString("hex");
   await status(admin({ type: "addMember", name: "測試成員", email, password }), 200);
   const member = cookie(await status(login(email, password), 200));
-  const other = cookie(await status(login(email, password), 200));
+  const id=(await db.collection("users").findOne({"profile.email":email}))._id;
+  await status(get(member),403);
+  await status(setup(member,id,"TEST-ADMIN"),409);
+  const handle="member"+id.slice(0,8);
+  await status(setup(member,id,handle),200);
+  const other = cookie(await status(login(handle.toUpperCase(), password), 200));
   const account = await (await get(member)).json();
   assert.equal(account.profile.role, "成員");
   await status(call("GET", "/api/system", { token: member }), 403);
@@ -101,7 +130,33 @@ try {
   );
   assert.ok(!JSON.stringify(account).includes(adminEmail));
   const change = (body) => patch(member, account.profile.id, body);
-  await status(change({ type: "home", home: state.home, version: 1 }), 403);
+  await status(change({ type: "home", home: {...state.home,name:"Private"}, version: 0 }), 200);
+  assert.deepEqual((await (await get(token)).json()).home,state.home);
+  const privateTitle=randomUUID();
+  const records={events:[{id:"a",title:privateTitle,date:"2026-12-30",startTime:"10:00",endTime:"11:00",categoryId:"general",participantIds:["admin"]}],
+    ledger:{TWD:[{id:"b",title:privateTitle,date:"2026-12-30",amount:123,kind:"expense",category:"food"}]}};
+  await status(change({type:"records",version:0,records}),200);
+  await status(change({type:"records",version:0,records}),409);
+  await status(patch(token,id,{type:"records",version:1,records}),401);
+  assert.deepEqual((await (await get(other)).json()).records,records);
+  assert.ok(!JSON.stringify(await (await get(token)).json()).includes(privateTitle));
+  const applicant=randomUUID()+"@example.com";
+  const digest=value=>createHmac("sha256",secret).update(value).digest("hex");
+  const key=digest(applicant);
+  await db.collection("codes").insertOne({_id:key,proof:digest(key+"012345"),remaining:5,expiresAt:new Date(Date.now()+600000)});
+  const register=code=>call("POST","/api/register",{body:{email:applicant,password,code}});
+  await status(register("000000"),400);
+  await status(register("012345"),200);
+  await status(register("012345"),400);
+  await status(login(applicant,password),403);
+  const pending=(await (await get(token)).json()).applications.find(row=>row.email===applicant);
+  assert.ok(pending);
+  assert.ok(!JSON.stringify(await (await get(member)).json()).includes(applicant));
+  const review={type:"review",id:pending.id,approve:true};
+  await status(change(review),403);
+  await status(admin(review),200);
+  await status(admin(review),409);
+  await status(login(applicant,password),200);
   await status(change({ type: "user", version: 0, role: "管理員" }), 400);
   await status(change({ type: "user", preferences: { theme: "dark" }, version: 0 }), 200);
   assert.equal((await (await get(member)).json()).preferences.theme, "dark");
@@ -126,7 +181,7 @@ try {
     view: "day",
     calendarPanel: false,
     colors: { chores: "#124ABC" },
-    hiddenCategories: ["outing"],
+    hiddenCategories: ["general", "outing"],
     calendar: {
       weekStart: "mon",
       showWeekends: false,

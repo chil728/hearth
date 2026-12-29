@@ -9,7 +9,7 @@ import {
   type SettingsAccountingPrefs,
 } from "@/components/ui";
 import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "./settings/data";
-import type { Snapshot } from "@/server/household";
+import type { Snapshot } from "@/server/workspace";
 import { accountingSchema, calendarSchema, type PreferencePatch } from "@/preferences";
 import { rememberAppearance } from "./appearance";
 import type { Mutation } from "@/server/schema";
@@ -42,11 +42,11 @@ function patch(id: string, change: Mutation) {
       if (pendingColors !== change) return;
       pendingColors = undefined;
     }
-    return request("household", {
+    return request("workspace", {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "X-Hearth-User": id },
       body: JSON.stringify(change),
-      keepalive: true,
+      keepalive: change.type !== "records",
     });
   });
   writes = job.then(
@@ -58,7 +58,7 @@ function patch(id: string, change: Mutation) {
 
 async function load(signal: AbortSignal): Promise<Snapshot> {
   await writes;
-  const data: Snapshot = await request("household", { signal });
+  const data: Snapshot = await request("workspace", { signal });
   // Import only valid, account-specific preview preferences. Never upload records.
   const legacy: PreferencePatch = {};
   for (const key of ["accounting", "calendar"] as const) {
@@ -79,52 +79,18 @@ async function load(signal: AbortSignal): Promise<Snapshot> {
   return data;
 }
 
-const emptyEvents: CalendarEvent[] = [];
-const emptyLedger: LedgerEntry[] = [];
-
-// Keep preview data in the browser until the ledger and calendar models are decided.
-function usePreview<T>(userId: string | undefined, scope: string, initial: T) {
-  const key = userId ? `hearth:preview:${userId}:${scope}` : "";
-  const [stored, setStored] = useState({ key: "", value: initial });
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!key) return;
-    function read() {
-      try {
-        const raw = localStorage.getItem(key);
-        setStored({ key, value: raw === null ? initial : JSON.parse(raw) });
-      } catch {
-        setFailed(true);
-      }
-    }
-    function refresh(event: StorageEvent) {
-      if (event.key === key || event.key === null) read();
-    }
-    read();
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, [key, initial]);
-  function save(action: T | ((prev: T) => T)) {
-    if (!key || key !== stored.key) return false;
-    const value = typeof action === "function" ? (action as (prev: T) => T)(stored.value) : action;
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      setStored({ key, value });
-      return true;
-    } catch {
-      setFailed(true);
-      return false;
-    }
-  }
-  return {
-    value: stored.key === key ? stored.value : initial,
-    save,
-    failed,
-    ready: stored.key === key,
-  };
+// Old browser records are imported only after the account owner confirms.
+function browserRecords(id: string) {
+  const prefix = `hearth:preview:${id}:`;
+  const keys = ["events", "ledger:TWD", "ledger:HKD", "ledger:JPY", "ledger:USD"];
+  return keys.flatMap((scope) => {
+    const key = prefix + scope;
+    const raw = localStorage.getItem(key);
+    return raw && raw !== "[]" ? [{ scope, key, raw }] : [];
+  });
 }
 
-export function useHousehold(page: "overview" | "calendar" | "settings" | "system" = "overview") {
+export function useWorkspace(page: "overview" | "calendar" | "settings" | "system" = "overview") {
   const [data, setData] = useState<Snapshot>();
   const [error, setError] = useState(false);
   const busy = useRef(false);
@@ -144,6 +110,9 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
       });
     return () => abort.abort();
   }, []);
+  // Undo callbacks can outlive the render that deleted the event.
+  const latestData = useRef(data);
+  useEffect(() => { latestData.current = data; }, [data]);
   const id = data?.profile.id;
   const sequence = useRef(0);
 
@@ -160,12 +129,22 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
       try {
         const current = sequence.current;
         await writes;
-        const latest: Snapshot = await request("household");
+        const latest: Snapshot = await request("workspace");
         if (latest.profile.id !== id) window.location.reload();
         else if (current === sequence.current && !busy.current) {
           confirmed.current = latest.preferences;
           setData((prev) =>
-            prev ? { ...prev, preferences: latest.preferences, sessions: latest.sessions } : prev,
+            prev
+              ? {
+                  ...prev,
+                  records: latest.records,
+                  recordVersion: latest.recordVersion,
+                  applications: latest.applications,
+                  members: latest.members,
+                  preferences: latest.preferences,
+                  sessions: latest.sessions,
+                }
+              : prev,
           );
         }
       } catch {
@@ -183,31 +162,33 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
     data?.preferences.accounting ?? initialSettingsAccountingPrefs;
   const calendar: SettingsCalendarPrefs =
     data?.preferences.calendar ?? initialSettingsCalendarPrefs;
-  const events = usePreview(
-    page === "settings" || page === "system" ? undefined : id,
-    "events",
-    emptyEvents,
-  );
-  const entries = usePreview(
-    page === "overview" ? id : undefined,
-    `ledger:${accounting.currency}`,
-    emptyLedger,
-  );
-  const previews = [events, entries];
-  if (!data || previews.some((item) => !item.ready))
-    return { error: error || previews.some((item) => item.failed) };
-
+  const [legacy, setLegacy] = useState(false);
+  useEffect(() => {
+    if (id && page === "overview") {
+      try {
+        setLegacy(browserRecords(id).length > 0);
+      } catch {
+        /* Browser storage is optional. */
+      }
+    }
+  }, [id, page]);
+  if (!data) return { error };
+  const { records, recordVersion } = data;
+  const currency = accounting.currency;
+  const events: CalendarEvent[] = records.events;
+  const entries: LedgerEntry[] = records.ledger[currency] ?? [];
   const { profile, preferences, home, members } = data;
   async function save(change: Mutation) {
     if (busy.current) {
       notify("正在儲存上一筆變更，請稍後再試。", "info");
       return false;
     }
+    sequence.current++;
     busy.current = true;
     try {
       await patch(profile.id, change);
       await writes;
-      const next: Snapshot = await request("household");
+      const next: Snapshot = await request("workspace");
       if (next.profile.id !== profile.id) {
         window.location.reload();
         return false;
@@ -240,7 +221,7 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
       const recovery = sequence.current;
       await writes;
       try {
-        const server: Snapshot = await request("household");
+        const server: Snapshot = await request("workspace");
         if (server.profile.id === profile.id && recovery === sequence.current) {
           confirmed.current = server.preferences;
           setData((prev) => (prev ? { ...prev, preferences: server.preferences } : prev));
@@ -255,8 +236,8 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
     }
   }
   const shell = {
+    homeHref: "/welcome",
     user: profile,
-    spaceName: home.name,
     sidebarWidth: preferences.sidebarWidth,
     onSidebarWidthChange: (sidebarWidth: number) => savePrefs({ sidebarWidth }),
     theme: preferences.theme,
@@ -278,22 +259,60 @@ export function useHousehold(page: "overview" | "calendar" | "settings" | "syste
     },
   };
   return {
-    error: error || previews.some((item) => item.failed),
+    error,
     data,
     profile,
     preferences,
     home,
     members,
-    entries: entries.value,
-    events: events.value,
+    entries,
+    events,
     shell,
     toast,
     save,
     savePrefs,
     calendar,
     accounting,
-    saveEntries: entries.save,
-    saveEvents: events.save,
+    legacy,
+    async importLegacy() {
+      try {
+        const source = browserRecords(profile.id);
+        const next = structuredClone(records);
+        for (const { scope, raw } of source) {
+          const currency = scope.slice(7) as keyof typeof next.ledger;
+          if (scope !== "events") next.ledger[currency] ??= [];
+          const list = scope === "events" ? next.events : (next.ledger[currency] ?? []);
+          const ids = new Set(list.map((item) => item.id));
+          for (const row of JSON.parse(raw)) {
+            if (ids.has(row.id)) throw new Error("duplicate");
+            ids.add(row.id);
+            list.push(row);
+          }
+        }
+        if (!(await save({ type: "records", records: next, version: recordVersion }))) return false;
+        for (const { key, raw } of source)
+          if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
+        setLegacy(browserRecords(profile.id).length > 0);
+        return true;
+      } catch {
+        notify("舊紀錄格式不符或有重複，已保留瀏覽器資料。", "danger");
+        return false;
+      }
+    },
+    saveEntries: (rows: LedgerEntry[]) =>
+      save({
+        type: "records",
+        version: recordVersion,
+        records: { ...records, ledger: { ...records.ledger, [currency]: rows } },
+      }),
+    saveEvents: (update: (events: CalendarEvent[]) => CalendarEvent[]) => {
+      const current = latestData.current ?? data;
+      return save({
+        type: "records",
+        version: current.recordVersion,
+        records: { ...current.records, events: update(current.records.events) },
+      });
+    },
   };
 }
 

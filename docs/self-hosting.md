@@ -1,6 +1,6 @@
 # Hearth 本機部署
 
-這份設定供一個家庭使用。Windows 上的 Next.js 與 MongoDB 只監聽迴圈位址。平時可用 [本機登入頁](http://127.0.0.1:3000/login)。公網部署另由 Caddy 接收 HTTPS，需手動啟用。
+每個站台可供個人或多位成員使用。Windows 上的 Next.js 與 MongoDB 只監聽迴圈位址。平時可用 [本機登入頁](http://127.0.0.1:3000/login)。公網部署另由 Caddy 接收 HTTPS，需手動啟用。
 
 ## 安裝與啟動
 
@@ -15,9 +15,20 @@ npm start
 
 - 這台主機的管理員已建立。全新安裝才需在資料庫啟動後執行一次 `npm run admin -- you@example.com`。將範例換為本人的登入信箱。
 - 指令顯示初始密碼檔的路徑。首次登入後至「設定 → 帳號與安全 → 變更登入密碼」修改，並刪除該檔。管理員忘記密碼時可在主機執行 `npm run admin -- you@example.com --reset`。會產生新的檔案並使舊工作階段失效。
-- 管理員在「設定 → 空間與成員」建立成員，私下交付初始密碼。密碼長度為 12 到 256 個字元。停用成員會立即撤銷存取權，資料和信箱保留。目前沒有公開註冊、寄信重設、雙因素驗證或重新啟用介面。
+- 管理員在「設定 → 空間與成員」建立成員，私下交付初始密碼。密碼長度為 12 到 256 個字元。停用成員會立即撤銷存取權，資料和信箱保留。管理員直接新增的帳號已核准，首次登入仍須設定基本資料。
 - 以上指令用於首次建置或未安裝開機工作的環境。這台電腦已安裝下方開機工作。開發或更新正式版時，先依下方步驟暫停自動啟動。
 - 在啟動網站的終端按 Ctrl+C 可停站。`npm run db:stop` 正常關閉專用資料庫，使用前先停站。`npm run db:schema` 可重新套用驗證規則及索引。
+
+## 註冊和 Google 登入
+
+把 [.env.example](../.env.example) 複製為專案根目錄的 `.env.local`，保護檔案權限，勿提交密鑰。留空外部服務設定仍可用密碼登入及由管理員建帳。更新設定後重新啟動 Next.js。舊站先備份，在下節的維護窗口中執行 `npm ci`、`npm run db:schema` 和 `npm run check`。
+
+1. 本機 HTTP 測試讓 `HEARTH_ORIGIN` 留空，以 `http://127.0.0.1:3000` 開站。正式站使用 HTTPS 網域，例如 `https://home.example.com`，末尾不加斜線。反向代理須保留 Host 並覆寫 X-Real-IP。
+2. 前往 [Google Cloud](https://console.cloud.google.com/auth/clients) 選取專案，在 Google Auth Platform 設定品牌、支援信箱和目標對象。Hearth 登入只要求 openid 和 email 兩項權限，依 [Google 測試模式例外規則](https://support.google.com/cloud/answer/15549945?hl=zh-Hant) 可略過測試使用者名單。在「用戶端」建立網頁應用程式 OAuth 用戶端，授權重新導向 URI 填入站台來源加 `/api/google`。本機範例為 `http://127.0.0.1:3000/api/google`。將用戶端 ID 和密鑰填入 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。[Google OAuth 說明](https://developers.google.com/identity/protocols/oauth2/web-server)
+3. 向郵件供應商取得 `SMTP_HOST`、`SMTP_PORT`（465 直接 TLS 或 587 STARTTLS）、`SMTP_USER`、`SMTP_PASSWORD` 與核准的寄件信箱 `SMTP_FROM`。例如 Gmail 可用 `smtp.gmail.com`、465、完整 Gmail 地址和[應用程式密碼](https://support.google.com/accounts/answer/185833?hl=zh-Hant)。須先啟用兩步驟驗證，部分帳號無法建立應用程式密碼。
+4. 自助註冊時驗證碼為六位數，十分鐘內最多試五次。重寄後使用最新驗證碼。管理員到「設定 → 空間與成員 → 成員管理」核准或拒絕。拒絕會刪除待審申請，可重新申請。
+5. 首次以信箱及密碼登入後，新舊帳號都要設定用戶名、性別及年齡。用戶名經 NFKC 正規化及轉小寫後檢查唯一性，性別可選不透露。自助註冊的初始顯示名稱沿用用戶名，可另改顯示名稱。登入信箱不能直接修改。
+6. 在「設定 → 帳號與安全 → 綁定 Google」選擇與登入信箱相同的 Google 帳號。之後用 Google 登入會比對已綁定的 Google 識別碼。未綁定、未核准或停用的帳號無法藉此進入。
 
 ## Windows 開機與維護
 
@@ -52,11 +63,11 @@ if ($LASTEXITCODE -eq 0) { Start-ScheduledTask -TaskName 'Hearth Local Host' }
 
 ## 備份與還原
 
-更新至可調整版面版本時，先執行 `npm run db:schema` 以允許新的個人偏好欄位。舊帳號無須搬移資料。家庭總覽和系統管理的排列、寬高、隱藏項目分別存入 `users.preferences.overviewLayout` 與 `systemLayout`。主導覽和面板寬度獨立儲存。這些設定會隨帳號一起備份，編輯版面不會上傳記帳及行程內容。操作方法見 [UI 規格](ui-spec.md#可調整的版面)。
+升級既有站台時，先執行 `npm run db:schema` 以允許新版面欄位與「一般」行程分類的顏色和篩選偏好。舊帳號無須搬移資料。總覽和系統管理的排列、寬高、隱藏項目分別存入 `users.preferences.overviewLayout` 與 `systemLayout`。主導覽和面板寬度獨立儲存。這些設定會隨帳號一起備份，編輯版面不會上傳記帳及行程內容。操作方法見 [UI 規格](ui-spec.md#可調整的版面)。
 
 - 依 Windows 本機時區每天 03:00 建立自動備份。錯過時補做最近一個時段一次。失敗後每五分鐘重試。手動備份獨立計算，網頁按鈕每帳號每十分鐘最多使用五次。
 - 這台主機的備份目錄為 `D:\Hearth-Backups`，金鑰為 `%LOCALAPPDATA%\Hearth\backup.key`。**請另存一份金鑰至安全的離線位置。** 若 C 槽損壞且無其他金鑰，D 槽備份無法解密。同機第二顆磁碟無法防止整機失竊或所有磁碟一起損壞。
-- [備份程式](../src/server/backups.mjs) 使用 MongoDB 驅動讀取 `users` 和 `households`，包括停用帳號、密碼雜湊與偏好。這是應用資料的邏輯備份，兩個集合分開讀取，沒有跨集合交易保證。排除登入工作階段、嘗試次數、資料庫服務帳號及瀏覽器資料。索引與驗證規則由初始化指令重建。單份解壓後的資料上限為 64 MiB。
+- [備份程式](../src/server/backups.mjs) 使用 MongoDB 驅動讀取 `users` 和 `households`，包括停用帳號、待審申請、Google 綁定、密碼雜湊、個人收支、行程與偏好。這是應用資料的邏輯備份，兩個集合分開讀取，沒有跨集合交易保證。排除登入工作階段、嘗試次數、資料庫服務帳號及瀏覽器資料。索引與驗證規則由初始化指令重建。單份解壓後的資料上限為 64 MiB。
 - BSON 壓縮後以 AES-256-GCM 加密。寫入暫存檔後讀回驗證，才正式命名並保留最近 14 份自動、10 份手動備份。失敗與損壞檔不計入汰換配額。檔名中的數字為 Unix 毫秒時間。可用 `npm run backup:verify` 重驗，頁面的「通過」表示檔案通過解密與內容檢查。還原演練另行執行。
 - 僅管理員可使用 `GET /api/system` 和 `POST /api/system`。頁面不提供還原、刪除、任意路徑存取或金鑰下載。
 
@@ -87,17 +98,19 @@ npm start -- --port 3200
 
 | 集合 | 主要欄位與用途 | 索引 |
 | --- | --- | --- |
-| users | 個人資料、角色、啟用狀態、scrypt 雜湊、帳號偏好、version 與 authVersion | profile.email 唯一 |
+| users | 個人資料、角色、啟用狀態、scrypt 雜湊、帳號偏好、version 與 authVersion | profile.email 唯一，details.username、googleId 各自有稀疏唯一索引 |
+| codes | OTP 驗證摘要、剩餘次數及到期時間 | expiresAt TTL |
 | households | 單筆 home，含名稱、時區與 version | _id 唯一 |
 | sessions | 工作階段識別碼、tokenHash、userId、authVersion、裝置、建立與到期時間 | tokenHash 唯一、userId、expiresAt TTL |
 | attempts | 時間窗與來源或帳號的雜湊鍵、嘗試次數、到期時間 | _id 唯一、expiresAt TTL |
 
-- `POST /api/session` 驗證信箱與密碼，`DELETE /api/session` 登出。登入次數以十分鐘為一個時間窗，每個帳號最多 10 次，每個來源最多 40 次。工作階段有效七天，過期時 API 立即拒絕，MongoDB 再以 TTL 清理。
-- `GET /api/household` 傳回目前帳號、成員、空間和自己的工作階段。一般成員看不到其他人的電子郵件。個人備註會向家庭成員顯示。
-- `PATCH /api/household` 接收 user、preferences、home、addMember、removeMember、password、revoke 其中一種操作。只有管理員能改家庭空間或增減成員。身分取自伺服器工作階段，X-Hearth-User 只用來確認分頁上的帳號仍相同。更新個人資料與空間時以 version 檢查衝突。密碼更換或帳號停用會增加 authVersion。
+- `POST /api/session` 以信箱或用戶名驗證密碼，`DELETE /api/session` 登出。登入次數以十分鐘為一個時間窗，每個帳號最多 10 次，每個來源最多 40 次。工作階段有效七天，過期時 API 立即拒絕，MongoDB 再以 TTL 清理。
+- `GET /api/workspace` 傳回目前帳號、成員、空間和自己的工作階段。若尚無空間資料，工作區使用預設名稱和 Asia/Taipei 時區。一般成員看不到其他人的電子郵件。備註、年齡和性別僅供本人查看。
+- `PATCH /api/workspace` 接收 records、review、user、preferences、home、addMember、removeMember、password、revoke 其中一種操作。空間名稱與時區為個人設定。只有管理員能審核或增減成員。身分取自伺服器工作階段，X-Hearth-User 只用來確認分頁上的帳號仍相同。更新個人資料與空間時以 version 檢查衝突。密碼更換或帳號停用會增加 authVersion。舊版客戶端仍可透過 `/api/household` 讀寫相同資料。
 - `preferences` 只更新當前帳號的 `users.preferences`，依[偏好格式](../src/preferences.ts)按欄位寫入，互不覆蓋其他欄位。同一欄位最後一次成功的寫入生效。外觀、側欄、導覽與日期語言、時間格式、總覽期間及圖表、行事曆檢視、分類篩選及色彩即時儲存。設定頁的記帳與行事曆表單需按「儲存變更」。本機舊版帳號已有的偏好僅在伺服器缺少該組設定時匯入。更新舊部署時先執行 `npm run db:schema`。
 - 登入前的外觀及元件庫的預覽尺寸以本機 Cookie 保留。登入後以帳號為準。英文選項套用於導覽與部分日期格式，操作文字保留繁體中文。
-- 收支和行程沒有 MongoDB 集合與寫入 API。試用資料放在目前瀏覽器的 localStorage，依帳號區分。同一瀏覽器設定檔的使用者仍可透過開發工具讀取。瀏覽器內原有紀錄不會上傳或刪除。切換 IP、連接埠或 HTTP／HTTPS 也會切換瀏覽器儲存空間。
+- 收支和行程存於登入者的 users.records，每次按 recordVersion 檢查更新，整份寫入上限為 2 MiB。同一帳號的其他裝置重新載入後可見。標註成員不分享資料。管理員介面也看不到其他人的紀錄，擁有主機或備份金鑰的人仍能存取底層資料。
+- 舊版 localStorage 的明文資料仍可能被同一瀏覽器設定檔的使用者讀取。請在原裝置與原網址用本人帳號登入，在總覽選擇匯入。確認後上傳到帳號，成功後移除相符的舊副本。若有重複識別碼，保留原資料並停止匯入。
 
 ## 日後以公網 IPv4 存取
 

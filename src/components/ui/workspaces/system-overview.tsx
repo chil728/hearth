@@ -69,7 +69,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
   const day = (at: number) => date.format(at).replaceAll("-", "/");
   const when = (at: number) =>
     day(at) === day(status.at) ? "今天" : day(at) === day(status.at + 86400000) ? "明天" : day(at);
-  const latest = records.find((row) => row.verified);
+  const latest = status.ready ? records.find((row) => row.verified) : undefined;
   const filtered = records.filter((row) => filter === "all" || row.kind === filter);
   const storage = status.dataBytes + status.indexBytes;
   const total = records.reduce((sum, row) => sum + (row.bytes ?? 0), 0);
@@ -98,9 +98,13 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
           schedule: (
             <div className={styles.summary}>
               <section>
-                <h2>最近備份</h2>
+                <h2>最近可用備份</h2>
                 <strong>
-                  {latest ? `${when(latest.at)} ${time.format(latest.at)}` : "尚無備份"}
+                  {latest
+                    ? `${when(latest.at)} ${time.format(latest.at)}`
+                    : !status.ready
+                      ? "—"
+                      : records.length ? "未通過驗證" : "尚無備份"}
                 </strong>
                 {latest && (
                   <span className={styles.verified}>
@@ -112,13 +116,13 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
               <section>
                 <h2>下次自動備份</h2>
                 <strong>
-                  {!status.next
+                  {!status.ready ? "—" : !status.next
                     ? "未排程"
                     : status.due
                       ? "等待補備份"
                       : `${when(status.next)} ${time.format(status.next)}`}
                 </strong>
-                <span>{status.next ? "主機時間，每天 03:00" : "請啟動背景服務"}</span>
+                {status.ready && <span>{status.next ? "主機時間，每天 03:00" : "請啟動背景服務"}</span>}
               </section>
             </div>
           ),
@@ -126,16 +130,18 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
             <section className={styles.history}>
               <div className={styles.line}>
                 <h2>備份紀錄</h2>
-                <SegmentedControl
-                  label="備份類型"
-                  size="sm"
-                  value={filter}
-                  options={filters}
-                  onChange={(next) => {
-                    setFilter(next);
-                    setExpanded(false);
-                  }}
-                />
+                {status.ready && records.length > 0 && (
+                  <SegmentedControl
+                    label="備份類型"
+                    size="sm"
+                    value={filter}
+                    options={filters}
+                    onChange={(next) => {
+                      setFilter(next);
+                      setExpanded(false);
+                    }}
+                  />
+                )}
               </div>
               {filtered.length ? (
                 <table>
@@ -145,7 +151,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
                       <th>類型</th>
                       <th>檔案大小</th>
                       <th>驗證結果</th>
-                      <th aria-label="詳情" />
+                      <th scope="col">詳情</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -215,7 +221,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
                 </div>
                 <div>
                   <dt>備份內容</dt>
-                  <dd>家庭空間、成員帳號與個人偏好</dd>
+                  <dd>空間、成員帳號與個人偏好</dd>
                 </div>
               </dl>
               <Disclosure title="還原備份須知">
@@ -223,7 +229,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
                   還原需要備份檔和原主機的
                   backup.key。請將金鑰另存於安全位置，並依本機部署指南還原至全新資料庫。
                 </p>
-                <p>登入工作階段、瀏覽器內的收支與行程不在備份範圍內。</p>
+                <p>備份包含已儲存的個人收支與行程，不含登入工作階段。</p>
               </Disclosure>
             </section>
           ),
@@ -316,7 +322,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
             </p>
             <p>
               {detail.verified
-                ? "已驗證加密檔可解密，並包含家庭與帳號資料。"
+                ? "已驗證加密檔可解密，並包含空間與帳號資料。"
                 : "無法驗證這份備份，請勿用於還原。"}
             </p>
           </div>

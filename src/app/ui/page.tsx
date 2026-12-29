@@ -4,7 +4,7 @@ import { readTheme } from "../appearance";
 import { Catalog } from "./catalog";
 
 export const metadata: Metadata = {
-  title: "UI 元件庫 | 家庭平台",
+  title: "UI 元件庫 | Hearth",
 };
 
 export default async function UIPage({ searchParams }: PageProps<"/ui">) {

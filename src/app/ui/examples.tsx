@@ -47,6 +47,7 @@ import {
   Tooltip,
   BarChart,
   BrandMark,
+  HearthLandscape,
   Breadcrumbs,
   Button,
   Calendar,
@@ -71,6 +72,7 @@ import {
   Icon,
   type IconName,
   LandingHero,
+  WelcomeScreen,
   LandingSection,
   type Notify,
   Popover,
@@ -169,7 +171,7 @@ const people = [
 ];
 
 const schedule = [
-  {id:"park", date:"2026-12-13", time:"09:30", title:"家庭野餐", place:"河濱公園"},
+  {id:"park", date:"2026-12-13", time:"09:30", title:"河濱野餐", place:"河濱公園"},
   {id:"library", date:"2026-12-13", time:"15:00", title:"圖書館還書"},
   {id:"dinner", date:"2026-12-13", time:"18:30", title:"家庭聚餐", place:"家中餐廳"},
   {id:"walk", date:"2026-12-19", time:"10:00", title:"公園散步", place:"大安森林公園"},
@@ -264,6 +266,9 @@ export function categories({
               >
                 刪除
               </Button>
+              <Button variant="inline" onClick={() => notify("已按下「忘記密碼」")}>
+                忘記密碼
+              </Button>
               <Button size={size} disabled>
                 已停用
               </Button>
@@ -328,17 +333,23 @@ export function categories({
         {
           name: "Link",
           title: "連結",
-          sample: '<Link href="/" size="$size">家庭首頁</Link>',
+          sample: '<Link href="/" size="$size">首頁</Link>',
           children: (
             <Stack direction="row" gap={24} justify="center">
               <Link href="/" size={size}>
-                家庭首頁
+                首頁
               </Link>
               <Link href="https://www.shadcn.io/icons/material-symbols" external size={size}>
                 Material Symbols
               </Link>
             </Stack>
           ),
+        },
+        {
+          name: "HearthLandscape",
+          title: "湖畔小屋插畫",
+          sample: "<HearthLandscape />",
+          children: <HearthLandscape />,
         },
         {
           name: "BrandMark",
@@ -360,7 +371,7 @@ export function categories({
             <Stack direction="row" gap={24} justify="center">
               <Icon name="home-outline" label="首頁" size={size} />
               <Icon name="calendar-month-outline" label="行事曆" size={size} />
-              <Icon name="group-outline" label="家庭成員" size={size} />
+              <Icon name="group-outline" label="成員" size={size} />
               <Icon name="edit-outline" label="編輯" size={size} />
             </Stack>
           ),
@@ -368,12 +379,12 @@ export function categories({
         {
           name: "Text",
           title: "文字",
-          sample: "<Text muted small>僅限家庭成員</Text>",
+          sample: "<Text muted small>僅限成員</Text>",
           children: (
             <Stack gap={4} align="center">
-              <Text>家庭行事曆</Text>
+              <Text>行事曆</Text>
               <Text muted small>
-                僅限家庭成員
+                僅限成員
               </Text>
             </Stack>
           ),
@@ -512,7 +523,7 @@ export function categories({
           title: "單選群組",
           stretch: true,
           sample:
-            '<RadioGroup label="分享對象" size="$size" value={scope} onChange={setScope} options={[{ label: "全家人", value: "family" }, { label: "僅自己", value: "private" }]} />',
+            '<RadioGroup label="分享對象" size="$size" value={scope} onChange={setScope} options={[{ label: "所有成員", value: "family" }, { label: "僅自己", value: "private" }]} />',
           children: <Radios size={size} />,
         },
         {
@@ -553,7 +564,7 @@ export function categories({
                 size={size}
                 defaultValue="family"
                 options={[
-                  { value: "family", label: "家庭行程" },
+                  { value: "family", label: "行程" },
                   { value: "outing", label: "出遊聚餐" },
                   { value: "chores", label: "家務採買" },
                 ]}
@@ -619,11 +630,11 @@ export function categories({
         {
           name: "Breadcrumbs",
           title: "麵包屑",
-          sample: '<Breadcrumbs items={[{ href: "/", label: "家庭平台" }]} current="元件庫" />',
+          sample: '<Breadcrumbs items={[{ href: "/", label: "Hearth" }]} current="元件庫" />',
           children: (
             <Breadcrumbs
               items={[
-                { label: "家庭平台", href: "/" },
+                { label: "Hearth", href: "/" },
                 { label: "元件庫", href: "/ui" },
               ]}
               current="導覽元件"
@@ -642,14 +653,14 @@ export function categories({
           stretch: true,
           wide: true,
           sample:
-            '<Navbar brand="Hearth" title="行事曆" items={[{ href: "/calendar", label: "事件行事曆" }, { href: "/", label: "家庭總覽" }]} current="/calendar" actions={<Button size="sm" variant="secondary" href="/login">登入</Button>} />',
+            '<Navbar brand="Hearth" title="行事曆" items={[{ href: "/calendar", label: "事件行事曆" }, { href: "/", label: "總覽" }]} current="/calendar" actions={<Button size="sm" variant="secondary" href="/login">登入</Button>} />',
           children: (
             <Navbar
               brand="Hearth"
               title="行事曆"
               items={[
                 { href: "/calendar", label: "事件行事曆", icon: "calendar-month-outline" },
-                { href: "/", label: "家庭總覽", icon: "home-outline" },
+                { href: "/", label: "總覽", icon: "home-outline" },
               ]}
               current="/calendar"
               actions={
@@ -698,10 +709,10 @@ export function categories({
           stretch: true,
           wide: true,
           sample:
-            '<AppShell title="元件庫" navLabel="分類" items={[{ href: "/ui", label: "基本元件" }]}>家庭行事曆</AppShell>',
+            '<AppShell title="元件庫" navLabel="分類" items={[{ href: "/ui", label: "基本元件" }]}>行事曆</AppShell>',
           children: (
             <AppShell title="元件庫" items={nav} current="/ui" navLabel="分類範例" embedded>
-              <Text>家庭行事曆</Text>
+              <Text>行事曆</Text>
             </AppShell>
           ),
         },
@@ -771,11 +782,11 @@ export function categories({
           name: "Page",
           title: "單欄頁面",
           stretch: true,
-          sample: "<Page>家庭成員</Page>",
+          sample: "<Page>成員</Page>",
           children: (
             <Page embedded>
               <Stack gap={8}>
-                <PageHeader title="家庭成員" level={3} />
+                <PageHeader title="成員" level={3} />
                 <Text>小安、小晴、林家豪</Text>
               </Stack>
             </Page>
@@ -787,7 +798,7 @@ export function categories({
           stretch: true,
           sample: '<PageHeader title="行事曆" />',
           children: (
-            <PageHeader title="行事曆" level={3} actions={<Link href="/">家庭首頁</Link>} />
+            <PageHeader title="行事曆" level={3} actions={<Link href="/">首頁</Link>} />
           ),
         },
         {
@@ -838,11 +849,11 @@ export function categories({
           wide: true,
           stretch: true,
           sample:
-            '<LandingHero title={"全家人的日常\\n在同一個空間對齊"} description="行事曆、採買清單與家庭成員分工，打開就能確認今天要出門的時間與事項。" primaryAction={{ label: "開始使用", href: "/" }} compact />',
+            '<LandingHero title={"日常收支與行程"} description="記下今天的花費，查看接下來的安排。" primaryAction={{ label: "開始使用", href: "/" }} compact />',
           children: (
             <LandingHero
-              title={"全家人的日常\n在同一個空間對齊"}
-              description="行事曆、採買清單與家庭成員分工，打開就能確認今天要出門的時間與事項。"
+              title={"日常收支與行程"}
+              description="記下今天的花費，查看接下來的安排。"
               primaryAction={{ label: "前往首頁", href: "/" }}
               secondaryAction={{ label: "開啟行事曆", href: "/calendar" }}
               compact
@@ -868,17 +879,17 @@ export function categories({
           title: "點陣品牌頁尾",
           wide: true,
           stretch: true,
-          sample: '<SiteFooter brand="Hearth" tagline="為家人打造的日常記帳與事件行事曆空間。" columns={columns} copyright="© 2026 Hearth" />',
+          sample: '<SiteFooter brand="Hearth" tagline="記錄每日收支，查看支出分類與近期行程。" columns={columns} copyright="© 2026 Hearth" />',
           children: (
             <SiteFooter
               brand="Hearth"
               wordmark="Hearth"
-              tagline="為家人打造的日常記帳與事件行事曆空間，把收支紀錄與行程安排收在同一個地方。"
+              tagline="記錄收支，安排行程。"
               columns={[
                 {
                   heading: "功能",
                   links: [
-                    { label: "家庭記帳", href: "/" },
+                    { label: "記帳", href: "/" },
                     { label: "事件行事曆", href: "/calendar" },
                   ],
                 },
@@ -910,8 +921,8 @@ export function categories({
       examples: [
         {
           name:"Calendar", title:"月曆",
-          sample:'<Calendar label="家庭月曆" defaultValue="2026-12-13" marked={["2026-12-13", "2026-12-19", "2026-12-26"]} />',
-          children:<Calendar label="家庭月曆" defaultValue="2026-12-13" marked={schedule.map(item=>item.date)}/>,
+          sample:'<Calendar label="月曆" defaultValue="2026-12-13" marked={["2026-12-13", "2026-12-19", "2026-12-26"]} />',
+          children:<Calendar label="月曆" defaultValue="2026-12-13" marked={schedule.map(item=>item.date)}/>,
         },
         {
           name:"RangeCalendar", title:"區間月曆",
@@ -920,7 +931,7 @@ export function categories({
         },
         {
           name:"Timeline", title:"時間軸",
-          sample:'<Timeline items={[{id:"park",time:"09:30",title:"家庭野餐",place:"河濱公園"}]} />',
+          sample:'<Timeline items={[{id:"park",time:"09:30",title:"河濱野餐",place:"河濱公園"}]} />',
           children:<Timeline items={schedule.slice(0,3)} />,
         },
         {
@@ -980,7 +991,7 @@ export function categories({
           wide: true,
           stretch: true,
           sample:
-            '<Card variant="elevated" leading={<CardDateBadge month="12月" day={13} />} title="家庭野餐" subtitle="週日 09:30，河濱公園" tags={[{ label: "出遊聚餐", tone: "info" }]} meta={[{ label: "進度", value: "2 / 4" }]} />',
+            '<Card variant="elevated" leading={<CardDateBadge month="12月" day={13} />} title="河濱野餐" subtitle="週日 09:30，河濱公園" tags={[{ label: "出遊聚餐", tone: "info" }]} meta={[{ label: "進度", value: "2 / 4" }]} />',
           children: <CardGallery notify={notify} />,
         },
       ],
@@ -1389,8 +1400,8 @@ export function categories({
         title: "內嵌側欄版面",
         wide: true,
         stretch: true,
-        sample: '<SidebarInsetBlock brand="家庭平台" user={{ name: "林家豪", role: "管理員" }} />',
-        children: <SidebarInsetBlock brand="家庭平台" user={{ name: "林家豪", role: "管理員" }} />,
+        sample: '<SidebarInsetBlock brand="Hearth" user={{ name: "林家豪", role: "管理員" }} />',
+        children: <SidebarInsetBlock brand="Hearth" user={{ name: "林家豪", role: "管理員" }} />,
       },
       {
         name: "SidebarTooltipBlock",
@@ -1410,7 +1421,7 @@ export function categories({
       },
       {
         name: "HouseholdDashboard",
-        title: "家庭總覽與個人收支",
+        title: "總覽與個人收支",
         wide: true,
         stretch: true,
         sample: '<HouseholdDashboard today="2026-12-15" time="17:00" events={events} participants={participants} entries={entries} preferences={preferences} demo embedded />',
@@ -1459,7 +1470,7 @@ export function categories({
       },
       {
         name: "FamilyWorkspace",
-        title: "家庭工作區",
+        title: "工作區",
         wide: true,
         stretch: true,
         sample:
@@ -1550,7 +1561,7 @@ export function categories({
             rows={[
               {
                 id: "park",
-                title: "家庭野餐",
+                title: "河濱野餐",
                 date: "2026-12-13",
                 time: "09:30",
                 place: "河濱公園",
@@ -1653,7 +1664,7 @@ export function categories({
       },
       {
         name: "MembersBlock",
-        title: "家庭成員",
+        title: "成員",
         stretch: true,
         sample:
           '<MembersBlock members={members} roles={["管理員","成員","訪客"]} onRoleChange={updateRole} />',
@@ -1684,12 +1695,27 @@ export function categories({
         children: <AuthCardBlock />,
       },
       {
+        name: "WelcomeScreen",
+        title: "家庭首頁（成員）",
+        wide: true,
+        stretch: true,
+        sample: "<WelcomeScreen theme={theme} onThemeChange={setTheme} memberLinks={memberLinks} />",
+        children: (
+          <WelcomeScreen
+            embedded
+            theme={theme}
+            onThemeChange={setTheme}
+            memberLinks={calendarNavItems.map(({ href, label }) => ({ href, label }))}
+          />
+        ),
+      },
+      {
         name: "LoginScreen",
         title: "極簡登入頁面",
         wide: true,
         stretch: true,
         sample: '<LoginScreen homeHref="/" successHref="/calendar" />',
-        children: <LoginScreen embedded />,
+        children: <LoginScreen embedded registrationHref="/register" />,
       },
     ],
   });

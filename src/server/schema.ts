@@ -1,12 +1,14 @@
-import { accountEmail as email } from "@/account-fields";
+import { accountEmail as email, username, type details } from "@/account-fields";
 import { z } from "zod";
 import { preferences } from "@/preferences";
 
-
 const name = z.string().trim().min(1).max(100);
-const password = z.string().min(12).max(256);
+export const password = z.string().min(12).max(256);
 const version = z.int().nonnegative();
-export const loginSchema = z.strictObject({ email, password: z.string().min(1).max(256) });
+export const loginSchema = z.strictObject({
+  email: z.union([email, username]),
+  password: z.string().min(1).max(256),
+});
 const profile = z.strictObject({
   name,
   email,
@@ -31,7 +33,46 @@ const home = z.strictObject({
       ].includes(value),
     ),
 });
+const entry = z.strictObject({
+  id: name,
+  date: z.iso.date(),
+  title: z.string(),
+  category: name,
+  kind: z.enum(["income", "expense"]),
+  amount: z.number().positive(),
+});
+const day = z.int().min(1).max(31);
+const event = z.strictObject({
+  id: name,
+  title: z.string().min(1),
+  date: z.iso.date(),
+  startTime: z.string(),
+  endTime: z.string(),
+  allDay: z.boolean().optional(),
+  repeat: z.enum(["none", "daily", "weekly", "monthly", "custom"]).optional(),
+  customRepeat: z
+    .discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("interval"), interval: z.int().min(1).max(3650) }),
+      z.strictObject({ kind: z.literal("monthday"), days: z.array(day).readonly() }),
+      z.strictObject({
+        kind: z.literal("weekdays"),
+        weekdays: z.array(z.int().min(0).max(6)).readonly(),
+      }),
+    ])
+    .optional(),
+  categoryId: name,
+  place: z.string().optional(),
+  notes: z.string().optional(),
+  participantIds: z.array(name).readonly(),
+  reminder: z.boolean().optional(),
+  focusLevel: z.enum(["quick", "detail"]).optional(),
+});
+export const records = z.strictObject({
+  events: z.array(event),
+  ledger: z.partialRecord(z.enum(["TWD", "USD", "JPY", "HKD"]), z.array(entry)),
+});
 export const mutation = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("records"), version, records }),
   z.strictObject({
     type: z.literal("user"),
     version,
@@ -40,6 +81,7 @@ export const mutation = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("preferences"), preferences }),
   z.strictObject({ type: z.literal("home"), version, home }),
+  z.strictObject({ type: z.literal("review"), id: z.uuid(), approve: z.boolean() }),
   z.strictObject({ type: z.literal("addMember"), email, name, password }),
   z.strictObject({ type: z.literal("removeMember"), id: z.uuid() }),
   z.strictObject({ type: z.literal("password"), current: z.string().min(1).max(256), password }),
@@ -50,6 +92,12 @@ export type User = {
   _id: string;
   role: "管理員" | "成員";
   profile: z.infer<typeof profile>;
+  records?: z.infer<typeof records>;
+  recordVersion?: number;
+  personalHome?: Home;
+  details?: z.infer<typeof details>;
+  pending?: boolean;
+  googleId?: string;
   passwordHash: string;
   active: boolean;
   preferences: z.infer<typeof preferences>;

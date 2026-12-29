@@ -1,7 +1,7 @@
 .workspace {
   container: settings / inline-size;
-  --settings-max: 720px;
-  --field-max: 336px;
+  --settings-max: 50rem;
+  --field-max: 360px;
   --choice-max: 192px;
   --settings-gutter: 32px;
   position: relative;
@@ -35,21 +35,11 @@
   min-height: 0;
   display: grid;
   grid-template-columns: var(--settings-width) minmax(0, 1fr);
-  margin: var(--space-2);
-  border-radius: var(--radius-panel);
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  box-shadow: var(--surface-card-shadow);
   overflow: hidden;
   outline: none;
 }
 
-.workspace[data-embedded="true"] .panel {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
 
 /* Left sub-navigation inside the inset panel */
 .subNavRail {
@@ -57,7 +47,7 @@
   min-height: 0;
 }
 .railScroll {
-  background: color-mix(in srgb, var(--color-bg) 72%, var(--color-surface));
+  background: var(--color-surface);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -109,7 +99,7 @@
   height: var(--settings-nav-h, 34px);
   transform: translate3d(0, var(--settings-nav-y, 0px), 0);
   border-radius: var(--radius-control);
-  background: var(--active-item-bg);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--active-item-border);
   box-shadow: var(--active-item-shadow);
 }
@@ -205,7 +195,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  padding: var(--space-12) var(--settings-gutter);
+  padding: var(--space-8) var(--settings-gutter);
 }
 
 .contentInner,
@@ -257,7 +247,7 @@
 
 .sectionTitle {
   margin: 0;
-  font-size: var(--type-title);
+  font-size: var(--type-section);
   font-weight: var(--weight-title);
   line-height: var(--leading-title);
   letter-spacing: -0.025em;
@@ -473,7 +463,7 @@
 }
 
 .rowLabel {
-  font-size: var(--type-body);
+  font-size: var(--type-detail);
   font-weight: var(--weight-emphasis);
   line-height: 1.45;
   color: var(--color-text);
@@ -792,11 +782,11 @@
     height: 1px;
     overflow: hidden;
   }
-  .contentCol:not([data-search]) .sectionHeader:not(:has(button)) {
-    display: none;
+  .contentCol:not([data-search]) .sectionHeader:has(> :only-child) {
+    position: absolute;
   }
 
-  .contentCol:not([data-search]) .sectionHeader:has(button) {
+  .contentCol:not([data-search]) .sectionHeader:has(> :nth-child(2)) {
     justify-content: flex-end;
   }
 

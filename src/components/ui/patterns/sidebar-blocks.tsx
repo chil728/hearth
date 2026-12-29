@@ -28,12 +28,12 @@ type NavSection = {
 const defaultSections: readonly NavSection[] = [
   {
     id: "schedule",
-    label: "家庭行程",
+    label: "行程",
     icon: "calendar-month-outline",
     count: 3,
     summary: "本週共享活動與聚餐安排",
     children: [
-      { id: "picnic", label: "家庭野餐", meta: "12/13 09:30", tone: "success" },
+      { id: "picnic", label: "河濱野餐", meta: "12/13 09:30", tone: "success" },
       { id: "dinner", label: "家庭聚餐", meta: "12/13 18:30", tone: "info" },
       { id: "walk", label: "公園散步", meta: "12/19 10:00", tone: "warning" },
     ],
@@ -52,7 +52,7 @@ const defaultSections: readonly NavSection[] = [
   },
   {
     id: "members",
-    label: "家庭成員",
+    label: "成員",
     icon: "group-outline",
     count: 3,
     summary: "成員權限與提醒設定",
@@ -77,7 +77,7 @@ const defaultSections: readonly NavSection[] = [
 
 /* 1. Inset Sidebar Variant (outer canvas + borderless sidebar + ONE inset panel with open interior) */
 export function SidebarInsetBlock({
-  brand = "家庭平台",
+  brand = "Hearth",
   user = { name: "林家豪", role: "管理員" },
 }: {
   brand?: string;
@@ -311,7 +311,7 @@ export function SidebarTooltipBlock() {
           <span className={styles.brandMark}>
             <Icon name="family-home" size="sm" />
           </span>
-          {!collapsed && <strong className={styles.railBrandText}>家庭平台</strong>}
+          {!collapsed && <strong className={styles.railBrandText}>Hearth</strong>}
           <IconButton
             size="sm"
             icon="dock-to-left-outline"
@@ -471,7 +471,7 @@ export function SettingsBlock({ onSaved }: { onSaved?: () => void } = {}) {
 
   return (
     <Form
-      label="家庭空間設定"
+      label="空間設定"
       onSubmit={(event) => {
         event.preventDefault();
         setSaved(true);
@@ -483,7 +483,7 @@ export function SettingsBlock({ onSaved }: { onSaved?: () => void } = {}) {
           <div className={styles.settingsInfo}>
             <strong>空間名稱</strong>
             <Text muted small>
-              顯示在頁首與家庭邀請訊息中
+              顯示在頁首與邀請訊息中
             </Text>
           </div>
           <div className={styles.inlineControl}>
@@ -503,7 +503,7 @@ export function SettingsBlock({ onSaved }: { onSaved?: () => void } = {}) {
           <div className={styles.settingsInfo}>
             <strong>每週起始日</strong>
             <Text muted small>
-              套用至所有家庭成員的行事曆檢視
+              套用至所有成員的行事曆檢視
             </Text>
           </div>
           <div className={styles.inlineEnd}>
@@ -597,7 +597,7 @@ export function SettingsBlock({ onSaved }: { onSaved?: () => void } = {}) {
           <div className={styles.settingsInfo}>
             <strong>每週日傍晚寄送下週摘要</strong>
             <Text muted small>
-              彙整未來七天家庭行程與未完成準備清單
+              彙整未來七天行程與未完成準備清單
             </Text>
           </div>
           <div className={styles.inlineEnd}>
@@ -644,7 +644,7 @@ export function AuthCardBlock() {
   const emailError = submitted && !email.includes("@") ? "請輸入有效的電子郵件。" : undefined;
   const passError = submitted && password.length < 6 ? "密碼至少需要 6 個字元。" : undefined;
   const inviteError =
-    inviteSubmitted && inviteCode.trim().length < 6 ? "請輸入 6 碼家庭邀請碼。" : undefined;
+    inviteSubmitted && inviteCode.trim().length < 6 ? "請輸入 6 碼邀請碼。" : undefined;
 
   return (
     <div className={styles.authWrap}>
@@ -656,7 +656,7 @@ export function AuthCardBlock() {
             <Icon name="family-home" size="sm" />
           </span>
         }
-        title="家庭平台帳號"
+        title="Hearth 帳號"
         subtitle="存取共享行事曆、清單與成員設定"
       >
         <Tabs
@@ -713,7 +713,7 @@ export function AuthCardBlock() {
                   <Button type="submit" fullWidth size="sm" icon="lock-outline">
                     登入空間
                   </Button>
-                  {signedIn && <Alert tone="success">驗證通過，已登入家庭空間</Alert>}
+                  {signedIn && <Alert tone="success">驗證通過，已登入空間</Alert>}
                 </Form>
               ),
             },
@@ -730,7 +730,7 @@ export function AuthCardBlock() {
                 >
                   <TextField
                     id={`${uid}-invite`}
-                    label="家庭邀請碼"
+                    label="邀請碼"
                     size="sm"
                     placeholder="例如：FAM2026"
                     value={inviteCode}

@@ -56,6 +56,7 @@ export function SearchField({
       <Icon name="search" />
       <input
         ref={input}
+        className={styles.searchInput}
         placeholder={label}
         aria-label={label}
         type="search"

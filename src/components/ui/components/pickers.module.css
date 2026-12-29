@@ -16,13 +16,7 @@
 }
 
 .input {
-  composes: control from "../foundations/control.module.css";
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: var(--space-2);
-  text-align: start;
+  composes: control inputGroup trigger from "../foundations/control.module.css";
 }
 
 .input[data-menu] {
@@ -45,10 +39,6 @@
 
 .input[role="group"]:has(.parts) {
   container: date-field / inline-size;
-}
-
-.input > svg {
-  color: var(--color-text-muted);
 }
 
 .input[aria-expanded="true"] > svg {
@@ -87,48 +77,6 @@
   outline: none;
   color: var(--color-on-action);
   background: var(--color-action);
-}
-
-.circle {
-  background: transparent;
-  color: var(--color-text-muted);
-  border: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  padding: 0;
-  width: 34px;
-  height: 34px;
-}
-
-.input .circle {
-  flex: none;
-  width: calc(var(--field-height, var(--control-height)) - 6px);
-  height: calc(var(--field-height, var(--control-height)) - 6px);
-}
-
-.input[data-stepper] .circle {
-  color: var(--color-text);
-}
-
-@media (hover: hover) {
-  .circle:enabled:hover {
-    color: var(--color-text);
-    background: var(--color-surface-subtle);
-  }
-
-  .input .circle:enabled:hover {
-    background: var(--color-surface);
-  }
-}
-
-.circle[aria-expanded="true"] {
-  color: var(--color-text);
-  background: var(--color-surface-subtle);
-}
-
-.input .circle[aria-expanded="true"] {
-  background: var(--color-surface);
 }
 
 .popup {
@@ -218,14 +166,12 @@
 }
 
 .option[data-disabled],
-.circle[data-disabled],
 .day[data-disabled] {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.option[data-focus-visible],
-.circle[data-focus-visible] {
+.option[data-focus-visible] {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }

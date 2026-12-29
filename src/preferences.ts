@@ -42,7 +42,7 @@ export const calendarSchema = z.strictObject({
   instantChangeAlert: z.boolean(),
   weeklyDigest: z.boolean(),
 });
-const category = z.enum(["family", "outing", "chores", "anniversary"]);
+const category = z.enum(["general", "family", "outing", "chores", "anniversary"]);
 export const preferences = z
   .strictObject({
     theme: z.enum(["system", "light", "dark"]),
@@ -62,7 +62,7 @@ export const preferences = z
     systemLayout: board(systemModules),
     hiddenCategories: z
       .array(z.string().refine((value) => category.safeParse(value).success))
-      .max(4)
+      .max(category.options.length)
       .refine((values) => values.length === new Set(values).size),
     colors: z.partialRecord(category, z.string().regex(/^#[a-fA-F0-9]{6}$/)),
     calendar: calendarSchema,

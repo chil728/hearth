@@ -26,6 +26,7 @@ import {
   SliderTrack,
 } from "react-aria-components";
 import { Icon, type Size } from "../primitives/base";
+import { AriaIconButton } from "../primitives/aria-button";
 import fields from "./pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
 import { Tooltip } from "../primitives/tooltip";
@@ -263,9 +264,7 @@ export function NumberField({
       >
         {!hideLabel && <Label>{label}</Label>}
         <Group className={fields.input} data-stepper="">
-          <Trigger className={fields.circle} slot="decrement" aria-label="減少">
-            <Icon name="remove" />
-          </Trigger>
+          <AriaIconButton slot="decrement" icon="remove" label="減少" />
           <span
             key={nudge?.seq ?? 0}
             className={styles.numberWrap}
@@ -273,9 +272,7 @@ export function NumberField({
           >
             <Input className={styles.number} autoComplete="off" />
           </span>
-          <Trigger className={fields.circle} slot="increment" aria-label="增加">
-            <Icon name="add" />
-          </Trigger>
+          <AriaIconButton slot="increment" icon="add" label="增加" />
         </Group>
       </AriaNumberField>
     </I18nProvider>
@@ -358,9 +355,7 @@ export function ComboBox({
         <Label>{label}</Label>
         <Group className={fields.input}>
           <Input className={styles.combo} placeholder="輸入關鍵字" autoComplete="off" />
-          <Trigger className={fields.circle} aria-label="展開選項">
-            <Icon name="expand-more" />
-          </Trigger>
+          <AriaIconButton icon="expand-more" label="展開選項" />
         </Group>
         <Popover className={fields.popup} placement="bottom start" offset={6} data-size={size}>
           <ListBox

@@ -29,7 +29,7 @@ export function WorkspaceShell({
       panelTone={surface === "split" ? undefined : "workspace"}
       navbar={
         <Navbar
-          variant={surface === "split" ? "plain" : "surface"}
+          variant="surface"
           leading={<InsetSidebarTrigger />}
           titleAs={props.embedded ? "span" : "h1"}
           title={title}
@@ -56,7 +56,7 @@ export function PageStatus({
       <PageHeader title={title} level={embedded ? 3 : 1} />
       <div role={home ? "status" : "alert"}>{message}</div>
       {home ? (
-        <Button href="/">回到家庭總覽</Button>
+        <Button href="/">回到總覽</Button>
       ) : (
         <Button onClick={onRetry ?? (() => window.location.reload())}>重新載入</Button>
       )}

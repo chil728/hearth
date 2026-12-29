@@ -300,26 +300,9 @@
   line-height: 1.4;
 }
 
-.toastAction {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 0 10px;
-  margin-inline-start: var(--space-1);
-  border: 1px solid var(--active-item-border);
-  border-radius: var(--radius-control);
-  background: var(--active-item-bg);
-  color: var(--color-accent-primary-text);
-  font-size: var(--type-small);
-  font-weight: var(--weight-emphasis);
-  white-space: nowrap;
+.toast > button {
   flex: none;
-}
-
-.toastAction:hover {
-  background: color-mix(in srgb, var(--color-action) 18%, var(--color-popup));
-  border-color: var(--color-action-edge);
+  white-space: nowrap;
 }
 
 .toastClose {

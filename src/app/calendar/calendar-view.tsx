@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { calendarCategories, navigation } from "./data";
 
-import { useClock, useHousehold } from "../household";
+import { useClock, useWorkspace } from "../workspace";
 
 const startHourOptions = [
   { value: "0", label: "00:00" },
@@ -49,7 +49,7 @@ const densityOptions = [
 ] as const;
 
 export function CalendarView({ initialDate, create }: { initialDate?: string; create: boolean }) {
-  const state = useHousehold("calendar");
+  const state = useWorkspace("calendar");
   const clock = useClock(state.data?.home.timezone);
   useEffect(() => {
     if (create && state.data) {
@@ -97,7 +97,7 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
         current="/calendar"
         surface="split"
         title={state.preferences.language === "en" ? "Calendar" : "行事曆"}
-        subtitle="行程只儲存在此瀏覽器"
+        subtitle="只有你能查看行程"
         actions={
           <Popover
             label="行事曆偏好設定"

@@ -1,38 +1,16 @@
 .search {
-  composes: control from "../foundations/control.module.css";
+  composes: control inputGroup from "../foundations/control.module.css";
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   color: var(--color-text-muted);
   width: 100%;
   border-radius: var(--radius-round);
   padding-inline: 14px 7px;
 }
 
-.search input::placeholder {
-  color: var(--color-text-muted);
-  opacity: 1;
-}
-
-.search button {
+.searchInput {
+  composes: innerInput from "../foundations/control.module.css";
   position: relative;
-  width: calc(var(--field-height, var(--control-height)) - 10px);
-  height: calc(var(--field-height, var(--control-height)) - 10px);
-  min-width: 0;
-  min-height: 0;
-}
-
-.search input {
-  position: relative;
-  width: 0;
-  flex: 1;
-  outline: none;
-  padding: var(--field-padding-y, 6px) 0;
-  background: transparent;
   color: var(--color-text);
-  height: calc(var(--field-height, var(--control-height)) - 2px);
-  border: 0;
 }
 
 .search input::-webkit-search-cancel-button,

@@ -29,6 +29,31 @@
   height: 40px;
 }
 
+.inlineLink {
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-line-strong);
+}
+
+.inlineLink:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.inlineLink:hover:not(:disabled) {
+  color: var(--color-text);
+  text-decoration-color: currentColor;
+}
+
 .button,
 .link {
   display: inline-flex;
@@ -63,7 +88,7 @@
   }
 
   .button[data-circle]::before {
-    inset: min(0px, calc((var(--control-height) - var(--touch-size)) / 2));
+    inset: min(0px, calc((var(--diameter) - var(--touch-size)) / 2));
   }
 }
 
@@ -73,11 +98,13 @@
 }
 
 .button[data-circle] {
-  min-width: var(--control-height);
-  width: var(--control-height);
-  height: var(--control-height);
+  --diameter: var(--field-action-size, var(--control-height));
+  min-height: var(--diameter);
+  min-width: var(--diameter);
+  width: var(--diameter);
+  height: var(--diameter);
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   padding: 0;
 }
 

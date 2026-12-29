@@ -712,7 +712,7 @@ export function FamilyWorkspace({
 
               <div className={styles.calendarSplit}>
                 <Calendar
-                  label="家庭月曆"
+                  label="月曆"
                   value={selectedDate}
                   onChange={setSelectedDate}
                   marked={events.map((item) => item.date)}

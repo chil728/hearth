@@ -8,7 +8,7 @@
 }
 .root h2 {
   margin: 0;
-  font-size: var(--type-section);
+  font-size: var(--type-subheading);
   line-height: var(--leading-section);
   font-weight: var(--weight-emphasis);
 }
@@ -24,6 +24,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-line);
 }
 .summary section {
   display: grid;
@@ -43,7 +45,7 @@
 .summary strong,
 .total {
   display: block;
-  font-size: clamp(1.25rem, 4cqi, 1.75rem);
+  font-size: clamp(1.125rem, 3.5cqi, 1.5rem);
   line-height: 1.35;
   font-weight: var(--weight-emphasis);
 }

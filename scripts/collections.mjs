@@ -34,6 +34,12 @@ const collections = {
     _id: text,
     role: { enum: ["管理員", "成員"] },
     active: flag,
+    pending: flag,
+    records: document({events:{bsonType:"array"},ledger:{bsonType:"object"}}),
+    recordVersion: counter,
+    personalHome:document({_id:text,name:text,timezone:text,version:counter}),
+    googleId: text,
+    details: document({ username: text, age: counter, gender: text }),
     version: counter,
     authVersion: counter,
     passwordHash: { bsonType: "string", pattern: "^[a-f0-9]{32}:[a-f0-9]{128}$" },
@@ -70,7 +76,7 @@ const collections = {
         systemLayout: board(["schedule", "history", "policy", "services", "database", "disk"]),
         colors: document(
           Object.fromEntries(
-            ["family", "outing", "chores", "anniversary"].map((id) => [
+            ["general", "family", "outing", "chores", "anniversary"].map((id) => [
               id,
               { bsonType: "string", pattern: "^#[a-fA-F0-9]{6}$" },
             ]),
@@ -80,7 +86,7 @@ const collections = {
         hiddenCategories: {
           bsonType: "array",
           uniqueItems: true,
-          items: { enum: ["family", "outing", "chores", "anniversary"] },
+          items: { enum: ["general", "family", "outing", "chores", "anniversary"] },
         },
         calendar: document({
           weekStart: { enum: ["sun", "mon"] },
@@ -103,7 +109,7 @@ const collections = {
       },
       [],
     ),
-  }),
+  }, ["_id","role","profile","passwordHash","active","version","authVersion","preferences"]),
   sessions: document({
     _id: text,
     tokenHash: { bsonType: "string", pattern: "^[a-f0-9]{64}$" },
@@ -113,6 +119,7 @@ const collections = {
     createdAt: date,
     expiresAt: date,
   }),
+  codes: document({ _id: text, proof: text, expiresAt: date, remaining: { bsonType: "int" } }),
   attempts: document({ _id: text, count: counter, expiresAt: date }),
 };
 

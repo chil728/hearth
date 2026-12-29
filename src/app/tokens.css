@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --theme-dark: 0;
 
   /* Light theme defaults (broad browser compatibility without light-dark()) */
   --color-bg: #fafafa;
@@ -39,13 +40,13 @@
 
   --track-bg: #eceef2;
   --track-border: rgba(24, 24, 27, 0.07);
-  --track-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.06);
+  --track-shadow: none;
 
-  --active-item-bg: rgba(14, 165, 233, 0.10);
-  --active-item-border: rgba(14, 165, 233, 0.22);
+  --active-item-bg: var(--color-field-hover);
+  --active-item-border: transparent;
   --active-item-shadow: none;
-  --active-item-color: #0369a1;
-  --active-item-icon: #0284c7;
+  --active-item-color: var(--color-text);
+  --active-item-icon: var(--color-accent-primary-text);
 
   --surface-card-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
   --shadow-card-elevated: 0 4px 16px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.05);
@@ -80,6 +81,8 @@
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
   --type-title: 2rem;
   --type-section: 1.25rem;
+  --type-subheading: 1.125rem;
+  --workspace-bar-height: 64px;
   --type-body: 1rem;
   --type-small: 0.875rem;
   --type-caption: 0.8125rem;
@@ -130,6 +133,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not(:has([data-theme="light"])) {
+    --theme-dark: 1;
     --color-bg: #141415;
     --color-surface: #1b1b1e;
     --color-surface-subtle: #242428;
@@ -159,10 +163,10 @@
 
     --track-bg: #101012;
     --track-border: rgba(255, 255, 255, 0.06);
-    --track-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.62);
+    --track-shadow: none;
 
     --active-item-bg: var(--color-field-hover);
-    --active-item-border: rgba(255, 255, 255, 0.08);
+    --active-item-border: transparent;
     --active-item-shadow: none;
     --active-item-color: #f4f4f5;
     --active-item-icon: #38bdf8;
@@ -196,6 +200,7 @@
 :root:has([data-theme="dark"]) {
   color-scheme: dark;
 
+  --theme-dark: 1;
   --color-bg: #141415;
   --color-surface: #1b1b1e;
   --color-surface-subtle: #242428;
@@ -225,10 +230,10 @@
 
   --track-bg: #101012;
   --track-border: rgba(255, 255, 255, 0.06);
-  --track-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.62);
+  --track-shadow: none;
 
   --active-item-bg: var(--color-field-hover);
-  --active-item-border: rgba(255, 255, 255, 0.08);
+  --active-item-border: transparent;
   --active-item-shadow: none;
   --active-item-color: #f4f4f5;
   --active-item-icon: #38bdf8;

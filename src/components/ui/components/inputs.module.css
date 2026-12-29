@@ -170,25 +170,17 @@
   min-width: 0;
 }
 
-.combo,
-.number {
-  min-width: 0;
-  width: 0;
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  padding: var(--field-padding-y, 6px) 0;
-  height: calc(var(--field-height, var(--control-height)) - 2px);
+.combo {
+  composes: innerInput from "../foundations/control.module.css";
 }
 
 .number {
+  composes: innerInput from "../foundations/control.module.css";
   text-align: center;
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
-.combo::placeholder,
 .empty {
   color: var(--color-text-muted);
 }

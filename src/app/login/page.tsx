@@ -4,6 +4,6 @@ import { readTheme } from "../appearance";
 import { SignIn } from "./sign-in";
 
 export const metadata: Metadata = { title: "登入 | Hearth" };
-export default async function LoginPage() {
-  return <SignIn initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)} />;
+export default async function LoginPage({searchParams}:PageProps<"/login">) {
+  return <SignIn googleFailed={(await searchParams).google==="failed"} initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)} />;
 }

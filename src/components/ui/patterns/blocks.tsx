@@ -183,7 +183,7 @@ export function EventBlock({
         <TextField
           label="行程名稱"
           value={event.title}
-          placeholder="例如：家庭野餐"
+          placeholder="例如：河濱野餐"
           required
           onChange={(e) => change("title", e.target.value)}
           error={invalid && !event.title.trim() ? "請輸入行程名稱。" : undefined}
@@ -644,7 +644,7 @@ export function ScheduleTableBlock({ rows }: { rows: readonly ScheduleTableRow[]
       </div>
       {filtered.length ? (
         <DataTable
-          caption={`家庭行程清單（${filtered.length} 筆）`}
+          caption={`行程清單（${filtered.length} 筆）`}
           variant={variant}
           sortable
           columnToggle

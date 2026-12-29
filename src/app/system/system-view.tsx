@@ -15,10 +15,10 @@ import {
 } from "@/components/ui";
 import type { SystemSnapshot } from "@/server/system";
 import { navigation } from "../calendar/data";
-import { useHousehold } from "../household";
+import { useWorkspace } from "../workspace";
 
 export function SystemView() {
-  const state = useHousehold("system");
+  const state = useWorkspace("system");
   const board = useBoardEditor(
     systemModules,
     state.preferences?.systemLayout,

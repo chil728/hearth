@@ -60,7 +60,7 @@ const navItems: readonly { id: DashboardView; label: string; icon: IconName }[] 
   { id: "overview", label: "總覽", icon: "space-dashboard-outline" },
   { id: "calendar", label: "行事曆", icon: "calendar-month-outline" },
   { id: "checklist", label: "物品清單", icon: "check-circle-outline" },
-  { id: "members", label: "家庭成員", icon: "group-outline" },
+  { id: "members", label: "成員", icon: "group-outline" },
   { id: "analytics", label: "統計分析", icon: "bar-chart" },
   { id: "settings", label: "空間設定", icon: "settings-outline" },
 ];
@@ -88,8 +88,8 @@ function formatShortDate(date: string) {
 }
 
 export function DashboardBlock({
-  brand = "家庭平台",
-  label = "家庭平台儀表板預覽",
+  brand = "Hearth",
+  label = "Hearth 儀表板預覽",
   chromeTitle = "林家共享空間",
   chromeStatus = "本機預覽模式",
   defaultDate,
@@ -567,7 +567,7 @@ export function DashboardBlock({
                     {matchedMembers.length > 0 && (
                       <section className={styles.openSection}>
                         <div className={styles.sectionHead}>
-                          <h4>符合的家庭成員</h4>
+                          <h4>符合的成員</h4>
                           <Badge size="sm">{matchedMembers.length} 位</Badge>
                         </div>
                         <div className={styles.memberStrip}>
@@ -638,7 +638,7 @@ export function DashboardBlock({
                     variant="subtle"
                     padding={16}
                     leading={<Icon name="group-outline" size="sm" />}
-                    title="家庭成員"
+                    title="成員"
                     metric={{
                       value: String(members.length),
                       unit: "位",
@@ -850,7 +850,7 @@ export function DashboardBlock({
                 <div className={styles.calendarView}>
                   <div className={styles.calendarCenter}>
                     <Calendar
-                      label="家庭月曆"
+                      label="月曆"
                       value={selectedDate}
                       onChange={setSelectedDate}
                       marked={events.map((item) => item.date)}
@@ -912,7 +912,7 @@ export function DashboardBlock({
 
                 <Disclosure title={`查看全部排程明細（${sortedEvents.length} 筆）`}>
                   <DataTable
-                    caption="所有家庭行程"
+                    caption="所有行程"
                     size="sm"
                     variant="striped"
                     sortable
@@ -960,7 +960,7 @@ export function DashboardBlock({
             ) : view === "members" ? (
               <Stack gap={16}>
                 <div className={styles.viewHeader}>
-                  <h3 className={styles.viewTitle}>家庭成員</h3>
+                  <h3 className={styles.viewTitle}>成員</h3>
                   <Button
                     size="sm"
                     icon="add"
@@ -1038,10 +1038,10 @@ export function DashboardBlock({
       </div>
 
       {/* Add Event Dialog */}
-      <Dialog title="新增家庭行程" open={addingEvent} onClose={() => setAddingEvent(false)}>
+      <Dialog title="新增行程" open={addingEvent} onClose={() => setAddingEvent(false)}>
         <EventBlock
           key={`add-${selectedDate}`}
-          label="新增家庭行程"
+          label="新增行程"
           initial={{
             title: "",
             date: selectedDate,
@@ -1129,21 +1129,21 @@ export function DashboardBlock({
       </Drawer>
 
       {/* Invite Member Dialog */}
-      <Dialog title="邀請家庭成員" open={invitingMember} onClose={() => setInvitingMember(false)}>
+      <Dialog title="邀請成員" open={invitingMember} onClose={() => setInvitingMember(false)}>
         <Form
-          label="邀請家庭成員"
+          label="邀請成員"
           onSubmit={(e) => {
             e.preventDefault();
             if (!inviteName.trim()) return;
             const name = inviteName.trim();
             setMembers((prev) => [...prev, { id: crypto.randomUUID(), name, role: inviteRole }]);
             setInvitingMember(false);
-            notify(`已邀請「${name}」加入家庭空間`, "success");
+            notify(`已邀請「${name}」加入空間`, "success");
           }}
         >
           <TextField
             label="成員姓名"
-            placeholder="例如：林媽媽"
+            placeholder="例如：林小安"
             value={inviteName}
             onChange={(e) => setInviteName(e.target.value)}
             required

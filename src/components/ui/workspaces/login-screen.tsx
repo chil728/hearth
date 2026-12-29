@@ -1,6 +1,8 @@
 "use client";
 
-import { emailError as validateEmail } from "@/account-fields";
+import { HearthLandscape } from "../primitives/hearth-landscape";
+
+import { username, emailError as validateEmail } from "@/account-fields";
 
 import NextLink from "next/link";
 import { type FormEvent, useId, useRef, useState } from "react";
@@ -16,6 +18,9 @@ export type LoginCredentials = {
 };
 
 export type LoginScreenProps = {
+  registrationHref?: string;
+  initialError?: string;
+  children?: React.ReactNode;
   brand?: string;
   title?: string;
   homeHref?: string;
@@ -63,7 +68,8 @@ function GoogleMark() {
 }
 
 export function LoginScreen({
-  brand = "家庭平台",
+  registrationHref, initialError, children,
+  brand = "Hearth",
   title = "登入",
   homeHref = "/",
   submitLabel = "登入",
@@ -71,8 +77,8 @@ export function LoginScreen({
   showGoogleSignIn = true,
   showPasswordReset = true,
   forgotPasswordHref,
-  successMessage = "已登入家庭平台。",
-  googleSuccessMessage = "已透過 Google 登入家庭平台。",
+  successMessage = "已登入 Hearth。",
+  googleSuccessMessage = "已透過 Google 登入 Hearth。",
   successHref,
   successLinkLabel = "前往行事曆",
   showThemeSwitch,
@@ -93,7 +99,7 @@ export function LoginScreen({
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState<string>();
   const [passwordError, setPasswordError] = useState<string>();
-  const [authError, setAuthError] = useState<string>();
+  const [authError, setAuthError] = useState<string | undefined>(initialError);
   const [submitting, setSubmitting] = useState<"credentials" | "google" | "reset" | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>();
   const [resetSent, setResetSent] = useState<string>();
@@ -106,7 +112,7 @@ export function LoginScreen({
     event.preventDefault();
     if (isBusy) return;
     const trimmedEmail = email.trim();
-    const nextEmailError = validateEmail(email);
+    const nextEmailError = !trimmedEmail ? "請輸入用戶名或電子郵件。" : email.includes("@") ? validateEmail(email) : username.safeParse(email).success ? undefined : "請輸入有效的用戶名或電子郵件。";
     const nextPasswordError = !password ? "請輸入密碼。" : undefined;
 
     setEmailError(nextEmailError);
@@ -131,6 +137,7 @@ export function LoginScreen({
       setStatusMessage(successMessage);
     } catch (error) {
       setStatusMessage(undefined);
+      requestAnimationFrame(() => passwordRef.current?.select());
       setAuthError(
         error instanceof Error && error.message
           ? error.message
@@ -209,19 +216,15 @@ export function LoginScreen({
 
   const headingText = mode === "login" ? title : "重設密碼";
 
-  const forgotPasswordControl = forgotPasswordHref ? (
-    <NextLink href={forgotPasswordHref} className={styles.inlineLink}>
-      忘記密碼
-    </NextLink>
-  ) : (
-    <button
-      type="button"
-      className={styles.inlineLink}
+  const forgotPasswordControl = (
+    <Button
+      variant="inline"
+      href={forgotPasswordHref}
       disabled={isBusy}
       onClick={enterResetMode}
     >
       忘記密碼
-    </button>
+    </Button>
   );
 
   const headerContent = (
@@ -242,20 +245,20 @@ export function LoginScreen({
         <h1 className={styles.title}>{headingText}</h1>
       )}
 
-      {mode === "login" ? (
+      {children ?? (mode === "login" ? (
         <Form label={title} onSubmit={handleSubmit}>
           <div className={styles.formBody}>
             <div className={styles.fields}>
               <TextField
                 ref={emailRef}
                 id={`${uid}-email`}
-                label="電子郵件"
-                type="email"
+                label="用戶名或電子郵件"
+                type="text"
                 size="lg"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="name@example.com"
+                autoComplete="username"
+                autoCapitalize="none"
                 name="email"
+                maxLength={254}
                 value={email}
                 error={emailError}
                 disabled={isBusy}
@@ -315,6 +318,7 @@ export function LoginScreen({
               )}
             </div>
 
+            {registrationHref && <div className={styles.statusLink}><Link href={registrationHref}>註冊帳號</Link></div>}
             {authError && <Alert tone="danger">{authError}</Alert>}
 
             {statusMessage && (
@@ -359,14 +363,9 @@ export function LoginScreen({
                 {submitting === "reset" ? "寄送中" : "寄送重設連結"}
               </Button>
               <div className={styles.statusLink}>
-                <button
-                  type="button"
-                  className={styles.inlineLink}
-                  disabled={isBusy}
-                  onClick={backToLogin}
-                >
+                <Button variant="inline" disabled={isBusy} onClick={backToLogin}>
                   返回登入
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -374,7 +373,7 @@ export function LoginScreen({
             {resetSent && <Alert tone="success">{resetSent}</Alert>}
           </div>
         </Form>
-      )}
+      ))}
     </div>
   );
 
@@ -388,7 +387,12 @@ export function LoginScreen({
       {embedded ? (
         <div className={styles.stage}>{formContent}</div>
       ) : (
-        <main className={styles.stage}>{formContent}</main>
+        <main className={styles.stage}>
+          <div className={styles.welcome}>
+            <HearthLandscape />
+            {formContent}
+          </div>
+        </main>
       )}
     </div>
   );
