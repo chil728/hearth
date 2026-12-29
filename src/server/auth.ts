@@ -15,6 +15,13 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export function allowedHost(req: Request) {
+  const host = req.headers.get("host");
+  const origin = process.env.HEARTH_ORIGIN;
+  return origin
+    ? origin.startsWith("https://") && origin === `https://${host}`
+    : /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host ?? "");
+}
 export function api(action: (req: Request) => Promise<unknown>) {
   return async (req: Request) => {
     let status = 200;
@@ -22,11 +29,8 @@ export function api(action: (req: Request) => Promise<unknown>) {
     try {
       const host = req.headers.get("host");
       const origin = process.env.HEARTH_ORIGIN;
-      const allowed = origin
-        ? origin.startsWith("https://") && origin === `https://${host}`
-        : /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host ?? "");
       if (
-        !allowed ||
+        !allowedHost(req) ||
         (req.method !== "GET" && req.headers.get("origin") !== (origin || `http://${host}`))
       ) {
         throw new ApiError(403, "請從本站操作。");

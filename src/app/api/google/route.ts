@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { api, ApiError, authorize, body, issueSession } from "@/server/auth";
+import { allowedHost, api, ApiError, authorize, body, issueSession } from "@/server/auth";
 import { database } from "@/server/db";
 
 const origin = process.env.HEARTH_ORIGIN;
@@ -51,8 +51,17 @@ export async function GET(req: Request) {
         "Referrer-Policy": "no-referrer",
       },
     });
-  const failure = () =>
-    redirect(link ? "/settings?section=security&google=failed" : "/login?google=failed");
+  const failure = () => {
+    if (flow) jar.set(key, "", { ...options, maxAge: 0 });
+    return redirect(link ? "/settings?section=security&google=failed" : "/login?google=failed");
+  };
+  if (!allowedHost(req)) {
+    if (flow) jar.set(key, "", { ...options, maxAge: 0 });
+    return new Response("請從本站操作。", {
+      status: 403,
+      headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    });
+  }
   if (!flow || !code) return failure();
   try {
     const who = link ? await authorize() : null;
