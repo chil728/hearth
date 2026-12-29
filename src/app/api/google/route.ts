@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { allowedHost, api, ApiError, authorize, body, issueSession } from "@/server/auth";
+import { accountSession, allowedHost, api, ApiError, body, issueSession } from "@/server/auth";
 import { database } from "@/server/db";
 
 const origin = process.env.HEARTH_ORIGIN;
@@ -21,8 +21,18 @@ function state(secret: string, session = "") {
   return createHash("sha256").update(`${secret}:${session}`).digest("hex");
 }
 export const POST = api(async (req) => {
-  const { link } = z.strictObject({ link: z.boolean() }).parse(await body(req));
-  const session = link ? (await authorize()).session._id : "";
+  const { link, returnTo } = z
+    .strictObject({
+      link: z.boolean(),
+      returnTo: z.enum(["setup", "settings"]).optional(),
+    })
+    .parse(await body(req));
+  const who = link ? await accountSession() : null;
+  if (link) {
+    if (!who) throw new ApiError(401, "請重新登入。");
+    if (who.user.mustChangePassword) throw new ApiError(403, "請先設定新密碼。");
+  }
+  const session = who?.session._id ?? "";
   const oauth = client(req);
   const verifier = randomBytes(32).toString("base64url");
   const url = oauth.generateAuthUrl({
@@ -32,7 +42,8 @@ export const POST = api(async (req) => {
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: CodeChallengeMethod.S256,
   });
-  (await cookies()).set(key, (link ? "L" : "S") + verifier, { ...options, maxAge: 600 });
+  const mode = link ? (returnTo === "setup" ? "U" : "L") : "S";
+  (await cookies()).set(key, mode + verifier, { ...options, maxAge: 600 });
   return { url };
 });
 
@@ -41,7 +52,9 @@ export async function GET(req: Request) {
   const flow = jar.get(key)?.value;
   const query = new URL(req.url).searchParams;
   const code = query.get("code");
-  const link = flow?.startsWith("L");
+  const mode = flow?.[0];
+  const link = mode === "L" || mode === "U";
+  const fromSetup = mode === "U";
   const redirect = (location: string) =>
     new Response(null, {
       status: 303,
@@ -53,6 +66,7 @@ export async function GET(req: Request) {
     });
   const failure = () => {
     if (flow) jar.set(key, "", { ...options, maxAge: 0 });
+    if (fromSetup) return redirect("/setup?step=google&google=failed");
     return redirect(link ? "/settings?section=security&google=failed" : "/login?google=failed");
   };
   if (!allowedHost(req)) {
@@ -64,11 +78,12 @@ export async function GET(req: Request) {
   }
   if (!flow || !code) return failure();
   try {
-    const who = link ? await authorize() : null;
+    const who = link ? await accountSession() : null;
+    if (link && (!who || who.user.mustChangePassword)) return failure();
     if (query.get("state") !== state(flow.slice(1), who?.session._id)) return failure();
     jar.set(key, "", { ...options, maxAge: 0 });
     const oauth = client(req);
-    const { tokens } = await oauth.getToken({code, codeVerifier:flow.slice(1)});
+    const { tokens } = await oauth.getToken({ code, codeVerifier: flow.slice(1) });
     if (!tokens.id_token) return failure();
     const payload = (
       await oauth.verifyIdToken({
@@ -89,12 +104,13 @@ export async function GET(req: Request) {
         },
         { $set: { googleId: payload.sub } },
       );
-      return result.matchedCount ? redirect("/settings?section=security") : failure();
+      if (!result.matchedCount) return failure();
+      return redirect(fromSetup ? "/setup?step=google&google=linked" : "/settings?section=security");
     }
     const user = await users.findOne({ googleId: payload.sub, active: true });
     if (!user) return failure();
     await issueSession(user, "Google");
-    return redirect(user.details ? "/" : "/setup");
+    return redirect(user.details && !user.mustChangePassword ? "/" : "/setup");
   } catch {
     return failure();
   }

@@ -98,7 +98,7 @@ export async function accountSession() {
 }
 export async function identity() {
   const who = await accountSession();
-  if (who && !who.user.details) redirect("/setup");
+  if (who && (who.user.mustChangePassword || !who.user.details)) redirect("/setup");
   return who;
 }
 export async function requireLogin() {
@@ -106,6 +106,7 @@ export async function requireLogin() {
 }
 export async function authorize() {
   const who = await accountSession();
+  if (who?.user.mustChangePassword) throw new ApiError(403, "請先設定新密碼。");
   if (who && !who.user.details) throw new ApiError(403, "請先完成基本資料。");
   if (!who) throw new ApiError(401, "請重新登入。");
   return who;
@@ -153,7 +154,7 @@ export async function login(req: Request) {
   const agent = req.headers.get("user-agent") ?? "";
   const device = agent.match(/Windows|Android|iPhone|iPad|Macintosh|Linux/)?.[0] ?? "瀏覽器";
   await issueSession(user, device);
-  return { ok: true, next: user.details ? "/" : "/setup" };
+  return { ok: true, next: user.details && !user.mustChangePassword ? "/" : "/setup" };
 }
 export async function logout() {
   const jar = await cookies();

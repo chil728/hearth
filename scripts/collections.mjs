@@ -40,6 +40,7 @@ const collections = {
     personalHome:document({_id:text,name:text,timezone:text,version:counter}),
     googleId: text,
     details: document({ username: text, age: counter, gender: text }),
+    mustChangePassword: flag,
     version: counter,
     authVersion: counter,
     passwordHash: { bsonType: "string", pattern: "^[a-f0-9]{32}:[a-f0-9]{128}$" },

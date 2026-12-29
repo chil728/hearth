@@ -19,7 +19,7 @@ try {
       "Check the administrator email. Use --reset only for an existing administrator.",
     );
   }
-  const password = randomBytes(24).toString("base64url");
+  const password = `H1-${randomBytes(18).toString("base64url")}`;
   const passwordHash = await hashPassword(password);
   const path = localPath("first-login-" + randomUUID() + ".txt");
   writeFileSync(path, password + "\n", { flag: "wx" });
@@ -27,7 +27,7 @@ try {
     if (reset) {
       const result = await users.updateOne(
         { _id: admin._id, passwordHash: admin.passwordHash },
-        { $set: { passwordHash }, $inc: { authVersion: 1 } },
+        { $set: { passwordHash, mustChangePassword: true }, $inc: { authVersion: 1 } },
       );
       if (!result.matchedCount) throw new Error("Account changed, retry");
     } else {
@@ -36,6 +36,7 @@ try {
         role: "管理員",
         profile: { email, name: email.split("@")[0].slice(0, 100), phone: "", note: "" },
         passwordHash,
+        mustChangePassword: true,
         authVersion: 0,
         active: true,
         preferences: {},

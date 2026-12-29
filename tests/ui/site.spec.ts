@@ -52,7 +52,7 @@ test("註冊入口、驗證與鍵盤操作", async ({page})=>{
   const code=page.getByLabel("6 位數驗證碼");
   await expect(code).toBeFocused();
   await code.fill("012345");
-  await page.getByLabel("設定密碼（至少 12 個字元）",{exact:true}).fill("registration-test");
+  await page.getByLabel("設定密碼",{exact:true}).fill("Hearth2026!");
   await page.getByRole("button",{name:"驗證並申請加入"}).press("Enter");
   await expect(page.getByRole("heading",{name:"等待管理員核准"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);

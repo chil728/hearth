@@ -1,0 +1,107 @@
+.group {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 58px;
+  padding: var(--space-3) 20px;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  border: 1px solid var(--color-line);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.option[data-hovered="true"]:not([data-selected="true"]) {
+  background: var(--color-field-hover);
+  border-color: var(--color-line-strong);
+}
+
+.option[data-pressed="true"] {
+  transform: scale(0.99);
+}
+
+.option[data-selected="true"] {
+  background: var(--color-action);
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.option[data-focus-visible="true"] {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
+}
+
+.option[data-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--type-body);
+  font-weight: var(--weight-emphasis);
+  line-height: 1.4;
+}
+
+.description {
+  font-size: var(--type-small);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.option[data-selected="true"] .description {
+  color: var(--color-on-action-muted);
+}
+
+.indicator {
+  --icon-size: 16px;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-round);
+  border: 1.5px solid var(--color-control-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--color-action);
+  transition:
+    background var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+
+.option[data-selected="true"] .indicator {
+  background: var(--color-on-action);
+  border-color: var(--color-on-action);
+}
+
+.error {
+  font-size: var(--type-small);
+  color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option,
+  .indicator {
+    transition: none;
+  }
+}

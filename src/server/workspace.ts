@@ -119,9 +119,16 @@ async function apply(user: User, session: Session, change: Mutation) {
           value,
         ]),
       );
+      const detailFields =
+        change.details && user.details
+          ? { "details.age": change.details.age, "details.gender": change.details.gender }
+          : {};
       const result = await users.updateOne(
         { _id: owner, active: true, authVersion: user.authVersion, version: change.version },
-        { $set: { ...fields, profile: change.profile ?? user.profile }, $inc: { version: 1 } },
+        {
+          $set: { ...fields, ...detailFields, profile: change.profile ?? user.profile },
+          $inc: { version: 1 },
+        },
       );
       check(result.matchedCount);
       break;
@@ -172,6 +179,7 @@ async function apply(user: User, session: Session, change: Mutation) {
         profile: { name, email, phone: "", note: "" },
         role: "成員",
         active: true,
+        mustChangePassword: true,
         passwordHash: await hashPassword(password),
         authVersion: 0,
         version: 0,
@@ -202,7 +210,11 @@ async function apply(user: User, session: Session, change: Mutation) {
         (
           await users.updateOne(
             { _id: owner, active: true, authVersion: user.authVersion },
-            { $set: { passwordHash }, $inc: { authVersion: 1 } },
+            {
+              $set: { passwordHash },
+              $unset: { mustChangePassword: "" },
+              $inc: { authVersion: 1 },
+            },
           )
         ).matchedCount,
       );

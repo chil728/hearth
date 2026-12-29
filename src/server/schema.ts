@@ -1,9 +1,9 @@
-import { accountEmail as email, username, type details } from "@/account-fields";
+import { accountEmail as email, genders, passwordSchema, username, type details } from "@/account-fields";
 import { z } from "zod";
 import { preferences } from "@/preferences";
 
 const name = z.string().trim().min(1).max(100);
-export const password = z.string().min(12).max(256);
+export const password = passwordSchema;
 const version = z.int().nonnegative();
 export const loginSchema = z.strictObject({
   email: z.union([email, username]),
@@ -77,6 +77,7 @@ export const mutation = z.discriminatedUnion("type", [
     type: z.literal("user"),
     version,
     profile: profile.optional(),
+    details: z.strictObject({ age: z.int().min(1).max(120), gender: z.enum(genders) }).optional(),
     preferences: preferences.optional(),
   }),
   z.strictObject({ type: z.literal("preferences"), preferences }),
@@ -96,6 +97,7 @@ export type User = {
   recordVersion?: number;
   personalHome?: Home;
   details?: z.infer<typeof details>;
+  mustChangePassword?: boolean;
   pending?: boolean;
   googleId?: string;
   passwordHash: string;

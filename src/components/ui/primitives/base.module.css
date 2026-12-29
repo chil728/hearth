@@ -29,6 +29,14 @@
   height: 40px;
 }
 
+.googleMark {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
 .inlineLink {
   padding: 2px 0;
   border: 0;

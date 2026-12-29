@@ -131,6 +131,10 @@ import {
   ConfirmExample,
   DrawerExample,
   NotificationListExample,
+  PasswordStrengthExample,
+  ChoiceListExample,
+  WheelPickerExample,
+  SetupWizardExample,
   IconButtons,
   PackingForm,
   Pages,
@@ -583,6 +587,27 @@ export function categories({
               />
             </Stack>
           ),
+        },
+        {
+          name: "PasswordStrength",
+          title: "密碼強度與規則檢核",
+          stretch: true,
+          sample: "<PasswordStrength value={password} confirmValue={confirm} showConfirm />",
+          children: <PasswordStrengthExample size={size} />,
+        },
+        {
+          name: "ChoiceList",
+          title: "卡片式單選清單",
+          stretch: true,
+          sample: '<ChoiceList label="性別" value={value} onChange={setValue} options={options} />',
+          children: <ChoiceListExample />,
+        },
+        {
+          name: "WheelPicker",
+          title: "滾輪數字選擇器",
+          stretch: true,
+          sample: '<WheelPicker label="年齡" value={age} min={1} max={120} unit="歲" onChange={setAge} />',
+          children: <WheelPickerExample />,
         },
       ],
     },
@@ -1716,6 +1741,14 @@ export function categories({
         stretch: true,
         sample: '<LoginScreen homeHref="/" successHref="/calendar" />',
         children: <LoginScreen embedded registrationHref="/register" />,
+      },
+      {
+        name: "SetupWizard",
+        title: "步驟式帳號設定",
+        wide: true,
+        stretch: true,
+        sample: "<SetupWizard stepIndex={step} totalSteps={2} title={title}>{children}</SetupWizard>",
+        children: <SetupWizardExample />,
       },
     ],
   });

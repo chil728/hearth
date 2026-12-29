@@ -72,7 +72,13 @@ try {
   for (const part of ["HttpOnly", "Secure", "SameSite=lax", "__Host-hearth="])
     assert.ok(res.headers.get("set-cookie").includes(part));
   const setup=(token,id,username)=>call("POST","/api/setup",{token,id,body:{username,age:30,gender:"不透露"}});
-  if ((await get(token)).status===403) await status(setup(token,"admin","test-admin"),200);
+  const setupPassword=(token,id,next)=>call("POST","/api/setup",{token,id,body:{type:"password",password:next}});
+  let activeToken = token;
+  if ((await get(activeToken)).status===403) {
+    const pwRes = await setupPassword(activeToken,"admin","AdminNew1!");
+    if (pwRes.status === 200) activeToken = cookie(pwRes);
+    await status(setup(activeToken,"admin","test-admin"),200);
+  }
   const oauth=await status(call("POST","/api/google",{body:{link:false}}),200);
   const authUrl=new URL((await oauth.json()).url);
   assert.equal(authUrl.searchParams.get("redirect_uri"),origin+"/api/google");
@@ -111,11 +117,14 @@ try {
   await status(admin({ type: "home", home: state.home, version: state.homeVersion }), 200);
   await status(admin({ type: "home", home: state.home, version: state.homeVersion }), 409);
   const email = randomUUID() + "@example.com";
-  const password = randomBytes(20).toString("hex");
-  await status(admin({ type: "addMember", name: "測試成員", email, password }), 200);
-  const member = cookie(await status(login(email, password), 200));
+  const initialMemberPw = "M0" + randomBytes(18).toString("hex");
+  const password = "H1" + randomBytes(18).toString("hex");
+  await status(admin({ type: "addMember", name: "測試成員", email, password: initialMemberPw }), 200);
+  let member = cookie(await status(login(email, initialMemberPw), 200));
   const id=(await db.collection("users").findOne({"profile.email":email}))._id;
   await status(get(member),403);
+  await status(setup(member,id,"TEST-ADMIN"),403);
+  member = cookie(await status(setupPassword(member,id,password),200));
   await status(setup(member,id,"TEST-ADMIN"),409);
   const handle="member"+id.slice(0,8);
   await status(setup(member,id,handle),200);
@@ -244,7 +253,7 @@ try {
   assert.deepEqual((await (await get(other)).json()).preferences, latest.preferences);
   await status(change({ type: "revoke", id: "others" }), 200);
   await status(get(other), 401);
-  const nextPassword = randomBytes(20).toString("hex");
+  const nextPassword = "H2" + randomBytes(18).toString("hex");
   const rotated = cookie(
     await status(change({ type: "password", current: password, password: nextPassword }), 200),
   );

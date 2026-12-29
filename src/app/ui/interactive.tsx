@@ -3,9 +3,13 @@ import {
   Avatar,
   Badge,
   ChecklistBlock,
+  ChoiceList,
   DataTable,
   MembersBlock,
   EventBlock,
+  PasswordStrength,
+  SetupWizard,
+  WheelPicker,
   type Member,
   type Task,
   type EventValues,
@@ -710,5 +714,101 @@ export function NotificationListExample() {
         </Button>
       )}
     </Stack>
+  );
+}
+
+export function PasswordStrengthExample({ size }: Props) {
+  const [password, setPassword] = useState("Hearth2026");
+  const [confirm, setConfirm] = useState("Hearth2026");
+  return (
+    <Stack gap={12} fullWidth>
+      <TextField
+        label="新密碼"
+        type="password"
+        revealable
+        size={size}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+      />
+      <TextField
+        label="確認密碼"
+        type="password"
+        revealable
+        size={size}
+        value={confirm}
+        onChange={(event) => setConfirm(event.target.value)}
+      />
+      <PasswordStrength value={password} confirmValue={confirm} showConfirm />
+    </Stack>
+  );
+}
+
+export function ChoiceListExample() {
+  const [value, setValue] = useState("男性");
+  return (
+    <ChoiceList
+      label="性別"
+      value={value}
+      onChange={setValue}
+      options={[
+        { value: "女性", label: "女性", description: "僅供個人帳號記錄。" },
+        { value: "男性", label: "男性", description: "僅供個人帳號記錄。" },
+        { value: "其他", label: "其他", description: "僅供個人帳號記錄。" },
+        { value: "不透露", label: "不透露", description: "略過填寫性別資訊。" },
+      ]}
+    />
+  );
+}
+
+export function WheelPickerExample() {
+  const [age, setAge] = useState(25);
+  return <WheelPicker label="年齡" value={age} min={1} max={120} unit="歲" onChange={setAge} />;
+}
+
+export function SetupWizardExample() {
+  const [step, setStep] = useState(0);
+  const [age, setAge] = useState(25);
+  const [gender, setGender] = useState("不透露");
+  const steps = [
+    {
+      title: "你的年齡是？",
+      description: "上下滑動、使用方向鍵或點擊數字輸入。",
+      content: <WheelPicker label="年齡" value={age} min={1} max={120} unit="歲" onChange={setAge} />,
+    },
+    {
+      title: "你的性別是？",
+      description: "選擇後僅會顯示在個人資料中。",
+      content: (
+        <ChoiceList
+          label="性別"
+          value={gender}
+          onChange={setGender}
+          options={[
+            { value: "女性", label: "女性" },
+            { value: "男性", label: "男性" },
+            { value: "其他", label: "其他" },
+            { value: "不透露", label: "不透露" },
+          ]}
+        />
+      ),
+    },
+  ];
+  const current = steps[step];
+  return (
+    <SetupWizard
+      embedded
+      stepIndex={step}
+      totalSteps={steps.length}
+      title={current.title}
+      description={current.description}
+      onBack={step > 0 ? () => setStep(step - 1) : undefined}
+      footer={
+        <Button fullWidth size="lg" onClick={() => setStep((step + 1) % steps.length)}>
+          {step === steps.length - 1 ? "回到第一步" : "繼續"}
+        </Button>
+      }
+    >
+      {current.content}
+    </SetupWizard>
   );
 }

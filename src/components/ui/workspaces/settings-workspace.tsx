@@ -1,6 +1,6 @@
 "use client";
 
-import { emailError } from "@/account-fields";
+import { emailError, evaluatePassword, genders, passwordError } from "@/account-fields";
 import { ConfirmDialog, FormActions } from "../patterns/actions";
 
 import { usePanelWidth } from "../components/resize";
@@ -15,9 +15,19 @@ import {
   useRef,
   useState,
 } from "react";
-import { Avatar, Badge, Button, Icon, IconButton, type IconName, Text } from "../primitives/base";
+import {
+  Avatar,
+  Badge,
+  Button,
+  GoogleMark,
+  Icon,
+  IconButton,
+  type IconName,
+  Text,
+} from "../primitives/base";
 import { Dialog, Drawer, EmptyState, Popover, useToast } from "../components/feedback";
 import { Form, SegmentedControl, Switch, TextArea, TextField } from "../primitives/fields";
+import { PasswordStrength } from "../primitives/password-strength";
 import { NumberField, Slider } from "../components/inputs";
 import {
   type InsetShellLanguage,
@@ -123,6 +133,7 @@ export type SettingsWorkspaceProps = {
     linkGoogle:()=>Promise<void>;
     save: (changes: {
       profile?: SettingsProfile;
+      details?: { age: number; gender: (typeof genders)[number] };
       calendar?: SettingsCalendarPrefs;
       accounting?: SettingsAccountingPrefs;
       home?: SettingsHousehold;
@@ -466,6 +477,10 @@ export function SettingsWorkspace({
   const [draftProfile, setDraftProfile] = useState<SettingsProfile>(initialProfile);
   const [profileErrors, setProfileErrors] = useState<{ name?: string; email?: string }>({});
 
+  const initialDetails = accountActions?.details;
+  const [savedDetails, setSavedDetails] = useState(initialDetails);
+  const [draftDetails, setDraftDetails] = useState(initialDetails);
+
   const [savedHousehold, setSavedHousehold] = useState<SettingsHousehold>(initialHousehold);
   const [draftHousehold, setDraftHousehold] = useState<SettingsHousehold>(initialHousehold);
   const [householdError, setHouseholdError] = useState<string>();
@@ -582,6 +597,10 @@ export function SettingsWorkspace({
     draftProfile.note !== savedProfile.note ||
     (draftProfile.src ?? "") !== (savedProfile.src ?? "");
 
+  const detailsDirty =
+    Boolean(draftDetails && savedDetails) &&
+    (draftDetails?.age !== savedDetails?.age || draftDetails?.gender !== savedDetails?.gender);
+
   const householdDirty =
     draftHousehold.name !== savedHousehold.name ||
     draftHousehold.timezone !== savedHousehold.timezone;
@@ -604,7 +623,8 @@ export function SettingsWorkspace({
     draftAccounting.alertThreshold !== savedAccounting.alertThreshold ||
     draftAccounting.monthEndReminder !== savedAccounting.monthEndReminder;
 
-  const anyDirty = profileDirty || householdDirty || calendarDirty || accountingDirty;
+  const anyDirty =
+    profileDirty || detailsDirty || householdDirty || calendarDirty || accountingDirty;
 
   async function saveAllChanges() {
     let hasError = false;
@@ -658,6 +678,13 @@ export function SettingsWorkspace({
         if (
           !(await accountActions.save({
             profile: profileDirty ? cleanProfile : undefined,
+            details:
+              detailsDirty && draftDetails
+                ? {
+                    age: draftDetails.age,
+                    gender: draftDetails.gender as (typeof genders)[number],
+                  }
+                : undefined,
             home: householdDirty ? cleanHousehold : undefined,
             calendar: calendarDirty ? draftCalendar : undefined,
             accounting: accountingDirty ? draftAccounting : undefined,
@@ -667,6 +694,10 @@ export function SettingsWorkspace({
       } finally {
         setSaving(false);
       }
+    }
+
+    if (detailsDirty && draftDetails) {
+      setSavedDetails(draftDetails);
     }
 
     if (profileDirty) {
@@ -710,6 +741,7 @@ export function SettingsWorkspace({
 
   function discardAllChanges() {
     setDraftProfile(savedProfile);
+    setDraftDetails(savedDetails);
     setDraftHousehold(savedHousehold);
     setDraftCalendar(savedCalendar);
     setDraftAccounting(savedAccounting);
@@ -728,7 +760,8 @@ export function SettingsWorkspace({
 
   async function handleAddMemberSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isAdmin || addingMember || (accountActions && initialPassword.length < 12)) return;
+    if (!isAdmin || addingMember || (accountActions && !evaluatePassword(initialPassword).valid))
+      return;
     setAddMemberFailed(false);
     const trimmedName = addMemberName.trim();
     const trimmedEmail = addMemberEmail.trim();
@@ -813,8 +846,9 @@ export function SettingsWorkspace({
     if (!currentPassword) {
       nextErrors.current = "請輸入目前密碼。";
     }
-    if (newPassword.length < 12) {
-      nextErrors.next = "新密碼至少需要 12 個字元。";
+    const nextPwError = passwordError(newPassword);
+    if (nextPwError) {
+      nextErrors.next = nextPwError;
     } else if (newPassword === currentPassword) {
       nextErrors.next = "新密碼不可與目前密碼相同。";
     }
@@ -898,7 +932,67 @@ export function SettingsWorkspace({
   }
 
   // Reusable setting rows (also indexed for instant cross-section search)
-  const profileRows: SearchableRow[] = [
+  const accountIdentityRows: SearchableRow[] = [
+    ...(draftDetails
+      ? [
+          {
+            id: "profile-username",
+            section: "profile" as const,
+            keywords: "用戶名 帳號 名稱 登入 username handle",
+            node: (
+              <div key="profile-username" className={styles.row}>
+                <div className={styles.rowInfo}>
+                  <strong className={styles.rowLabel}>用戶名</strong>
+                  <Text muted small>
+                    用於登入 Hearth，建立後無法變更。
+                  </Text>
+                </div>
+                <div className={styles.rowControl}>
+                  <span className={styles.readOnlyValue}>{draftDetails.username}</span>
+                </div>
+              </div>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "profile-email",
+      section: "profile",
+      keywords: "電子郵件 信箱 email 聯絡",
+      node: (
+        <div key="profile-email" className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong className={styles.rowLabel}>電子郵件</strong>
+            <Text muted small>
+              用於登入 Hearth。
+            </Text>
+          </div>
+          <div className={styles.rowControl}>
+            {accountActions ? (
+              <span className={styles.readOnlyValue}>{draftProfile.email}</span>
+            ) : (
+              <TextField
+                id={`${uid}-profile-email`}
+                label="電子郵件"
+                maxLength={254}
+                type="email"
+                size="md"
+                value={draftProfile.email}
+                error={profileErrors.email}
+                onChange={(event) => {
+                  setDraftProfile((prev) => ({ ...prev, email: event.target.value }));
+                  if (profileErrors.email)
+                    setProfileErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+              />
+            )}
+          </div>
+        </div>
+      ),
+    },
+  ];
+
+  const profileDetailRows: SearchableRow[] = [
     {
       id: "profile-name",
       section: "profile",
@@ -925,38 +1019,72 @@ export function SettingsWorkspace({
         </div>
       ),
     },
-    {
-      id: "profile-email",
-      section: "profile",
-      keywords: "電子郵件 信箱 email 聯絡",
-      node: (
-        <div key="profile-email" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>電子郵件</strong>
-            <Text muted small>
-              用於登入 Hearth。
-            </Text>
-          </div>
-          <div className={styles.rowControl}>
-            <TextField
-              id={`${uid}-profile-email`}
-              label="電子郵件"
-              maxLength={254}
-              type="email"
-              size="md"
-              disabled={!!accountActions}
-              value={draftProfile.email}
-              error={profileErrors.email}
-              onChange={(event) => {
-                setDraftProfile((prev) => ({ ...prev, email: event.target.value }));
-                if (profileErrors.email)
-                  setProfileErrors((prev) => ({ ...prev, email: undefined }));
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
+    ...(draftDetails
+      ? [
+          {
+            id: "profile-age",
+            section: "profile" as const,
+            keywords: "年齡 歲 age",
+            node: (
+              <div key="profile-age" className={styles.row}>
+                <div className={styles.rowInfo}>
+                  <strong className={styles.rowLabel}>年齡</strong>
+                  <Text muted small>
+                    只有你可以查看。
+                  </Text>
+                </div>
+                <div className={styles.rowEnd}>
+                  <NumberField
+                    hideLabel
+                    fullWidth
+                    label="年齡"
+                    size="md"
+                    min={1}
+                    max={120}
+                    step={1}
+                    value={draftDetails.age}
+                    onChange={(val) => {
+                      if (Number.isFinite(val)) {
+                        setDraftDetails((prev) =>
+                          prev ? { ...prev, age: Math.max(1, Math.min(120, Math.round(val))) } : prev,
+                        );
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: "profile-gender",
+            section: "profile" as const,
+            keywords: "性別 gender",
+            node: (
+              <div key="profile-gender" className={styles.row}>
+                <div className={styles.rowInfo}>
+                  <strong className={styles.rowLabel}>性別</strong>
+                  <Text muted small>
+                    只有你可以查看。
+                  </Text>
+                </div>
+                <div className={styles.rowControl}>
+                  <Select
+                    label="性別"
+                    size="md"
+                    value={draftDetails.gender}
+                    options={genders.map((value) => ({ label: value, value }))}
+                    onChange={(val) => {
+                      if (val) {
+                        setDraftDetails((prev) => (prev ? { ...prev, gender: val } : prev));
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       id: "profile-phone",
       section: "profile",
@@ -1015,6 +1143,10 @@ export function SettingsWorkspace({
       ),
     },
   ];
+
+  const profileRows: SearchableRow[] = accountActions
+    ? [...accountIdentityRows, ...profileDetailRows]
+    : [profileDetailRows[0], accountIdentityRows[accountIdentityRows.length - 1], ...profileDetailRows.slice(1)];
 
   const appearanceRows: SearchableRow[] = [
     {
@@ -1610,16 +1742,31 @@ export function SettingsWorkspace({
       node: (
         <div key="security-google" className={styles.row}>
           <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>Google 登入</strong>
-            {!accountActions.googleLinked && <Text muted small>
-              {accountActions.googleFailed ? "綁定失敗，請確認 Google 帳號與登入信箱相同。" : "請選擇與登入信箱相同的 Google 帳號。"}
-            </Text>}
+            <div className={styles.cardTitleRow}>
+              <strong className={styles.rowLabel}>Google 登入</strong>
+              <Badge size="sm" tone={accountActions.googleLinked ? "success" : "neutral"}>
+                {accountActions.googleLinked ? "已綁定" : "未綁定"}
+              </Badge>
+            </div>
+            <Text muted small>
+              {accountActions.googleLinked
+                ? `已與 ${savedProfile.email} 綁定，可直接以 Google 登入。`
+                : accountActions.googleFailed
+                  ? "綁定失敗，請確認 Google 帳號與登入信箱相同。"
+                  : "請選擇與登入信箱相同的 Google 帳號。"}
+            </Text>
           </div>
           <div className={styles.rowEnd}>
-            {accountActions.googleLinked ? <Text small>已綁定</Text> :
-              <Button variant="outline" onClick={() => accountActions.linkGoogle().catch(error => notify(error.message,"danger"))}>
+            {!accountActions.googleLinked && (
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => accountActions.linkGoogle().catch((error) => notify(error.message, "danger"))}
+              >
+                <GoogleMark />
                 綁定 Google
-              </Button>}
+              </Button>
+            )}
           </div>
         </div>
       ),
@@ -1632,7 +1779,9 @@ export function SettingsWorkspace({
         <div key="security-password" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>登入密碼</strong>
-            <Text muted small>{savedProfile.email}</Text>
+            <Text muted small>
+              至少 8 位，需含大寫英文字母與數字，僅限英數與半形符號。
+            </Text>
           </div>
           <div className={styles.rowEnd}>
             <Button variant="outline" size="md" icon="key" aria-haspopup="dialog" onClick={() => setPasswordOpen(true)}>
@@ -1905,9 +2054,15 @@ export function SettingsWorkspace({
                           <strong className={styles.cardTitle}>
                             {draftProfile.name || "未命名成員"}
                           </strong>
+                          <Badge size="sm" tone={draftProfile.role === "管理員" ? "info" : "neutral"}>
+                            {draftProfile.role}
+                          </Badge>
                         </div>
-                        <Text muted small>{draftProfile.role}</Text>
-                        {accountActions?.details && <Text small>用戶名 {accountActions.details.username}　{accountActions.details.age} 歲　性別 {accountActions.details.gender}</Text>}
+                        {accountActions?.details && (
+                          <Text muted small>
+                            {accountActions.details.username}
+                          </Text>
+                        )}
                       </div>
                     </div>
 
@@ -1939,7 +2094,24 @@ export function SettingsWorkspace({
                     </div>
                   </div>
 
-                  <div className={styles.rowList}>{profileRows.map((row) => row.node)}</div>
+                  {accountActions ? (
+                    <>
+                      <section className={styles.profileSection} aria-labelledby={`${uid}-account-id-heading`}>
+                        <SubHeadingTag id={`${uid}-account-id-heading`} className={styles.profileSectionTitle}>
+                          帳號識別
+                        </SubHeadingTag>
+                        <div className={styles.rowList}>{accountIdentityRows.map((row) => row.node)}</div>
+                      </section>
+                      <section className={styles.profileSection} aria-labelledby={`${uid}-personal-heading`}>
+                        <SubHeadingTag id={`${uid}-personal-heading`} className={styles.profileSectionTitle}>
+                          個人資料
+                        </SubHeadingTag>
+                        <div className={styles.rowList}>{profileDetailRows.map((row) => row.node)}</div>
+                      </section>
+                    </>
+                  ) : (
+                    <div className={styles.rowList}>{profileRows.map((row) => row.node)}</div>
+                  )}
                 </>
               ) : activeSection === "appearance" ? (
                 pages([
@@ -2228,18 +2400,15 @@ export function SettingsWorkspace({
             />
             <div
               data-inline={dialogLayout === "inline"}
-              hidden={!!passwordErrors.next && newPassword.length < 12}
-              id={`${uid}-password-rules`}
-              className={styles.passwordRules}
-              aria-live="polite"
+              className={styles.passwordStrengthWrap}
             >
-              <span data-met={newPassword.length >= 12}>
-                {newPassword.length >= 12 && <Icon name="check" size="sm" />}
-                新密碼至少 12 個字元
-              </span>
-              {newPassword.length >= 12 && confirmPassword === newPassword && (
-                <span data-met="true"><Icon name="check" size="sm" />密碼相符</span>
-              )}
+              <PasswordStrength
+                id={`${uid}-password-rules`}
+                value={newPassword}
+                confirmValue={confirmPassword}
+                showConfirm
+                compact
+              />
             </div>
             {passwordFailed && <p role="alert">無法更新密碼。請確認目前密碼後再試一次。</p>}
             <FormActions
@@ -2290,37 +2459,36 @@ export function SettingsWorkspace({
               }}
             />
             {accountActions && (
-              <TextField
-                id={`${uid}-initial-password`}
-                label="初始密碼"
-                type="password"
-                autoComplete="new-password"
-                layout={dialogLayout}
-                size="lg"
-                revealable
-                value={initialPassword}
-                aria-describedby={initialPassword && initialPassword.length < 12 ? undefined : `${uid}-initial-rules`}
-                error={
-                  initialPassword && initialPassword.length < 12
-                    ? "密碼至少需要 12 個字元。"
-                    : undefined
-                }
-                onChange={(event) => setInitialPassword(event.target.value)}
-              />
-            )}
-            {accountActions && (!initialPassword || initialPassword.length >= 12) && (
-              <span
-                id={`${uid}-initial-rules`}
-                data-inline={dialogLayout === "inline"}
-                className={styles.passwordRules}
-              >
-                初始密碼至少需要 12 個字元
-              </span>
+              <>
+                <TextField
+                  id={`${uid}-initial-password`}
+                  label="初始密碼"
+                  type="password"
+                  autoComplete="new-password"
+                  layout={dialogLayout}
+                  size="lg"
+                  revealable
+                  value={initialPassword}
+                  aria-describedby={`${uid}-initial-rules`}
+                  error={
+                    initialPassword && !evaluatePassword(initialPassword).valid
+                      ? passwordError(initialPassword)
+                      : undefined
+                  }
+                  onChange={(event) => setInitialPassword(event.target.value)}
+                />
+                <div
+                  data-inline={dialogLayout === "inline"}
+                  className={styles.passwordStrengthWrap}
+                >
+                  <PasswordStrength id={`${uid}-initial-rules`} value={initialPassword} compact />
+                </div>
+              </>
             )}
             {addMemberFailed && <p role="alert">無法確認是否已新增成員。請檢查連線與成員名單後再試。</p>}
             <FormActions
               onCancel={closeAddMember}
-              disabled={Boolean(accountActions && initialPassword.length < 12)}
+              disabled={Boolean(accountActions && !evaluatePassword(initialPassword).valid)}
               pending={addingMember}
               pendingLabel="新增中…"
               submitLabel="新增成員"

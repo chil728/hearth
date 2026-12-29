@@ -79,6 +79,7 @@ export function SettingsView() {
         onSidebarModeChange={shell.onModeChange}
         query={query}
         onQueryChange={setQuery}
+        onNotify={state.notify}
         accountActions={{
           preferences,
           details:data.details,
@@ -87,7 +88,7 @@ export function SettingsView() {
           googleLinked:data.googleLinked,
           googleFailed:params.get("google")==="failed",
           linkGoogle:()=>startGoogle(true),
-          save: async ({ profile, home, calendar, accounting }) => {
+          save: async ({ profile, home, calendar, accounting, details }) => {
             if (home && !(await save({ type: "home", home, version: data.homeVersion })))
               return false;
             if (
@@ -98,12 +99,21 @@ export function SettingsView() {
               }))
             )
               return false;
-            if (!profile) return true;
-            const { name, email, phone, note, src } = profile;
+            if (!profile && !details) return true;
+            const userProfile = profile
+              ? {
+                  name: profile.name,
+                  email: profile.email,
+                  phone: profile.phone,
+                  note: profile.note,
+                  src: profile.src,
+                }
+              : undefined;
             return save({
               type: "user",
               version: data.version,
-              profile: { name, email, phone, note, src },
+              ...(userProfile ? { profile: userProfile } : {}),
+              ...(details ? { details } : {}),
             });
           },
           add: (name, email, password) => save({ type: "addMember", name, email, password }),
