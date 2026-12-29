@@ -1,3 +1,4 @@
+import { evaluatePassword } from "@/account-fields";
 import { useState } from "react";
 import {
   Avatar,
@@ -720,12 +721,14 @@ export function NotificationListExample() {
 export function PasswordStrengthExample({ size }: Props) {
   const [password, setPassword] = useState("Hearth2026");
   const [confirm, setConfirm] = useState("Hearth2026");
+  const validPassword = evaluatePassword(password).valid;
   return (
     <Stack gap={12} fullWidth>
       <TextField
         label="新密碼"
         type="password"
         revealable
+        valid={validPassword}
         size={size}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
@@ -734,6 +737,7 @@ export function PasswordStrengthExample({ size }: Props) {
         label="確認密碼"
         type="password"
         revealable
+        valid={validPassword && confirm.length > 0 && confirm === password}
         size={size}
         value={confirm}
         onChange={(event) => setConfirm(event.target.value)}

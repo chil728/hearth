@@ -108,6 +108,7 @@ export function TextField({
   label,
   labelAction,
   error,
+  valid = false,
   size = "md",
   layout = "stack",
   type = "text",
@@ -117,13 +118,15 @@ export function TextField({
 }: FieldProps<"input"> & {
   type?: "text" | "email" | "tel" | "url" | "password";
   revealable?: boolean;
+  valid?: boolean;
 }) {
   const uid = useId();
   const inputId = id ?? uid;
   const [revealed, setRevealed] = useState(false);
   const canReveal = type === "password" && revealable;
+  const showValid = valid && !error && !props.disabled;
 
-  if (canReveal) {
+  if (canReveal || showValid) {
     const toggleLabel = `${revealed ? "隱藏" : "顯示"}${label}`;
     return (
       <Field
@@ -134,22 +137,33 @@ export function TextField({
         layout={layout}
         error={error}
       >
-        <div className={styles.passwordWrap} data-disabled={props.disabled || undefined}>
+        <div
+          className={styles.passwordWrap}
+          data-disabled={props.disabled || undefined}
+          data-valid={showValid || undefined}
+        >
           <input
             autoComplete="off"
             {...props}
             className={styles.passwordInput}
             id={inputId}
-            type={revealed ? "text" : "password"}
+            type={canReveal && revealed ? "text" : type}
             {...validation(inputId, error, props["aria-describedby"])}
           />
-          <IconButton
-            label={toggleLabel}
-            icon={revealed ? "visibility-off-outline" : "visibility-outline"}
-            aria-pressed={revealed}
-            disabled={props.disabled}
-            onClick={() => setRevealed((prev) => !prev)}
-          />
+          {showValid && (
+            <span className={styles.validMark} aria-hidden="true">
+              <Icon name="check" size="sm" />
+            </span>
+          )}
+          {canReveal && (
+            <IconButton
+              label={toggleLabel}
+              icon={revealed ? "visibility-off-outline" : "visibility-outline"}
+              aria-pressed={revealed}
+              disabled={props.disabled}
+              onClick={() => setRevealed((prev) => !prev)}
+            />
+          )}
         </div>
       </Field>
     );

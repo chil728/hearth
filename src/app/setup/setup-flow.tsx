@@ -562,6 +562,7 @@ export function SetupFlow({
               autoComplete="new-password"
               maxLength={256}
               value={password}
+              valid={passwordEval.valid}
               error={fieldError && !passwordEval.valid ? fieldError : undefined}
               onChange={(event) => {
                 setPassword(event.target.value);
@@ -578,6 +579,7 @@ export function SetupFlow({
               autoComplete="new-password"
               maxLength={256}
               value={confirmPassword}
+              valid={passwordEval.valid && confirmPassword.length > 0 && confirmPassword === password}
               error={fieldError && passwordEval.valid ? fieldError : undefined}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);

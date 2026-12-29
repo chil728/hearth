@@ -123,6 +123,7 @@ export function AccountForm({ initialTheme }: { initialTheme: Theme }) {
                 autoComplete="new-password"
                 maxLength={256}
                 value={password}
+                valid={pwEval.valid}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <PasswordStrength value={password} compact />

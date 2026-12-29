@@ -43,6 +43,20 @@
   composes: control inputGroup from "../foundations/control.module.css";
 }
 
+.passwordWrap[data-valid="true"]:not([data-disabled="true"]):not(:has(> [aria-invalid="true"])),
+.input[data-valid="true"]:not(:disabled):not([aria-invalid="true"]) {
+  border-color: var(--color-success);
+}
+
+.validMark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-success);
+  pointer-events: none;
+}
+
 .passwordInput {
   composes: innerInput from "../foundations/control.module.css";
 }

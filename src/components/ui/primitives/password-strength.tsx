@@ -64,22 +64,20 @@ export function PasswordStrength({
             <span>{rule.label}</span>
           </li>
         ))}
-        {hasConfirm && (
+        {showConfirm && (
           <li
             className={styles.rule}
-            data-met={matches || undefined}
-            data-mismatch={!matches || undefined}
+            data-met={hasConfirm && matches ? true : undefined}
+            data-mismatch={hasConfirm && !matches ? true : undefined}
           >
-            {matches ? (
+            {hasConfirm ? (
               <span className={styles.checkIcon} aria-hidden="true">
-                <Icon name="check-circle-outline" size="sm" />
+                <Icon name={matches ? "check-circle-outline" : "error-outline"} size="sm" />
               </span>
             ) : (
-              <span className={styles.checkIcon} aria-hidden="true">
-                <Icon name="error-outline" size="sm" />
-              </span>
+              <span className={styles.dot} aria-hidden="true" />
             )}
-            <span>{matches ? "兩次密碼輸入相符" : "兩次密碼輸入不一致"}</span>
+            <span>{hasConfirm && !matches ? "兩次密碼輸入不一致" : "兩次密碼輸入相符"}</span>
           </li>
         )}
       </ul>

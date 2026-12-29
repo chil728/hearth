@@ -25,7 +25,7 @@ import {
   type IconName,
   Text,
 } from "../primitives/base";
-import { Dialog, Drawer, EmptyState, Popover, useToast } from "../components/feedback";
+import { Alert, Dialog, Drawer, EmptyState, type Notify, Popover, useToast } from "../components/feedback";
 import { Form, SegmentedControl, Switch, TextArea, TextField } from "../primitives/fields";
 import { PasswordStrength } from "../primitives/password-strength";
 import { NumberField, Slider } from "../components/inputs";
@@ -151,6 +151,7 @@ export type SettingsWorkspaceProps = {
   onHouseholdSave?: (household: SettingsHousehold) => void;
   onCalendarSave?: (prefs: SettingsCalendarPrefs) => void;
   onAccountingSave?: (prefs: SettingsAccountingPrefs) => void;
+  onNotify?: Notify;
   embedded?: boolean;
 };
 
@@ -380,6 +381,7 @@ export function SettingsWorkspace({
   onHouseholdSave,
   onCalendarSave,
   onAccountingSave,
+  onNotify,
   embedded = false,
 }: SettingsWorkspaceProps) {
   const rail = usePanelWidth("設定分類寬度",204,176,320,settingsWidth,onSettingsWidthChange);
@@ -387,7 +389,8 @@ export function SettingsWorkspace({
   const insetSidebar = useInsetSidebar();
   const inShell = Boolean(insetSidebar);
   const dialogLayout = insetSidebar?.isDesktop === false ? "stack" : "inline";
-  const { notify, toast } = useToast();
+  const { notify: localNotify, toast } = useToast();
+  const notify = onNotify ?? localNotify;
 
   // Active section
   const [uncontrolledSection, setUncontrolledSection] = useState<SettingsSectionId>(initialSection);
@@ -655,7 +658,7 @@ export function SettingsWorkspace({
       requestAnimationFrame(() => {
         scrollRef.current?.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus();
       });
-      notify("請先修正標示錯誤的欄位。", "danger");
+      notify("請先修正標示錯誤的欄位。", "warning");
       return;
     }
 
@@ -944,7 +947,7 @@ export function SettingsWorkspace({
                 <div className={styles.rowInfo}>
                   <strong className={styles.rowLabel}>用戶名</strong>
                   <Text muted small>
-                    用於登入 Hearth，建立後無法變更。
+                    建立後無法變更。
                   </Text>
                 </div>
                 <div className={styles.rowControl}>
@@ -963,9 +966,6 @@ export function SettingsWorkspace({
         <div key="profile-email" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>電子郵件</strong>
-            <Text muted small>
-              用於登入 Hearth。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             {accountActions ? (
@@ -1029,9 +1029,6 @@ export function SettingsWorkspace({
               <div key="profile-age" className={styles.row}>
                 <div className={styles.rowInfo}>
                   <strong className={styles.rowLabel}>年齡</strong>
-                  <Text muted small>
-                    只有你可以查看。
-                  </Text>
                 </div>
                 <div className={styles.rowEnd}>
                   <NumberField
@@ -1063,9 +1060,6 @@ export function SettingsWorkspace({
               <div key="profile-gender" className={styles.row}>
                 <div className={styles.rowInfo}>
                   <strong className={styles.rowLabel}>性別</strong>
-                  <Text muted small>
-                    只有你可以查看。
-                  </Text>
                 </div>
                 <div className={styles.rowControl}>
                   <Select
@@ -1093,9 +1087,6 @@ export function SettingsWorkspace({
         <div key="profile-phone" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>聯絡電話</strong>
-            <Text muted small>
-              只有你可以查看。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             <TextField
@@ -1122,9 +1113,6 @@ export function SettingsWorkspace({
         <div key="profile-note" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>個人備註</strong>
-            <Text muted small>
-              只有你能看到這段備註。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             <TextArea
@@ -1277,9 +1265,6 @@ export function SettingsWorkspace({
         <div key="household-name" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>空間名稱</strong>
-            <Text muted small>
-              只有你能看到這個名稱。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             <TextField
@@ -1306,9 +1291,6 @@ export function SettingsWorkspace({
         <div key="household-timezone" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>空間時區</strong>
-            <Text muted small>
-              用於顯示當地時間。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             <Select
@@ -1335,9 +1317,6 @@ export function SettingsWorkspace({
         <div key="calendar-week-start" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>每週起始日</strong>
-            <Text muted small>
-              套用到你的月曆和週曆。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <SegmentedControl
@@ -1386,9 +1365,6 @@ export function SettingsWorkspace({
         <div key="calendar-density" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>時間格密度</strong>
-            <Text muted small>
-              精簡模式可同時顯示更多時段。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <SegmentedControl
@@ -1411,9 +1387,6 @@ export function SettingsWorkspace({
         <div key="calendar-hours" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>顯示時間區間</strong>
-            <Text muted small>
-              選擇日曆和週曆的起訖時間。
-            </Text>
           </div>
           <div className={styles.timeRangeGrid}>
             <Select
@@ -1442,9 +1415,6 @@ export function SettingsWorkspace({
         <div key="calendar-channel" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>通知管道</strong>
-            <Text muted small>
-              選擇行程提醒與變更通知的送達方式。
-            </Text>
           </div>
           <div className={styles.rowControl}>
             <Select
@@ -1508,9 +1478,6 @@ export function SettingsWorkspace({
         <div key="calendar-instant-alert" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>行程異動通知</strong>
-            <Text muted small>
-              其他成員新增或調整共享行程時立即通知。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <Switch
@@ -1537,9 +1504,6 @@ export function SettingsWorkspace({
         <div key="calendar-weekly-digest" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>每週日傍晚寄送下週摘要</strong>
-            <Text muted small>
-              彙整未來七天行程與待準備項目。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <Switch
@@ -1604,9 +1568,6 @@ export function SettingsWorkspace({
         <div key="accounting-settlement-day" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>每月結算日</strong>
-            <Text muted small>
-              可選每月 1 至 28 日。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <NumberField
@@ -1711,9 +1672,6 @@ export function SettingsWorkspace({
         <div key="accounting-reminder" className={styles.row}>
           <div className={styles.rowInfo}>
             <strong className={styles.rowLabel}>結算日提醒</strong>
-            <Text muted small>
-              於結算日前一天提醒我補齊當月帳目。
-            </Text>
           </div>
           <div className={styles.rowEnd}>
             <Switch
@@ -2373,6 +2331,7 @@ export function SettingsWorkspace({
               aria-describedby={`${uid}-password-rules`}
               autoComplete="new-password"
               value={newPassword}
+              valid={evaluatePassword(newPassword).valid && newPassword !== currentPassword}
               error={passwordErrors.next}
               onChange={(event) => {
                 setNewPassword(event.target.value);
@@ -2390,6 +2349,11 @@ export function SettingsWorkspace({
               revealable
               autoComplete="new-password"
               value={confirmPassword}
+              valid={
+                evaluatePassword(newPassword).valid &&
+                confirmPassword.length > 0 &&
+                confirmPassword === newPassword
+              }
               error={passwordErrors.confirm}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);
@@ -2410,7 +2374,9 @@ export function SettingsWorkspace({
                 compact
               />
             </div>
-            {passwordFailed && <p role="alert">無法更新密碼。請確認目前密碼後再試一次。</p>}
+            {passwordFailed && (
+              <Alert tone="danger">無法更新密碼。請確認目前密碼後再試一次。</Alert>
+            )}
             <FormActions
               onCancel={closePassword}
               pending={passwordPending}
@@ -2469,6 +2435,7 @@ export function SettingsWorkspace({
                   size="lg"
                   revealable
                   value={initialPassword}
+                  valid={evaluatePassword(initialPassword).valid}
                   aria-describedby={`${uid}-initial-rules`}
                   error={
                     initialPassword && !evaluatePassword(initialPassword).valid
@@ -2485,7 +2452,9 @@ export function SettingsWorkspace({
                 </div>
               </>
             )}
-            {addMemberFailed && <p role="alert">無法確認是否已新增成員。請檢查連線與成員名單後再試。</p>}
+            {addMemberFailed && (
+              <Alert tone="danger">無法確認是否已新增成員。請檢查連線與成員名單後再試。</Alert>
+            )}
             <FormActions
               onCancel={closeAddMember}
               disabled={Boolean(accountActions && !evaluatePassword(initialPassword).valid)}
@@ -2506,7 +2475,7 @@ export function SettingsWorkspace({
         onConfirm={confirmRemoveMember}
       />
 
-      {toast}
+      {!onNotify && toast}
     </div>
   );
 }
