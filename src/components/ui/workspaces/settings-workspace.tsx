@@ -2354,7 +2354,11 @@ export function SettingsWorkspace({
                 confirmPassword.length > 0 &&
                 confirmPassword === newPassword
               }
-              error={passwordErrors.confirm}
+              error={
+                confirmPassword.length > 0 && confirmPassword !== newPassword
+                  ? "兩次密碼輸入不一致。"
+                  : passwordErrors.confirm
+              }
               onChange={(event) => {
                 setConfirmPassword(event.target.value);
                 if (passwordErrors.confirm) {

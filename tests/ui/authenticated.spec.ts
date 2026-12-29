@@ -35,17 +35,16 @@ if (process.env.HEARTH_UI_AUDIT === "1") {
       if(await page.getByRole("heading",{name:"設定新密碼"}).isVisible()){
         await page.getByLabel("新密碼",{exact:true}).fill("AuditPass2026!");
         await page.getByLabel("確認新密碼",{exact:true}).fill("AuditPass2026!");
-        await button("設定密碼並繼續").click();
+        await button("繼續").click();
       }
       await field("用戶名").fill("audit-admin");
       await button("繼續").click();
       await button("繼續").click();
       await page.getByRole("radio",exact("不透露")).click();
       await button("繼續").click();
-      await button("略過此步驟").click();
-      await button("略過此步驟").click();
-      await button("略過此步驟").click();
-      await button("完成並進入總覽").click();
+      await button("略過").click();
+      await button("略過").click();
+      await button("完成").click();
     }
     await button("記一筆").click();
     await page.getByLabel(/^金額/).fill("125");

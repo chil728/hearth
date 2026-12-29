@@ -1,6 +1,6 @@
 .group {
   display: grid;
-  gap: var(--space-3);
+  gap: 10px;
   width: 100%;
 }
 
@@ -9,12 +9,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: 58px;
+  min-height: 54px;
   padding: var(--space-3) 20px;
   border-radius: var(--radius-panel);
   background: var(--color-surface-subtle);
   color: var(--color-text);
-  border: 1px solid var(--color-line);
+  border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
   outline: none;
@@ -27,11 +27,11 @@
 
 .option[data-hovered="true"]:not([data-selected="true"]) {
   background: var(--color-field-hover);
-  border-color: var(--color-line-strong);
+  border-color: var(--color-line);
 }
 
 .option[data-pressed="true"] {
-  transform: scale(0.99);
+  transform: scale(0.985);
 }
 
 .option[data-selected="true"] {

@@ -37,7 +37,17 @@ export {
 export { PasswordStrength } from "./primitives/password-strength";
 export { ChoiceList, type ChoiceListOption } from "./primitives/choice-list";
 export { WheelPicker } from "./components/wheel-picker";
-export { SetupWizard, type SetupWizardProps } from "./workspaces/setup-wizard";
+export {
+  SetupBudgetPreview,
+  SetupGoogleBlock,
+  SetupRow,
+  SetupRowList,
+  SetupTimePair,
+  SetupUsernameChecks,
+  SetupWeekPreview,
+  SetupWizard,
+  type SetupWizardProps,
+} from "./workspaces/setup-wizard";
 export { ColorPicker, NumberField, Slider, ComboBox } from "./components/inputs";
 export {
   Select,

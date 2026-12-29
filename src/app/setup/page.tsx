@@ -1,6 +1,4 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { readTheme } from "../appearance";
 import { accountSession } from "@/server/auth";
 import { SetupFlow } from "./setup-flow";
 
@@ -34,7 +32,6 @@ export default async function Page({
       googleStatus={
         params.google === "linked" || params.google === "failed" ? params.google : undefined
       }
-      initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)}
       initialPreferences={who.user.preferences}
     />
   );

@@ -722,27 +722,31 @@ export function PasswordStrengthExample({ size }: Props) {
   const [password, setPassword] = useState("Hearth2026");
   const [confirm, setConfirm] = useState("Hearth2026");
   const validPassword = evaluatePassword(password).valid;
+  const mismatch = confirm.length > 0 && confirm !== password;
   return (
-    <Stack gap={12} fullWidth>
-      <TextField
-        label="新密碼"
-        type="password"
-        revealable
-        valid={validPassword}
-        size={size}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      <TextField
-        label="確認密碼"
-        type="password"
-        revealable
-        valid={validPassword && confirm.length > 0 && confirm === password}
-        size={size}
-        value={confirm}
-        onChange={(event) => setConfirm(event.target.value)}
-      />
-      <PasswordStrength value={password} confirmValue={confirm} showConfirm />
+    <Stack gap={24} fullWidth>
+      <Stack gap={16} fullWidth>
+        <TextField
+          label="新密碼"
+          type="password"
+          revealable
+          valid={validPassword}
+          size={size}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <TextField
+          label="確認密碼"
+          type="password"
+          revealable
+          valid={validPassword && confirm.length > 0 && !mismatch}
+          error={mismatch ? "兩次密碼輸入不一致。" : undefined}
+          size={size}
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+        />
+      </Stack>
+      <PasswordStrength value={password} />
     </Stack>
   );
 }
@@ -771,17 +775,16 @@ export function WheelPickerExample() {
 
 export function SetupWizardExample() {
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [age, setAge] = useState(25);
   const [gender, setGender] = useState("不透露");
   const steps = [
     {
       title: "你的年齡是？",
-      description: "上下滑動、使用方向鍵或點擊數字輸入。",
       content: <WheelPicker label="年齡" value={age} min={1} max={120} unit="歲" onChange={setAge} />,
     },
     {
       title: "你的性別是？",
-      description: "選擇後僅會顯示在個人資料中。",
       content: (
         <ChoiceList
           label="性別"
@@ -803,12 +806,27 @@ export function SetupWizardExample() {
       embedded
       stepIndex={step}
       totalSteps={steps.length}
+      direction={direction}
       title={current.title}
-      description={current.description}
-      onBack={step > 0 ? () => setStep(step - 1) : undefined}
+      onBack={
+        step > 0
+          ? () => {
+              setDirection("backward");
+              setStep(step - 1);
+            }
+          : undefined
+      }
       footer={
-        <Button fullWidth size="lg" onClick={() => setStep((step + 1) % steps.length)}>
-          {step === steps.length - 1 ? "回到第一步" : "繼續"}
+        <Button
+          fullWidth
+          size="lg"
+          onClick={() => {
+            const next = (step + 1) % steps.length;
+            setDirection(next > step ? "forward" : "backward");
+            setStep(next);
+          }}
+        >
+          {step === steps.length - 1 ? "完成" : "繼續"}
         </Button>
       }
     >

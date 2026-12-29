@@ -6,8 +6,6 @@ import styles from "./password-strength.module.css";
 
 export function PasswordStrength({
   value,
-  confirmValue,
-  showConfirm = false,
   id,
   compact = false,
 }: {
@@ -18,8 +16,6 @@ export function PasswordStrength({
   compact?: boolean;
 }) {
   const result = evaluatePassword(value);
-  const hasConfirm = showConfirm && typeof confirmValue === "string" && confirmValue.length > 0;
-  const matches = hasConfirm && confirmValue === value;
 
   return (
     <div id={id} className={styles.root} data-compact={compact || undefined} aria-live="polite">
@@ -64,22 +60,6 @@ export function PasswordStrength({
             <span>{rule.label}</span>
           </li>
         ))}
-        {showConfirm && (
-          <li
-            className={styles.rule}
-            data-met={hasConfirm && matches ? true : undefined}
-            data-mismatch={hasConfirm && !matches ? true : undefined}
-          >
-            {hasConfirm ? (
-              <span className={styles.checkIcon} aria-hidden="true">
-                <Icon name={matches ? "check-circle-outline" : "error-outline"} size="sm" />
-              </span>
-            ) : (
-              <span className={styles.dot} aria-hidden="true" />
-            )}
-            <span>{hasConfirm && !matches ? "兩次密碼輸入不一致" : "兩次密碼輸入相符"}</span>
-          </li>
-        )}
       </ul>
     </div>
   );

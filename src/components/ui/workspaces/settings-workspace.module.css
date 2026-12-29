@@ -671,6 +671,10 @@
   color: var(--color-success);
 }
 
+.passwordStrengthWrap {
+  padding-top: var(--space-3);
+}
+
 .passwordStrengthWrap[data-inline="true"] {
   margin-inline-start: calc(var(--field-label-width, 4.5rem) + 12px);
 }

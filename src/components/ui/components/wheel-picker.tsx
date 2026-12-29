@@ -1,31 +1,43 @@
 "use client";
 
 import {
-  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type WheelEvent,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { IconButton } from "../primitives/base";
 import styles from "./wheel-picker.module.css";
 
-const STEP_PX = 40;
-const TICKS = [
-  { id: "t0", tier: "far" },
-  { id: "t1", tier: "far" },
-  { id: "t2", tier: "mid" },
-  { id: "t3", tier: "mid" },
-  { id: "t4", tier: "near" },
-  { id: "t5", tier: "center" },
-  { id: "t6", tier: "near" },
-  { id: "t7", tier: "mid" },
-  { id: "t8", tier: "mid" },
-  { id: "t9", tier: "far" },
-  { id: "t10", tier: "far" },
-] as const;
+const SLOT_HEIGHT = 64;
+const TICK_GAP = 12;
+const SPRING_K = 210;
+const SPRING_C = 28.9;
+const FRICTION = 4.6;
+const ITEM_RADIUS = 4;
+const TICK_RADIUS = 13;
+
+function rubberBand(value: number, min: number, max: number) {
+  if (value < min) {
+    const over = min - value;
+    return min - (over / (1 + over * 0.48)) * 0.55;
+  }
+  if (value > max) {
+    const over = value - max;
+    return max + (over / (1 + over * 0.48)) * 0.55;
+  }
+  return value;
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export function WheelPicker({
   label,
@@ -42,19 +54,179 @@ export function WheelPicker({
   max?: number;
   unit?: string;
 }) {
+  const clamp = useCallback(
+    (next: number) => Math.max(min, Math.min(max, next)),
+    [min, max],
+  );
+  const clampInt = useCallback(
+    (next: number) => Math.max(min, Math.min(max, Math.round(next))),
+    [min, max],
+  );
+
+  const [center, setCenter] = useState(() => clampInt(value));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
-  const [dragOffset, setDragOffset] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const wheelAcc = useRef(0);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef(new Map<number, HTMLButtonElement>());
+  const tickRefs = useRef(new Map<number, HTMLDivElement>());
+
+  const posRef = useRef(clampInt(value));
+  const velRef = useRef(0);
+  const targetRef = useRef(clampInt(value));
+  const modeRef = useRef<"idle" | "drag" | "momentum" | "spring">("idle");
+  const rafRef = useRef<number | null>(null);
+  const lastTimeRef = useRef(0);
+  const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onChangeRef = useRef(onChange);
+  const lastEmittedRef = useRef(clampInt(value));
+
   const dragRef = useRef<{
     id: number;
     startY: number;
-    startValue: number;
+    startPos: number;
     moved: boolean;
+    samples: { t: number; pos: number }[];
   } | null>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const paint = useCallback(
+    (p: number) => {
+      for (const [num, node] of itemRefs.current) {
+        const d = num - p;
+        const absD = Math.abs(d);
+        const y = d * SLOT_HEIGHT;
+        const scale = Math.max(0.64, 1 - absD * 0.165);
+        const rotateX = Math.max(-56, Math.min(56, -d * 18));
+        node.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${rotateX.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      }
+
+      for (const [num, node] of tickRefs.current) {
+        const d = num - p;
+        const y = d * TICK_GAP;
+        node.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      }
+    },
+    [],
+  );
+
+  const syncCenter = useCallback(
+    (p: number) => {
+      const rounded = clampInt(p);
+      setCenter((prev) => (prev === rounded ? prev : rounded));
+      if (rounded !== lastEmittedRef.current) {
+        lastEmittedRef.current = rounded;
+        onChangeRef.current(rounded);
+      }
+    },
+    [clampInt],
+  );
+
+  const stopLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const stepPhysics = useCallback(
+    (now: number) => {
+      const dt = Math.min(0.04, Math.max(0.001, (now - lastTimeRef.current) / 1000));
+      lastTimeRef.current = now;
+
+      let pos = posRef.current;
+      let vel = velRef.current;
+      const mode = modeRef.current;
+
+      if (mode === "momentum") {
+        vel *= Math.exp(-dt * FRICTION);
+        pos += vel * dt;
+
+        if (pos < min || pos > max) {
+          const bound = pos < min ? min : max;
+          const force = -280 * (pos - bound) - 26 * vel;
+          vel += force * dt;
+          if (Math.abs(vel) < 0.8) {
+            targetRef.current = bound;
+            modeRef.current = "spring";
+          }
+        } else if (Math.abs(vel) < 1.35) {
+          targetRef.current = clampInt(pos + vel * 0.14);
+          modeRef.current = "spring";
+        }
+      } else if (mode === "spring") {
+        const target = targetRef.current;
+        const force = -SPRING_K * (pos - target) - SPRING_C * vel;
+        vel += force * dt;
+        pos += vel * dt;
+
+        if (Math.abs(pos - target) < 0.002 && Math.abs(vel) < 0.02) {
+          posRef.current = target;
+          velRef.current = 0;
+          modeRef.current = "idle";
+          paint(target);
+          syncCenter(target);
+          rafRef.current = null;
+          return;
+        }
+      } else {
+        rafRef.current = null;
+        return;
+      }
+
+      posRef.current = pos;
+      velRef.current = vel;
+      paint(pos);
+      syncCenter(pos);
+      rafRef.current = requestAnimationFrame(stepPhysics);
+    },
+    [clampInt, max, min, paint, syncCenter],
+  );
+
+  const ensureLoop = useCallback(() => {
+    if (rafRef.current === null) {
+      lastTimeRef.current = performance.now();
+      rafRef.current = requestAnimationFrame(stepPhysics);
+    }
+  }, [stepPhysics]);
+
+  const scrollTo = useCallback(
+    (next: number, instant = false) => {
+      const target = clampInt(next);
+      targetRef.current = target;
+      if (instant || prefersReducedMotion()) {
+        stopLoop();
+        modeRef.current = "idle";
+        posRef.current = target;
+        velRef.current = 0;
+        paint(target);
+        syncCenter(target);
+        return;
+      }
+      modeRef.current = "spring";
+      ensureLoop();
+    },
+    [clampInt, ensureLoop, paint, stopLoop, syncCenter],
+  );
+
+  useEffect(() => {
+    const clamped = clampInt(value);
+    if (modeRef.current === "idle" && clamped !== lastEmittedRef.current) {
+      lastEmittedRef.current = clamped;
+      posRef.current = clamped;
+      targetRef.current = clamped;
+      setCenter(clamped);
+      paint(clamped);
+    }
+  }, [value, clampInt, paint]);
+
+  useLayoutEffect(() => {
+    paint(posRef.current);
+  });
 
   useEffect(() => {
     if (editing) {
@@ -63,40 +235,45 @@ export function WheelPicker({
     }
   }, [editing]);
 
-  const clamp = (next: number) => Math.max(min, Math.min(max, Math.round(next)));
+  useEffect(() => {
+    return () => {
+      stopLoop();
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    };
+  }, [stopLoop]);
 
   function commitDraft() {
     setEditing(false);
     const parsed = Number.parseInt(draft.trim(), 10);
     if (Number.isFinite(parsed)) {
-      onChange(clamp(parsed));
+      scrollTo(parsed, true);
     }
-    requestAnimationFrame(() => frameRef.current?.focus());
+    requestAnimationFrame(() => stageRef.current?.focus());
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (editing) return;
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      onChange(clamp(value - 1));
+      scrollTo(targetRef.current - 1);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      onChange(clamp(value + 1));
+      scrollTo(targetRef.current + 1);
     } else if (event.key === "PageUp") {
       event.preventDefault();
-      onChange(clamp(value - 10));
+      scrollTo(targetRef.current - 10);
     } else if (event.key === "PageDown") {
       event.preventDefault();
-      onChange(clamp(value + 10));
+      scrollTo(targetRef.current + 10);
     } else if (event.key === "Home") {
       event.preventDefault();
-      onChange(min);
+      scrollTo(min);
     } else if (event.key === "End") {
       event.preventDefault();
-      onChange(max);
+      scrollTo(max);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      setDraft(String(value));
+      setDraft(String(center));
       setEditing(true);
     }
   }
@@ -104,77 +281,138 @@ export function WheelPicker({
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
     if (editing) return;
     event.preventDefault();
-    wheelAcc.current += event.deltaY;
-    const steps = Math.trunc(wheelAcc.current / 36);
-    if (steps !== 0) {
-      wheelAcc.current -= steps * 36;
-      onChange(clamp(value + steps));
+    const deltaSteps = event.deltaY / 115;
+    if (prefersReducedMotion()) {
+      const next = clampInt(posRef.current + (deltaSteps > 0 ? 1 : -1));
+      scrollTo(next, true);
+      return;
     }
+    const base = modeRef.current === "spring" ? targetRef.current : posRef.current;
+    const nextPos = clamp(base + deltaSteps);
+    targetRef.current = nextPos;
+    modeRef.current = "spring";
+    ensureLoop();
+
+    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    wheelTimerRef.current = setTimeout(() => {
+      if (modeRef.current !== "drag") {
+        targetRef.current = clampInt(targetRef.current);
+        modeRef.current = "spring";
+        ensureLoop();
+      }
+    }, 90);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (editing || event.button !== 0) return;
     if ((event.target as HTMLElement).closest("input")) return;
+    stopLoop();
+    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    modeRef.current = "idle";
+    velRef.current = 0;
     dragRef.current = {
       id: event.pointerId,
       startY: event.clientY,
-      startValue: value,
+      startPos: posRef.current,
       moved: false,
+      samples: [{ t: performance.now(), pos: posRef.current }],
     };
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
-    const frame = frameRef.current;
-    if (!drag || !frame || drag.id !== event.pointerId) return;
+    const stage = stageRef.current;
+    if (!drag || !stage || drag.id !== event.pointerId) return;
     const dy = event.clientY - drag.startY;
-    if (!drag.moved && Math.abs(dy) > 6) {
+    if (!drag.moved && Math.abs(dy) > 5) {
       drag.moved = true;
-      setDragging(true);
-      frame.setPointerCapture(event.pointerId);
+      modeRef.current = "drag";
+      stage.setPointerCapture(event.pointerId);
     }
     if (!drag.moved) return;
-    const deltaSteps = Math.round(-dy / STEP_PX);
-    const next = clamp(drag.startValue + deltaSteps);
-    if (next !== value) onChange(next);
-    const remainder = dy + deltaSteps * STEP_PX;
-    setDragOffset(Math.max(-18, Math.min(18, remainder * 0.4)));
+
+    const raw = drag.startPos - dy / SLOT_HEIGHT;
+    const damped = rubberBand(raw, min, max);
+    posRef.current = damped;
+    const now = performance.now();
+    drag.samples.push({ t: now, pos: damped });
+    if (drag.samples.length > 8) drag.samples.shift();
+    paint(damped);
+    syncCenter(damped);
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
-    const frame = frameRef.current;
+    const stage = stageRef.current;
     if (!drag || drag.id !== event.pointerId) return;
-    if (drag.moved && frame?.hasPointerCapture(event.pointerId)) {
-      frame.releasePointerCapture(event.pointerId);
-    }
     dragRef.current = null;
-    setDragging(false);
-    setDragOffset(0);
+    if (drag.moved && stage?.hasPointerCapture(event.pointerId)) {
+      stage.releasePointerCapture(event.pointerId);
+    }
+    if (!drag.moved) {
+      const targetButton = (event.target as HTMLElement).closest("button[data-value]");
+      if (targetButton) {
+        const clicked = Number(targetButton.getAttribute("data-value"));
+        if (clicked === center) {
+          setDraft(String(center));
+          setEditing(true);
+        } else {
+          scrollTo(clicked);
+        }
+      }
+      return;
+    }
+
+    if (prefersReducedMotion()) {
+      scrollTo(posRef.current, true);
+      return;
+    }
+
+    const now = performance.now();
+    const recent = drag.samples.filter((s) => now - s.t <= 110);
+    let velocity = 0;
+    if (recent.length >= 2) {
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      const dt = (last.t - first.t) / 1000;
+      if (dt > 0.008) {
+        velocity = Math.max(-26, Math.min(26, (last.pos - first.pos) / dt));
+      }
+    }
+
+    velRef.current = velocity;
+    if (Math.abs(velocity) > 1.2) {
+      modeRef.current = "momentum";
+      ensureLoop();
+    } else {
+      targetRef.current = clampInt(posRef.current);
+      modeRef.current = "spring";
+      ensureLoop();
+    }
   }
 
-  const slots = [-2, -1, 0, 1, 2].map((delta) => {
-    const num = value + delta;
-    return {
-      delta,
-      num,
-      distance: Math.abs(delta),
-      valid: num >= min && num <= max,
-    };
-  });
+  const visibleItems: number[] = [];
+  for (let n = center - ITEM_RADIUS; n <= center + ITEM_RADIUS; n++) {
+    if (n >= min && n <= max) visibleItems.push(n);
+  }
+
+  const visibleTicks: number[] = [];
+  for (let n = center - TICK_RADIUS; n <= center + TICK_RADIUS; n++) {
+    if (n >= min && n <= max) visibleTicks.push(n);
+  }
 
   return (
     <div className={styles.root}>
       <div
-        ref={frameRef}
-        className={styles.frame}
+        ref={stageRef}
+        className={styles.stage}
         role="spinbutton"
         tabIndex={editing ? -1 : 0}
         aria-label={label}
         aria-valuemin={min}
         aria-valuemax={max}
-        aria-valuenow={value}
-        aria-valuetext={unit ? `${value} ${unit}` : String(value)}
+        aria-valuenow={center}
+        aria-valuetext={unit ? `${center} ${unit}` : String(center)}
         onKeyDown={handleKeyDown}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
@@ -182,85 +420,84 @@ export function WheelPicker({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <div className={styles.highlight} aria-hidden="true" />
-        <div
-          className={styles.reel}
-          data-dragging={dragging}
-          style={{ "--wheel-offset": `${dragOffset}px` } as CSSProperties}
-        >
-          {slots.map((slot) =>
-            slot.delta === 0 && editing ? (
-              <input
-                ref={inputRef}
-                key="editing"
-                className={styles.directInput}
-                type="text"
-                inputMode="numeric"
-                aria-label={label}
-                maxLength={3}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
-                onBlur={commitDraft}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    commitDraft();
-                  } else if (event.key === "Escape") {
-                    event.preventDefault();
-                    setEditing(false);
-                    requestAnimationFrame(() => frameRef.current?.focus());
-                  }
-                }}
-              />
-            ) : (
+        <div className={styles.band} aria-hidden="true" />
+
+        <div className={styles.drum}>
+          {visibleItems.map((num) => {
+            const dist = Math.abs(num - center);
+            if (num === center && editing) {
+              return (
+                <input
+                  key="editing"
+                  ref={inputRef}
+                  className={styles.directInput}
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={label}
+                  maxLength={3}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+                  onBlur={commitDraft}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      commitDraft();
+                    } else if (event.key === "Escape") {
+                      event.preventDefault();
+                      setEditing(false);
+                      requestAnimationFrame(() => stageRef.current?.focus());
+                    }
+                  }}
+                />
+              );
+            }
+            return (
               <button
-                key={slot.delta}
+                key={num}
+                ref={(node) => {
+                  if (node) itemRefs.current.set(num, node);
+                  else itemRefs.current.delete(num);
+                }}
                 type="button"
                 tabIndex={-1}
+                data-value={num}
+                data-distance={dist}
+                aria-hidden={dist > 2 ? true : undefined}
                 className={styles.item}
-                data-distance={slot.distance}
-                data-empty={!slot.valid || undefined}
-                onClick={() => {
-                  if (!slot.valid || dragging) return;
-                  if (slot.delta === 0) {
-                    setDraft(String(value));
-                    setEditing(true);
-                  } else {
-                    onChange(slot.num);
-                  }
-                }}
               >
-                <span>{slot.valid ? slot.num : ""}</span>
-                {slot.delta === 0 && unit && <span className={styles.unit}>{unit}</span>}
+                {num}
               </button>
-            ),
-          )}
+            );
+          })}
         </div>
 
-        <div className={styles.ruler} aria-hidden="true">
-          {TICKS.map((tick) => (
-            <span key={tick.id} className={styles.tick} data-tier={tick.tier} />
-          ))}
-        </div>
-      </div>
+        {unit && !editing && (
+          <span className={styles.unit} aria-hidden="true">
+            {unit}
+          </span>
+        )}
 
-      <div className={styles.hint}>
-        <IconButton
-          label="減少"
-          icon="remove"
-          variant="outline"
-          size="sm"
-          disabled={value <= min}
-          onClick={() => onChange(clamp(value - 1))}
-        />
-        <IconButton
-          label="增加"
-          icon="add"
-          variant="outline"
-          size="sm"
-          disabled={value >= max}
-          onClick={() => onChange(clamp(value + 1))}
-        />
+        <div className={styles.rulerWrap} aria-hidden="true">
+          {visibleTicks.map((num) => {
+            const tier = num % 10 === 0 ? "major" : num % 5 === 0 ? "mid" : "minor";
+            return (
+              <div
+                key={num}
+                ref={(node) => {
+                  if (node) tickRefs.current.set(num, node);
+                  else tickRefs.current.delete(num);
+                }}
+                className={styles.tickRow}
+                data-tier={tier}
+              >
+                {tier === "major" && <span className={styles.tickNum}>{num}</span>}
+                <span className={styles.tickLine} />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={styles.needle} aria-hidden="true" />
       </div>
     </div>
   );

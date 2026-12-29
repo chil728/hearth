@@ -43,7 +43,7 @@ export function evaluatePassword(value: string): PasswordEvaluation {
     { id: "length", label: `至少 ${PASSWORD_MIN} 個字元`, met: hasLength },
     { id: "uppercase", label: "至少 1 個大寫英文字母", met: hasUpper },
     { id: "number", label: "至少 1 個數字", met: hasNumber },
-    { id: "chars", label: "僅限英文字母、數字與英文半形符號", met: hasAllowedChars },
+    { id: "chars", label: "僅限英數與英文半形符號", met: hasAllowedChars },
   ];
   const valid = hasLength && hasUpper && hasNumber && hasAllowedChars;
   if (!value) {
