@@ -297,7 +297,6 @@ export function LoginScreen({
               )}
             </div>
 
-            {registrationHref && <div className={styles.statusLink}><Link href={registrationHref}>註冊帳號</Link></div>}
             {authError && <Alert tone="danger">{authError}</Alert>}
 
             {statusMessage && (
@@ -311,6 +310,15 @@ export function LoginScreen({
                   </div>
                 )}
               </div>
+            )}
+
+            {registrationHref && (
+              <p className={styles.registerPrompt}>
+                <span>還沒有帳號？</span>
+                <Link href={registrationHref} size="sm">
+                  註冊帳號
+                </Link>
+              </p>
             )}
           </div>
         </Form>

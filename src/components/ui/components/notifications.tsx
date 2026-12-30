@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Icon, IconButton } from "../primitives/base";
+import { IconButton } from "../primitives/base";
 import { SegmentedControl } from "../primitives/fields";
 import { scrollFadeRef } from "../foundations/scroll-fade";
+import { EmptyState } from "./feedback";
 import styles from "./notifications.module.css";
 
 export type NotificationItem = {
@@ -142,12 +143,11 @@ export function NotificationList({
           ))}
         </ul>
       ) : (
-        <div className={styles.empty} role="status">
-          <Icon name="notifications-outline" />
-          <span className={styles.emptyText}>
-            {isUnreadTab ? emptyUnreadMessage : emptyReadMessage}
-          </span>
-        </div>
+        <EmptyState
+          size="sm"
+          icon="notifications-outline"
+          message={isUnreadTab ? emptyUnreadMessage : emptyReadMessage}
+        />
       )}
     </div>
   );

@@ -885,26 +885,11 @@
   flex: 1;
 }
 
-.memberTriggerAvatars {
+.memberTriggerGroup {
   display: inline-flex;
   align-items: center;
   flex: none;
-}
-
-.memberTriggerAvatar {
-  display: inline-flex;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--color-field);
-}
-
-.memberTriggerAvatar + .memberTriggerAvatar {
-  margin-inline-start: -8px;
-}
-
-.memberTriggerAvatar > * {
-  width: 20px;
-  height: 20px;
-  font-size: var(--type-meta);
+  --avatar-ring: var(--color-surface-subtle);
 }
 
 .memberTriggerText {
@@ -1513,12 +1498,13 @@
   }
 }
 
-.customRepeatTrigger[aria-expanded="true"] > svg,
-.memberPickerTrigger[aria-expanded="true"] > svg {
-  transform: rotate(180deg);
+.gridLoading {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  padding: var(--space-8) var(--space-4);
 }
-
-.noEvents {padding:var(--space-3) var(--space-4); font-size:var(--type-small);color:var(--color-text-muted);text-align:center;}
 
 @container (max-width: 365px) {
   .mobileHeader {gap:var(--space-1);padding-inline:var(--space-2);}

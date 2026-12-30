@@ -262,26 +262,107 @@ const icons = {
 export function Alert({ tone = "info", children }: { tone?: ToastTone; children: ReactNode }) {
   return (
     <div className={styles.alert} data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
-      <Icon name={icons[tone]} />
-      {children}
+      <span className={styles.alertIcon} aria-hidden="true">
+        <Icon name={icons[tone]} size="sm" />
+      </span>
+      <span className={styles.alertText}>{children}</span>
     </div>
   );
 }
 
-export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
+export function EmptyState({
+  title,
+  message,
+  icon,
+  illustration,
+  action,
+  size = "md",
+}: {
+  title?: string;
+  message?: string;
+  icon?: IconName;
+  illustration?: ReactNode;
+  action?: ReactNode;
+  size?: Size;
+}) {
   return (
-    <div className={styles.empty}>
-      <span role="status">{message}</span>
-      {action}
+    <div className={styles.empty} data-size={size}>
+      {illustration ? (
+        <div className={styles.emptyIllustration} aria-hidden="true">
+          {illustration}
+        </div>
+      ) : icon ? (
+        <span className={styles.emptyIcon} aria-hidden="true">
+          <Icon name={icon} />
+        </span>
+      ) : null}
+      <div className={styles.emptyCopy} role="status">
+        {title && <strong className={styles.emptyTitle}>{title}</strong>}
+        {message && <span className={styles.emptyMessage}>{message}</span>}
+      </div>
+      {action && <div className={styles.emptyAction}>{action}</div>}
     </div>
   );
 }
 
-export function Loading({ label = "載入中" }: { label?: string }) {
+export function Loading({
+  label = "載入中",
+  detail,
+  size = "md",
+}: {
+  label?: string;
+  detail?: string;
+  size?: Size;
+}) {
+  const isInline = size === "sm";
   return (
-    <div className={styles.loading} role="status">
-      <span aria-hidden="true" />
-      {label}
+    <div className={styles.loading} data-size={size} role="status" aria-live="polite">
+      <div className={styles.hearthLoader} aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" focusable="false" aria-hidden="true">
+          <path
+            className={styles.hearthArchTrack}
+            d="M12 54V33a20 20 0 0 1 40 0v21"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            className={styles.hearthArchSweep}
+            d="M12 54V33a20 20 0 0 1 40 0v21"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            className={styles.hearthFlame}
+            d="M32 27c4.5 6.8 9 11.4 9 17.1A9 9 0 0 1 23 44.1C23 38.4 27.5 33.8 32 27Z"
+          />
+          <circle className={styles.hearthEmberA} cx="28" cy="24" r="2.2" />
+          <circle className={styles.hearthEmberB} cx="36" cy="21" r="1.8" />
+          <line
+            className={styles.hearthSill}
+            x1="8"
+            y1="56"
+            x2="56"
+            y2="56"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+      {isInline ? (
+        <span className={styles.loadingLabel}>{label}</span>
+      ) : (
+        <div className={styles.loadingCopy}>
+          <span className={styles.loadingLabel}>{label}</span>
+          {detail && <span className={styles.loadingDetail}>{detail}</span>}
+          {size === "lg" && (
+            <span className={styles.loadingTrack} aria-hidden="true">
+              <span className={styles.loadingBar} />
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -302,7 +383,7 @@ export function Toast({
   tone = "info",
   action,
   onClose,
-  duration = 4000,
+  duration,
 }: {
   message: string;
   tone?: ToastTone;
@@ -310,6 +391,7 @@ export function Toast({
   onClose: () => void;
   duration?: number;
 }) {
+  const effectiveDuration = duration ?? (tone === "danger" ? 6000 : 4000);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -333,10 +415,10 @@ export function Toast({
   }, []);
 
   useEffect(() => {
-    if (!message || hovered || focused || dragging || exiting || duration <= 0) return;
-    const timer = setTimeout(() => dismiss(), duration);
+    if (!message || hovered || focused || dragging || exiting || effectiveDuration <= 0) return;
+    const timer = setTimeout(() => dismiss(), effectiveDuration);
     return () => clearTimeout(timer);
-  }, [message, duration, hovered, focused, dragging, exiting]);
+  }, [message, effectiveDuration, hovered, focused, dragging, exiting]);
 
   if (!message) return null;
 

@@ -20,8 +20,8 @@ async function request(path: string, options?: RequestInit) {
     window.location.replace("/login");
     throw new Error("請重新登入。");
   }
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || "無法確認是否已儲存，請重新整理後檢查。");
   return result;
 }
 
@@ -269,6 +269,7 @@ export function useWorkspace(page: "overview" | "calendar" | "settings" | "syste
     events,
     shell,
     toast,
+    notify,
     save,
     savePrefs,
     calendar,

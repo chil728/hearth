@@ -1136,8 +1136,15 @@ export function categories({
         {
           name: "Loading",
           title: "載入中",
-          sample: '<Loading label="正在載入行程" />',
-          children: <Loading label="正在載入行程" />,
+          wide: true,
+          sample: '<Loading size="lg" label="正在載入行事曆" detail="同步家庭行程中" />',
+          children: (
+            <Stack gap={24} align="center">
+              <Loading size="sm" label="正在同步" />
+              <Loading label="正在載入行程" />
+              <Loading size="lg" label="正在載入總覽" detail="整理本月收支與近期行程" />
+            </Stack>
+          ),
         },
         {
           name: "PageStatus",
@@ -1150,8 +1157,31 @@ export function categories({
           name: "EmptyState",
           title: "空白狀態",
           wide: true,
-          sample: '<EmptyState message="這天沒有行程。" />',
-          children: <EmptyState message="這天沒有行程。" />,
+          sample: '<EmptyState icon="calendar-month-outline" title="這天沒有行程" message="新增一筆活動，安排今日時間。" action={<Button variant="outline">新增行程</Button>} />',
+          children: (
+            <Stack gap={24}>
+              <EmptyState
+                size="sm"
+                icon="notifications-outline"
+                message="目前沒有未讀通知。"
+              />
+              <EmptyState
+                icon="calendar-month-outline"
+                title="這天沒有行程"
+                message="新增一筆活動，安排今日時間。"
+                action={
+                  <Button
+                    size={size}
+                    variant="outline"
+                    icon="add"
+                    onClick={() => notify("已開啟新增行程")}
+                  >
+                    新增行程
+                  </Button>
+                }
+              />
+            </Stack>
+          ),
         },
       ],
     },

@@ -11,7 +11,6 @@ import {
   Loading,
   Stack,
   SystemOverview,
-  useToast,
 } from "@/components/ui";
 import type { SystemSnapshot } from "@/server/system";
 import { navigation } from "../calendar/data";
@@ -27,7 +26,7 @@ export function SystemView() {
   const [data, setData] = useState<SystemSnapshot>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"load" | "backup" | null>(null);
-  const { notify, toast } = useToast();
+  const notify = state.notify;
   const account = state.data?.profile.id;
   const active = useRef<AbortController | null>(null);
 
@@ -59,7 +58,7 @@ export function SystemView() {
         }
         setData(payload);
         setError("");
-        if (action === "backup") notify("備份已儲存並通過驗證。", "success");
+        if (action === "backup") notify?.("備份已儲存並通過驗證。", "success");
       } catch {
         if (!job.signal.aborted) setError("無法確認最新狀態，請檢查連線並重新整理。");
       } finally {
@@ -138,7 +137,6 @@ export function SystemView() {
         <Loading label="載入系統狀態" />
       )}
       {state.toast}
-      {toast}
     </WorkspaceShell>
   );
 }

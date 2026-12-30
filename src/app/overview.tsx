@@ -70,13 +70,14 @@ export function Overview({ demo }: { demo: boolean }) {
       }
     >
       {state.legacy && <Button variant="outline" onClick={()=>setMoving(true)}>匯入此瀏覽器的舊紀錄</Button>}
-      <ConfirmDialog open={moving} title="匯入舊紀錄" message="將此帳號在這個瀏覽器的收支與行程存到個人帳號，成功後移除瀏覽器內的舊副本。" confirmLabel="匯入" onClose={()=>setMoving(false)} onConfirm={async()=>{if(await state.importLegacy())setMoving(false);}}/>
+      <ConfirmDialog open={moving} title="匯入舊紀錄" message="將此帳號在這個瀏覽器的收支與行程存到個人帳號，成功後移除瀏覽器內的舊副本。" confirmLabel="匯入" onClose={()=>setMoving(false)} onConfirm={async()=>{if(await state.importLegacy()){setMoving(false);state.notify("已匯入舊紀錄。", "success");}}}/>
       {demo ? (
         <HouseholdDashboard
           key={clock.date}
           {...shared}
           entries={demoLedger(clock.date)}
           preferences={initialSettingsAccountingPrefs}
+          onNotify={state.notify}
           demo
         />
       ) : (
@@ -86,6 +87,7 @@ export function Overview({ demo }: { demo: boolean }) {
           entries={entries}
           onEntriesChange={saveEntries}
           preferences={accounting}
+          onNotify={state.notify}
         />
       )}
       {state.toast}

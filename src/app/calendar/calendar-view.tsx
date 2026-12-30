@@ -12,7 +12,6 @@ import {
   Stack,
   Switch,
   Text,
-  useToast,
 } from "@/components/ui";
 import { calendarCategories, navigation } from "./data";
 
@@ -58,7 +57,6 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
       window.history.replaceState(null, "", url);
     }
   }, [create, state.data]);
-  const { notify, toast } = useToast();
   if (state.error)
     return <PageStatus title="無法載入行事曆" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
   if (!state.data || !clock) return <PageStatus title="正在載入行事曆" />;
@@ -110,24 +108,22 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
             <Stack gap={16}>
               <Text>行事曆偏好設定</Text>
 
-              <Stack gap={8}>
-                <Grid columns={2} gap={12}>
-                  <Select
-                    label="開始時間"
-                    size="sm"
-                    value={String(preferences.startHour)}
-                    options={startHourOptions}
-                    onChange={updateStartHour}
-                  />
-                  <Select
-                    label="結束時間"
-                    size="sm"
-                    value={String(preferences.endHour)}
-                    options={endHourOptions}
-                    onChange={updateEndHour}
-                  />
-                </Grid>
-              </Stack>
+              <Grid columns={2} gap={12}>
+                <Select
+                  label="開始時間"
+                  size="sm"
+                  value={String(preferences.startHour)}
+                  options={startHourOptions}
+                  onChange={updateStartHour}
+                />
+                <Select
+                  label="結束時間"
+                  size="sm"
+                  value={String(preferences.endHour)}
+                  options={endHourOptions}
+                  onChange={updateEndHour}
+                />
+              </Grid>
 
               <Stack direction="row" justify="space-between" align="center" gap={12}>
                 <Text muted small>
@@ -191,11 +187,10 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
           events={events}
           onEventsChange={saveEvents}
           preferences={preferences}
-          onNotify={notify}
+          onNotify={state.notify}
         />
       </WorkspaceShell>
       {state.toast}
-      {toast}
     </>
   );
 }

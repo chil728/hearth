@@ -15,7 +15,7 @@ import { Button, IconButton, Link, Text } from "../primitives/base";
 import type { CalendarEvent, CalendarParticipant } from "./calendar-workspace";
 import { timeLabel } from "../foundations/time";
 import { DonutChart, GroupedBarChart, MultiLineChart } from "../components/charts";
-import { Alert, Dialog, EmptyState, useToast } from "../components/feedback";
+import { Alert, Dialog, EmptyState, type Notify, useToast } from "../components/feedback";
 import { Form, SegmentedControl, TextField } from "../primitives/fields";
 import { PageHeader, Stack } from "../components/layout";
 import { categories, type Entry, shortDate, summarize } from "./ledger";
@@ -42,6 +42,7 @@ export type HouseholdDashboardProps = {
   plot?: "bars" | "line";
   onPeriodChange?: (period: Period) => void;
   onPlotChange?: (plot: "bars" | "line") => void;
+  onNotify?: Notify;
   embedded?: boolean;
 };
 
@@ -185,6 +186,7 @@ export function HouseholdDashboard({
   plot: controlledPlot,
   onPlotChange,
   onPeriodChange,
+  onNotify,
   embedded,
 }: HouseholdDashboardProps) {
   const ledgerRef = useRef<HTMLElement>(null);
@@ -199,7 +201,8 @@ export function HouseholdDashboard({
   const [local, setLocal] = useState(initial);
   const entries = onEntriesChange ? initial : local;
   const update = onEntriesChange ?? setLocal;
-  const { notify, toast } = useToast();
+  const { notify: localNotify, toast } = useToast();
+  const notify = onNotify ?? localNotify;
   const { currency, settlementDay } = preferences;
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -342,26 +345,29 @@ export function HouseholdDashboard({
           ),
           records:
             !rows.length && !expanded ? (
-              <div className={styles.empty}>
-                {!entries.length && <HearthLandscape />}
-                <h2>{entries.length ? "這段期間沒有收支" : "還沒有收支紀錄"}</h2>
-                <Text muted small>
-                  {entries.length
-                    ? "換個期間，或查看全部紀錄。"
-                    : "記下第一筆收入或支出，就能查看每日趨勢。"}
-                </Text>
-                {entries.length ? (
-                  <Button variant="outline" onClick={showAll}>
-                    查看全部收支
-                  </Button>
-                ) : (
-                  !demo &&
-                  onDemoChange && (
-                    <Button variant="outline" onClick={() => onDemoChange(true)}>
-                      查看示範帳本
-                    </Button>
-                  )
-                )}
+              <div className={styles.emptyWrap}>
+                <EmptyState
+                  size={entries.length ? "md" : "lg"}
+                  illustration={!entries.length ? <HearthLandscape /> : undefined}
+                  icon={entries.length ? "account-balance-wallet-outline" : undefined}
+                  title={entries.length ? "這段期間沒有收支" : "還沒有收支紀錄"}
+                  message={
+                    entries.length
+                      ? "換個期間，或查看全部紀錄。"
+                      : "記下第一筆收入或支出，就能查看每日趨勢。"
+                  }
+                  action={
+                    entries.length ? (
+                      <Button variant="outline" onClick={showAll}>
+                        查看全部收支
+                      </Button>
+                    ) : !demo && onDemoChange ? (
+                      <Button variant="outline" onClick={() => onDemoChange(true)}>
+                        查看示範帳本
+                      </Button>
+                    ) : undefined
+                  }
+                />
               </div>
             ) : (
               <section ref={ledgerRef} tabIndex={-1} className={styles.ledger}>
@@ -498,19 +504,21 @@ export function HouseholdDashboard({
                   ))}
                 </ul>
               ) : (
-                <div className={styles.free}>
-                  <Text small muted>
-                    {selectedDate ? "這天沒有行程。" : "近期沒有安排。"}
-                  </Text>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="add"
-                    href={`/calendar?date=${selectedDate ?? today}&new=1`}
-                  >
-                    安排行程
-                  </Button>
-                </div>
+                <EmptyState
+                  size="sm"
+                  icon="calendar-month-outline"
+                  message={selectedDate ? "這天沒有行程。" : "近期沒有安排。"}
+                  action={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="add"
+                      href={`/calendar?date=${selectedDate ?? today}&new=1`}
+                    >
+                      安排行程
+                    </Button>
+                  }
+                />
               )}
             </section>
           ),
@@ -561,7 +569,7 @@ export function HouseholdDashboard({
           }}
         />
       )}
-      {toast}
+      {!onNotify && toast}
     </div>
   );
 }

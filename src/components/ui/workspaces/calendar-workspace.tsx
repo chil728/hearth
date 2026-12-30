@@ -20,7 +20,7 @@ import { createPortal } from "react-dom";
 import { Dialog as AriaDialog, Popover as AriaPopover } from "react-aria-components";
 import { Avatar, Badge, Button, Icon, IconButton, Text } from "../primitives/base";
 import { AvatarGroup } from "../components/avatar-group";
-import { Alert, Drawer, EmptyState, type Notify, useToast } from "../components/feedback";
+import { Alert, Drawer, EmptyState, Loading, type Notify, useToast } from "../components/feedback";
 import { Checkbox, Form, SegmentedControl, Switch, TextArea, TextField } from "../primitives/fields";
 import { ColorPicker, NumberField } from "../components/inputs";
 import { InsetSidebarTrigger, useInsetSidebar } from "../patterns/inset-shell";
@@ -107,6 +107,7 @@ export type CalendarWorkspaceProps = {
   currentParticipantId?: string;
   events: readonly CalendarEvent[];
   preferences?: Partial<CalendarPreferences>;
+  loading?: boolean;
   onNotify?: Notify;
   embedded?: boolean;
 };
@@ -401,6 +402,126 @@ function emptyDraft(
   };
 }
 
+function CategoryDot({ color }: { color: string }) {
+  return (
+    <span
+      className={styles.catDot}
+      style={{ background: color }}
+      aria-hidden="true"
+    />
+  );
+}
+
+function EventDetailRows({
+  event,
+  dateHeadingText,
+  formatTime,
+  participantMap,
+  variant = "compact",
+}: {
+  event: CalendarEvent;
+  dateHeadingText: string;
+  formatTime: (value: string) => string;
+  participantMap: ReadonlyMap<string, CalendarParticipant>;
+  variant?: "compact" | "sheet";
+}) {
+  const timeText = event.allDay
+    ? "全天行程"
+    : `${formatTime(event.startTime)} – ${formatTime(event.endTime)}`;
+  const repeatText =
+    event.repeat && event.repeat !== "none"
+      ? formatRepeatSummary(event.repeat, event.customRepeat)
+      : null;
+
+  if (variant === "sheet") {
+    return (
+      <div className={styles.detailList}>
+        {event.place && (
+          <div className={styles.detailRow}>
+            <Icon name="location-on-outline" />
+            <Stack gap={4}>
+              <Text small muted>
+                地點
+              </Text>
+              <Text>{event.place}</Text>
+            </Stack>
+          </div>
+        )}
+        <div className={styles.detailRow}>
+          <Icon name="schedule" />
+          <Stack gap={4}>
+            <Text small muted>
+              時間
+            </Text>
+            <Text>{timeText}</Text>
+            <Text small muted>
+              {dateHeadingText}
+            </Text>
+          </Stack>
+        </div>
+        {repeatText && (
+          <div className={styles.detailRow}>
+            <Icon name="repeat" />
+            <Stack gap={4}>
+              <Text small muted>
+                重複
+              </Text>
+              <Text>{repeatText}</Text>
+            </Stack>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.detailList}>
+      <div className={styles.detailRowTop}>
+        <Icon name="schedule" />
+        <div className={styles.detailStack}>
+          <span className={styles.detailPrimary}>{dateHeadingText}</span>
+          <span className={styles.detailSecondary}>
+            {timeText}
+            {repeatText ? `，${repeatText}` : ""}
+          </span>
+        </div>
+      </div>
+
+      {event.place && (
+        <div className={styles.detailRow}>
+          <Icon name="location-on-outline" />
+          <span className={styles.detailPrimary}>{event.place}</span>
+        </div>
+      )}
+
+      {event.participantIds.length > 0 && (
+        <div className={styles.detailRow}>
+          <Icon name="group-outline" />
+          <div className={styles.popoverParticipants}>
+            {event.participantIds.map((pid) => {
+              const person = participantMap.get(pid);
+              if (!person) return null;
+              return (
+                <span key={pid} className={styles.popoverPerson}>
+                  <Avatar name={person.name} src={person.src} size="sm" />
+                  <span>{person.name}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {event.notes && (
+        <div className={styles.detailRowTop}>
+          <Icon name="article-outline" />
+          <span className={styles.detailSecondary}>{event.notes}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CalendarWorkspace({
   defaultDate,
   initialDate,
@@ -417,6 +538,7 @@ export function CalendarWorkspace({
   currentParticipantId,
   events: initialEvents,
   preferences,
+  loading = false,
   onNotify,
   embedded = false,
 }: CalendarWorkspaceProps) {
@@ -1297,12 +1419,8 @@ export function CalendarWorkspace({
                     >
                       <span className={styles.memberTriggerValue}>
                         {selectedMembers.length > 0 && (
-                          <span className={styles.memberTriggerAvatars} aria-hidden="true">
-                            {selectedMembers.slice(0, 3).map((person) => (
-                              <span key={person.id} className={styles.memberTriggerAvatar}>
-                                <Avatar name={person.name} src={person.src} size="sm" />
-                              </span>
-                            ))}
+                          <span className={styles.memberTriggerGroup} aria-hidden="true">
+                            <AvatarGroup items={selectedMembers} size="sm" max={3} />
                           </span>
                         )}
                         <span
@@ -1556,7 +1674,6 @@ export function CalendarWorkspace({
                 <Button size="sm" variant="ghost"
                   onClick={() => {
                     setSelectedParticipantId(null);
-                    notify("已顯示全部成員行程", "info");
                   }}
                 >
                   全部
@@ -1579,10 +1696,6 @@ export function CalendarWorkspace({
                         const nextId = active ? null : person.id;
                         setSelectedParticipantId(nextId);
                         setPopover(null);
-                        notify(
-                          nextId ? `已篩選成員：${person.name}` : "已顯示全部成員行程",
-                          "info",
-                        );
                       }}
                     >
                       <Avatar name={person.name} src={person.src} size="sm" />
@@ -1677,7 +1790,6 @@ export function CalendarWorkspace({
                   aria-label={`清除成員篩選：${selectedParticipant.name}`}
                   onClick={() => {
                     setSelectedParticipantId(null);
-                    notify("已顯示全部成員行程", "info");
                   }}
                 >
                   <span>成員：{selectedParticipant.name}</span>
@@ -1796,11 +1908,48 @@ export function CalendarWorkspace({
             />
           </section>
 
-          {isMobile && !isMarked(selectedDate) && (
-            <div className={styles.noEvents}>{events.some((ev) => occursOn(ev, selectedDate)) ? "篩選後沒有行程" : "當天沒有行程"}</div>
-          )}
-          {/* Main View Body: Month vs Week/Day Time Grid */}
-          {!isMobile && view === "month" ? (
+          {loading ? (
+            <div className={styles.gridLoading}>
+              <Loading label="正在載入行程" />
+            </div>
+          ) : (
+            <>
+              {isMobile && !isMarked(selectedDate) && (
+                <EmptyState
+                  size="sm"
+                  icon="calendar-month-outline"
+                  message={
+                    events.some((ev) => occursOn(ev, selectedDate))
+                      ? "篩選後沒有行程。"
+                      : "這天沒有行程。"
+                  }
+                  action={
+                    events.some((ev) => occursOn(ev, selectedDate)) ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          hideCategories([]);
+                          setSelectedParticipantId(null);
+                        }}
+                      >
+                        清除篩選
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        icon="add"
+                        onClick={() => openCreateDrawer()}
+                      >
+                        新增行程
+                      </Button>
+                    )
+                  }
+                />
+              )}
+              {/* Main View Body: Month vs Week/Day Time Grid */}
+              {!isMobile && view === "month" ? (
             <div className={styles.monthGridWrap}>
               <div className={styles.monthScroll}>
                 <div className={styles.monthWeekHeader} aria-hidden="true">
@@ -1846,11 +1995,7 @@ export function CalendarWorkspace({
                               style={{ "--ev-color": color } as CSSProperties}
                               onClick={(e) => openEventSurface(ev, dayIso, e)}
                             >
-                              <span
-                                className={styles.catDot}
-                                style={{ background: color }}
-                                aria-hidden="true"
-                              />
+                              <CategoryDot color={color} />
                               <span className={styles.monthEventText}>
                                 {ev.allDay ? ev.title : `${formatTime(ev.startTime)} ${ev.title}`}
                               </span>
@@ -1927,11 +2072,7 @@ export function CalendarWorkspace({
                                   className={styles.allDayChip}
                                   onClick={(e) => openEventSurface(ev, dayIso, e)}
                                 >
-                                  <span
-                                    className={styles.catDot}
-                                    style={{ background: color }}
-                                    aria-hidden="true"
-                                  />
+                                  <CategoryDot color={color} />
                                   <span className={styles.allDayChipText}>{ev.title}</span>
                                 </button>
                               );
@@ -2071,11 +2212,7 @@ export function CalendarWorkspace({
                               onClick={(e) => openEventSurface(event, dayIso, e)}
                             >
                               <div className={styles.eventBlockHead}>
-                                <span
-                                  className={styles.catDot}
-                                  style={{ background: color }}
-                                  aria-hidden="true"
-                                />
+                                <CategoryDot color={color} />
                                 <span className={styles.eventBlockTitle}>{event.title}</span>
                               </div>
                               <span className={styles.eventBlockTime}>
@@ -2101,6 +2238,8 @@ export function CalendarWorkspace({
               </div>
             </div>
           )}
+            </>
+          )}
         </MainEl>
 
         {/* Desktop Right Sibling Drawer (Event Inspector / Editor) */}
@@ -2113,12 +2252,8 @@ export function CalendarWorkspace({
             {inspectorRail.handle}
             <div className={styles.inspectorHeader}>
               <div className={styles.popoverTitleWrap}>
-                <span
-                  className={styles.catDot}
-                  style={{
-                    background: catMap.get(inspector.draft.categoryId)?.color ?? "var(--chart-1)",
-                  }}
-                  aria-hidden="true"
+                <CategoryDot
+                  color={catMap.get(inspector.draft.categoryId)?.color ?? "var(--chart-1)"}
                 />
                 <h2 className={styles.inspectorTitle}>
                   {inspector.kind === "create" ? "新增行程" : "編輯行程"}
@@ -2160,12 +2295,8 @@ export function CalendarWorkspace({
               <>
                 <div className={styles.popoverHeader}>
                   <div className={styles.popoverTitleWrap}>
-                    <span
-                      className={styles.catDot}
-                      style={{
-                        background: catMap.get(popoverEvent.categoryId)?.color ?? "var(--chart-1)",
-                      }}
-                      aria-hidden="true"
+                    <CategoryDot
+                      color={catMap.get(popoverEvent.categoryId)?.color ?? "var(--chart-1)"}
                     />
                     <h3 className={styles.popoverTitle}>{popoverEvent.title}</h3>
                   </div>
@@ -2177,56 +2308,12 @@ export function CalendarWorkspace({
                   />
                 </div>
 
-                <div className={styles.detailList}>
-                  <div className={styles.detailRowTop}>
-                    <Icon name="schedule" />
-                    <div className={styles.detailStack}>
-                      <span className={styles.detailPrimary}>
-                        {formatDateHeading(selectedDate)}
-                      </span>
-                      <span className={styles.detailSecondary}>
-                        {popoverEvent.allDay
-                          ? "全天行程"
-                          : `${formatTime(popoverEvent.startTime)} – ${formatTime(popoverEvent.endTime)}`}
-                        {popoverEvent.repeat && popoverEvent.repeat !== "none"
-                          ? `，${formatRepeatSummary(popoverEvent.repeat, popoverEvent.customRepeat)}`
-                          : ""}
-                      </span>
-                    </div>
-                  </div>
-
-                  {popoverEvent.place && (
-                    <div className={styles.detailRow}>
-                      <Icon name="location-on-outline" />
-                      <span className={styles.detailPrimary}>{popoverEvent.place}</span>
-                    </div>
-                  )}
-
-                  {popoverEvent.participantIds.length > 0 && (
-                    <div className={styles.detailRow}>
-                      <Icon name="group-outline" />
-                      <div className={styles.popoverParticipants}>
-                        {popoverEvent.participantIds.map((pid) => {
-                          const person = participantMap.get(pid);
-                          if (!person) return null;
-                          return (
-                            <span key={pid} className={styles.popoverPerson}>
-                              <Avatar name={person.name} src={person.src} size="sm" />
-                              <span>{person.name}</span>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {popoverEvent.notes && (
-                    <div className={styles.detailRowTop}>
-                      <Icon name="article-outline" />
-                      <span className={styles.detailSecondary}>{popoverEvent.notes}</span>
-                    </div>
-                  )}
-                </div>
+                <EventDetailRows
+                  event={popoverEvent}
+                  dateHeadingText={formatDateHeading(selectedDate)}
+                  formatTime={formatTime}
+                  participantMap={participantMap}
+                />
 
                 <div className={styles.popoverActions}>
                   <div className={styles.popoverActionsStart}>
@@ -2293,7 +2380,10 @@ export function CalendarWorkspace({
                   placeholder="輸入行程標題"
                   error={draftError === "storage" ? "行程未儲存，請檢查連線並重新整理。" : undefined}
                   value={quickTitle}
-                  onChange={(e) => setQuickTitle(e.target.value)}
+                  onChange={(e) => {
+                    setDraftError(undefined);
+                    setQuickTitle(e.target.value);
+                  }}
                   required
                 />
 
@@ -2380,12 +2470,8 @@ export function CalendarWorkspace({
                 <div className={styles.sheetHead}>
                   <Stack gap={4}>
                     <div className={styles.popoverTitleWrap}>
-                      <span
-                        className={styles.catDot}
-                        style={{
-                          background: catMap.get(mobileEvent.categoryId)?.color ?? "var(--chart-1)",
-                        }}
-                        aria-hidden="true"
+                      <CategoryDot
+                        color={catMap.get(mobileEvent.categoryId)?.color ?? "var(--chart-1)"}
                       />
                       <h2 className={styles.popoverTitle}>{mobileEvent.title}</h2>
                     </div>
@@ -2436,50 +2522,13 @@ export function CalendarWorkspace({
                     </div>
                   )}
 
-                  <div className={styles.detailList}>
-                    {mobileEvent.place && (
-                      <div className={styles.detailRow}>
-                        <Icon name="location-on-outline" />
-                        <Stack gap={4}>
-                          <Text small muted>
-                            地點
-                          </Text>
-                          <Text>{mobileEvent.place}</Text>
-                        </Stack>
-                      </div>
-                    )}
-
-                    <div className={styles.detailRow}>
-                      <Icon name="schedule" />
-                      <Stack gap={4}>
-                        <Text small muted>
-                          時間
-                        </Text>
-                        <Text>
-                          {mobileEvent.allDay
-                            ? "全天行程"
-                            : `${formatTime(mobileEvent.startTime)} – ${formatTime(mobileEvent.endTime)}`}
-                        </Text>
-                        <Text small muted>
-                          {formatDateHeading(selectedDate)}
-                        </Text>
-                      </Stack>
-                    </div>
-
-                    {mobileEvent.repeat && mobileEvent.repeat !== "none" && (
-                      <div className={styles.detailRow}>
-                        <Icon name="repeat" />
-                        <Stack gap={4}>
-                          <Text small muted>
-                            重複
-                          </Text>
-                          <Text>
-                            {formatRepeatSummary(mobileEvent.repeat, mobileEvent.customRepeat)}
-                          </Text>
-                        </Stack>
-                      </div>
-                    )}
-                  </div>
+                  <EventDetailRows
+                    variant="sheet"
+                    event={mobileEvent}
+                    dateHeadingText={formatDateHeading(selectedDate)}
+                    formatTime={formatTime}
+                    participantMap={participantMap}
+                  />
                 </div>
 
                 <div className={styles.sheetFoot}>
@@ -2620,14 +2669,11 @@ export function CalendarWorkspace({
                   <>
                     <div className={styles.sheetHead}>
                       <div className={styles.popoverTitleWrap}>
-                        <span
-                          className={styles.catDot}
-                          style={{
-                            background:
-                              catMap.get(mobileTopSheet.draft.categoryId)?.color ??
-                              "var(--chart-1)",
-                          }}
-                          aria-hidden="true"
+                        <CategoryDot
+                          color={
+                            catMap.get(mobileTopSheet.draft.categoryId)?.color ??
+                            "var(--chart-1)"
+                          }
                         />
                         <h2 className={styles.popoverTitle}>
                           {mobileTopSheet.draft.id ? "編輯行程" : "新增行程"}
@@ -2667,8 +2713,8 @@ export function CalendarWorkspace({
         confirmLabel="確認刪除"
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          if (deleting) deleteEvent(deleting.id);
+        onConfirm={async () => {
+          if (deleting) await deleteEvent(deleting.id);
           setDeleting(null);
         }}
       />

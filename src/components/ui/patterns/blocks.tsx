@@ -37,11 +37,7 @@ function parseDateParts(iso: string) {
 
 export function Timeline({ items }: { items: readonly ScheduleItem[] }) {
   if (!items.length)
-    return (
-      <Text small muted>
-        當天沒有行程。
-      </Text>
-    );
+    return <EmptyState size="sm" message="當天沒有行程。" />;
   return (
     <ol className={styles.timeline}>
       {items.map(({ id, time, title, place }) => (

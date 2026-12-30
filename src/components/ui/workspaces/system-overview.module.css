@@ -36,8 +36,7 @@
 .update,
 .root dt,
 .root th,
-.policy p,
-.empty {
+.policy p {
   color: var(--color-text-muted);
   font-size: var(--type-small);
   font-weight: var(--weight-normal);
@@ -130,8 +129,7 @@
 .invalid {
   color: var(--color-danger);
 }
-.update,
-.empty {
+.update {
   margin: 0;
 }
 .bar {

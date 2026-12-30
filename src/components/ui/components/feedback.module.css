@@ -135,7 +135,20 @@
 }
 
 .alert {
+  align-items: flex-start;
   color: var(--color-accent-primary-text);
+  line-height: var(--leading-control);
+}
+
+.alertIcon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 2px;
+}
+
+.alertText {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .alert[data-tone="success"] {
@@ -151,30 +164,258 @@
 }
 
 .empty {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-3);
-  justify-items: center;
   color: var(--color-text-muted);
   text-align: center;
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4);
+}
+
+.empty[data-size="sm"] {
+  gap: var(--space-2);
   padding-block: var(--space-4);
+  padding-inline: var(--space-3);
+}
+
+.empty[data-size="lg"] {
+  gap: var(--space-3);
+  padding-block: var(--space-8);
+  padding-inline: var(--space-6);
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  opacity: 0.65;
+  --icon-size: 26px;
+}
+
+.empty[data-size="sm"] .emptyIcon {
+  --icon-size: 22px;
+}
+
+.empty[data-size="lg"] .emptyIcon {
+  --icon-size: 32px;
+}
+
+.emptyIllustration {
+  display: flex;
+  justify-content: center;
+  width: min(100%, 240px);
+}
+
+.emptyIllustration > svg {
+  width: 100%;
+  height: auto;
+}
+
+.emptyCopy {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 34ch;
+}
+
+.emptyTitle {
+  font-size: var(--type-body);
+  font-weight: var(--weight-emphasis);
+  line-height: var(--leading-section);
+  color: var(--color-text);
+}
+
+.empty[data-size="sm"] .emptyTitle {
+  font-size: var(--type-small);
+}
+
+.emptyMessage {
+  font-size: var(--type-small);
+  line-height: var(--leading-control);
+  color: var(--color-text-muted);
+}
+
+.emptyAction {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .loading {
   flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
   color: var(--color-text-muted);
+  text-align: center;
 }
 
-.loading span {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 3px solid var(--color-line-strong);
-  border-top-color: var(--color-action);
+.loading[data-size="sm"] {
+  flex-direction: row;
+  gap: var(--space-2);
+}
+
+.loading[data-size="lg"] {
+  gap: var(--space-4);
+}
+
+.hearthLoader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.loading[data-size="sm"] .hearthLoader {
+  width: 22px;
+  height: 22px;
+}
+
+.loading[data-size="lg"] .hearthLoader {
+  width: 60px;
+  height: 60px;
+}
+
+.hearthLoader svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hearthArchTrack {
+  stroke: var(--color-line-strong);
+}
+
+.hearthArchSweep {
+  stroke: var(--color-accent-primary);
+  stroke-dasharray: 44 120;
+  stroke-dashoffset: 0;
+}
+
+.hearthSill {
+  stroke: var(--color-line-strong);
+}
+
+.hearthFlame {
+  fill: var(--color-accent-secondary);
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.hearthEmberA,
+.hearthEmberB {
+  fill: var(--color-accent-secondary);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.loadingCopy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+.loadingLabel {
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  line-height: var(--leading-control);
+}
+
+.loading[data-size="lg"] .loadingLabel {
+  font-size: var(--type-body);
+  color: var(--color-text);
+}
+
+.loadingDetail {
+  font-size: var(--type-small);
+  color: var(--color-text-muted);
+  line-height: var(--leading-control);
+}
+
+.loadingTrack {
+  position: relative;
+  display: block;
+  width: 132px;
+  height: 2px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.loadingBar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 44%;
+  border-radius: var(--radius-round);
+  background: var(--color-action);
+  transform: translateX(-100%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loading span {
-    animation: spin 850ms linear infinite;
+  .hearthArchSweep {
+    animation: hearth-arch 2100ms var(--motion-glide) infinite;
+  }
+  .hearthFlame {
+    animation: hearth-flame 1700ms ease-in-out infinite;
+  }
+  .hearthEmberA {
+    animation: hearth-ember 2100ms ease-out infinite;
+  }
+  .hearthEmberB {
+    animation: hearth-ember 2100ms ease-out 950ms infinite;
+  }
+  .loadingBar {
+    animation: hearth-glide 1500ms var(--motion-glide) infinite;
+  }
+  @keyframes hearth-arch {
+    0% {
+      stroke-dashoffset: 164;
+    }
+    100% {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hearth-flame {
+    0%,
+    100% {
+      transform: scale(1, 1) translateY(0);
+      opacity: 0.92;
+    }
+    50% {
+      transform: scale(0.92, 1.1) translateY(-1px);
+      opacity: 1;
+    }
+  }
+  @keyframes hearth-ember {
+    0% {
+      transform: translateY(2px) scale(0.75);
+      opacity: 0;
+    }
+    25% {
+      opacity: 0.85;
+    }
+    100% {
+      transform: translateY(-14px) scale(0.3);
+      opacity: 0;
+    }
+  }
+  @keyframes hearth-glide {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(250%);
+    }
   }
   .dialog {
     transition: transform var(--motion-slide) var(--motion-ease);
@@ -212,11 +453,6 @@
     transition:
       transform var(--motion-fast) var(--motion-exit),
       opacity var(--motion-fast) var(--motion-exit);
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
   @keyframes backdrop {
     from {

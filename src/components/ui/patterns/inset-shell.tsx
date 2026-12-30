@@ -21,8 +21,10 @@ import {
   DialogTrigger,
   Popover as AriaPopover,
 } from "react-aria-components";
+import { AriaIconButton } from "../primitives/aria-button";
 import { Avatar, BrandMark, Icon, type IconName, IconButton } from "../primitives/base";
 import { Drawer } from "../components/feedback";
+import { NotificationList, type NotificationItem } from "../components/notifications";
 import { SegmentedControl } from "../primitives/fields";
 import { Sidebar, type SidebarItem } from "../components/layout";
 import pickers from "../components/pickers.module.css";
@@ -89,6 +91,11 @@ export type InsetShellProps = {
   onLanguageChange?: (language: InsetShellLanguage) => void;
   onProfileClick?: () => void;
   onSettingsClick?: () => void;
+  notifications?: readonly NotificationItem[];
+  onNotificationClick?: (id: string) => void;
+  onNotificationDismiss?: (id: string) => void;
+  onNotificationsMarkAllRead?: () => void;
+  onNotificationsClearRead?: () => void;
   surface?: "panel" | "split";
   panelTone?: "surface" | "subtle" | "workspace";
   defaultOpen?: boolean;
@@ -160,6 +167,11 @@ export function InsetShell({
   onLanguageChange,
   onProfileClick,
   onSettingsClick,
+  notifications = [],
+  onNotificationClick,
+  onNotificationDismiss,
+  onNotificationsMarkAllRead,
+  onNotificationsClearRead,
   surface = "panel",
   panelTone = "surface",
   defaultOpen = true,
@@ -306,6 +318,9 @@ export function InsetShell({
   }, [embedded, toggle]);
 
   const hasNavbar = Boolean(navbar);
+  const unreadCount = notifications.filter((item) => item.unread).length;
+  const notificationLabel = unreadCount > 0 ? `通知，${unreadCount} 則未讀` : "通知";
+
   const contextValue = useMemo<InsetSidebarContextValue>(
     () => ({ mainId, open, mode, setMode, expanded, isDesktop, hasNavbar, toggle }),
     [expanded, hasNavbar, isDesktop, mainId, mode, open, setMode, toggle],
@@ -379,153 +394,187 @@ export function InsetShell({
         {(shouldShowThemeSwitch || user) && (
           <div className={compact ? styles.footerCompact : styles.footer}>
             {user ? (
-              <DialogTrigger>
-                <Trigger
-                  className={compact ? styles.userTriggerCompact : styles.userTrigger}
-                  aria-label={`帳號選單，目前為${user.name}`}
-                >
-                  <Avatar name={user.name} src={user.src} size="sm" />
-                  {compact && <Tooltip label={user.name} />}
-                  {!compact && (
-                    <>
-                      <span className={styles.brandCopy}>
-                        <strong>{user.name}</strong>
-                        <span className={styles.brandSub}>{user.role}</span>
-                      </span>
-                      <Icon name="unfold-more" size="sm" />
-                    </>
-                  )}
-                </Trigger>
-                <AriaPopover
-                  className={pickers.popup}
-                  placement={compact ? "right bottom" : "top start"}
-                  offset={compact ? 10 : 6}
-                  data-size="sm"
-                >
-                  <AriaDialog
-                    ref={scrollFadeRef}
-                    aria-label="帳號與偏好設定"
-                    className={styles.userMenuDialog}
+              <div className={compact ? styles.footerUserStack : styles.footerUserRow}>
+                <DialogTrigger>
+                  <Trigger
+                    className={compact ? styles.userTriggerCompact : styles.userTrigger}
+                    aria-label={`帳號選單，目前為${user.name}`}
                   >
-                    {({ close }) => (
+                    <Avatar name={user.name} src={user.src} size="sm" />
+                    {compact && <Tooltip label={user.name} />}
+                    {!compact && (
                       <>
-                        <button
-                          type="button"
-                          className={styles.menuProfileBtn}
-                          onClick={() => {
-                            close();
-                            if (inDrawer) setDrawerOpen(false);
-                            if (onProfileClick) {
-                              onProfileClick();
-                            } else if (profileHref) {
-                              router.push(profileHref);
-                            }
-                          }}
-                        >
-                          <Avatar name={user.name} src={user.src} size="sm" />
-                          <span className={styles.brandCopy}>
-                            <strong>{user.name}</strong>
-                            <span className={styles.brandSub}>{english?"Profile":"個人資料"}</span>
-                          </span>
-                        </button>
-
-                        <div className={styles.menuPrefsSection}>
-                          {shouldShowThemeSwitch && (
-                            <div className={styles.menuPrefRow}>
-                              <span className={styles.themeLabel}>{english?"Theme":"外觀"}</span>
-                              <ThemeSwitch
-                                label="外觀主題"
-                                value={theme}
-                                onChange={handleThemeChange}
-                                sync={false}
-                              />
-                            </div>
-                          )}
-                          <div className={styles.menuPrefRow}>
-                            <span className={styles.themeLabel}>{english?"Size":"大小"}</span>
-                            <SegmentedControl
-                              label="顯示大小"
-                              options={scaleOptions}
-                              value={scale}
-                              onChange={handleScaleChange}
-                              size="sm"
-                            />
-                          </div>
-                          <div className={styles.menuPrefRow}>
-                            <span className={styles.themeLabel}>{english?"Language":"語言"}</span>
-                            <SegmentedControl
-                              label="導覽與日期語言"
-                              options={languageOptions}
-                              value={language}
-                              onChange={handleLanguageChange}
-                              size="sm"
-                            />
-                          </div>
-                          {isDesktop && !inDrawer && (
-                            <div className={styles.menuPrefRow}>
-                              <span className={styles.themeLabel}>{english?"Sidebar":"側欄"}</span>
-                              <SegmentedControl
-                                label="側邊欄顯示模式"
-                                options={sidebarModeOptions}
-                                value={mode}
-                                onChange={(next) => {
-                                  setMode(next);
-                                  if (next === "hidden") close();
-                                }}
-                                size="sm"
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className={styles.menuActions}>
+                        <span className={styles.brandCopy}>
+                          <strong>{user.name}</strong>
+                          <span className={styles.brandSub}>{user.role}</span>
+                        </span>
+                        <Icon name="unfold-more" size="sm" />
+                      </>
+                    )}
+                  </Trigger>
+                  <AriaPopover
+                    className={pickers.popup}
+                    placement={compact ? "right bottom" : "top start"}
+                    offset={compact ? 10 : 6}
+                    data-size="sm"
+                  >
+                    <AriaDialog
+                      ref={scrollFadeRef}
+                      aria-label="帳號與偏好設定"
+                      className={styles.userMenuDialog}
+                    >
+                      {({ close }) => (
+                        <>
                           <button
                             type="button"
-                            className={styles.menuActionBtn}
+                            className={styles.menuProfileBtn}
                             onClick={() => {
                               close();
                               if (inDrawer) setDrawerOpen(false);
-                              if (onSettingsClick) {
-                                onSettingsClick();
-                              } else if (settingsHref) {
-                                router.push(settingsHref);
+                              if (onProfileClick) {
+                                onProfileClick();
+                              } else if (profileHref) {
+                                router.push(profileHref);
                               }
                             }}
                           >
-                            <Icon name="settings-outline" size="sm" />
-                            <span>{english?"Settings":"設定"}</span>
+                            <Avatar name={user.name} src={user.src} size="sm" />
+                            <span className={styles.brandCopy}>
+                              <strong>{user.name}</strong>
+                              <span className={styles.brandSub}>{english?"Profile":"個人資料"}</span>
+                            </span>
                           </button>
-                          <button
-                            type="button"
-                            className={styles.menuActionBtn}
-                            onClick={() => {
-                              close();
-                              if (inDrawer) setDrawerOpen(false);
-                              router.push(homeHref);
-                            }}
-                          >
-                            <Icon name="home-outline" size="sm" />
-                            <span>{english?"Home":"回到首頁"}</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.menuActionBtn}
-                            onClick={() => {
-                              close();
-                              if (inDrawer) setDrawerOpen(false);
-                              if (onLogout) onLogout();
-                              else router.push(loginHref);
-                            }}
-                          >
-                            {!onLogout && <Icon name="login" size="sm" />}
-                            <span>{english?(onLogout?"Sign out":"Sign in"):onLogout ? "登出" : "登入"}</span>
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </AriaDialog>
-                </AriaPopover>
-              </DialogTrigger>
+
+                          <div className={styles.menuPrefsSection}>
+                            {shouldShowThemeSwitch && (
+                              <div className={styles.menuPrefRow}>
+                                <span className={styles.themeLabel}>{english?"Theme":"外觀"}</span>
+                                <ThemeSwitch
+                                  label="外觀主題"
+                                  value={theme}
+                                  onChange={handleThemeChange}
+                                  sync={false}
+                                />
+                              </div>
+                            )}
+                            <div className={styles.menuPrefRow}>
+                              <span className={styles.themeLabel}>{english?"Size":"大小"}</span>
+                              <SegmentedControl
+                                label="顯示大小"
+                                options={scaleOptions}
+                                value={scale}
+                                onChange={handleScaleChange}
+                                size="sm"
+                              />
+                            </div>
+                            <div className={styles.menuPrefRow}>
+                              <span className={styles.themeLabel}>{english?"Language":"語言"}</span>
+                              <SegmentedControl
+                                label="導覽與日期語言"
+                                options={languageOptions}
+                                value={language}
+                                onChange={handleLanguageChange}
+                                size="sm"
+                              />
+                            </div>
+                            {isDesktop && !inDrawer && (
+                              <div className={styles.menuPrefRow}>
+                                <span className={styles.themeLabel}>{english?"Sidebar":"側欄"}</span>
+                                <SegmentedControl
+                                  label="側邊欄顯示模式"
+                                  options={sidebarModeOptions}
+                                  value={mode}
+                                  onChange={(next) => {
+                                    setMode(next);
+                                    if (next === "hidden") close();
+                                  }}
+                                  size="sm"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={styles.menuActions}>
+                            <button
+                              type="button"
+                              className={styles.menuActionBtn}
+                              onClick={() => {
+                                close();
+                                if (inDrawer) setDrawerOpen(false);
+                                if (onSettingsClick) {
+                                  onSettingsClick();
+                                } else if (settingsHref) {
+                                  router.push(settingsHref);
+                                }
+                              }}
+                            >
+                              <Icon name="settings-outline" size="sm" />
+                              <span>{english?"Settings":"設定"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.menuActionBtn}
+                              onClick={() => {
+                                close();
+                                if (inDrawer) setDrawerOpen(false);
+                                router.push(homeHref);
+                              }}
+                            >
+                              <Icon name="home-outline" size="sm" />
+                              <span>{english?"Home":"回到首頁"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.menuActionBtn}
+                              onClick={() => {
+                                close();
+                                if (inDrawer) setDrawerOpen(false);
+                                if (onLogout) onLogout();
+                                else router.push(loginHref);
+                              }}
+                            >
+                              {!onLogout && <Icon name="login" size="sm" />}
+                              <span>{english?(onLogout?"Sign out":"Sign in"):onLogout ? "登出" : "登入"}</span>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </AriaDialog>
+                  </AriaPopover>
+                </DialogTrigger>
+
+                <DialogTrigger>
+                  <span className={styles.notifyWrap}>
+                    <AriaIconButton
+                      icon={unreadCount > 0 ? "notifications" : "notifications-outline"}
+                      label={notificationLabel}
+                      size="sm"
+                      variant="ghost"
+                    />
+                    {unreadCount > 0 && <span className={styles.notifyDot} aria-hidden="true" />}
+                  </span>
+                  <AriaPopover
+                    className={pickers.popup}
+                    placement={compact ? "right bottom" : "top start"}
+                    offset={compact ? 10 : 8}
+                  >
+                    <AriaDialog
+                      ref={scrollFadeRef}
+                      aria-label={english ? "Notifications" : "通知"}
+                      className={styles.notifyDialog}
+                    >
+                      <NotificationList
+                        title={english ? "Notifications" : "通知"}
+                        items={notifications}
+                        onItemClick={onNotificationClick}
+                        onDismiss={onNotificationDismiss}
+                        onMarkAllRead={onNotificationsMarkAllRead}
+                        onClearRead={onNotificationsClearRead}
+                      />
+                    </AriaDialog>
+                  </AriaPopover>
+                </DialogTrigger>
+              </div>
             ) : (
               shouldShowThemeSwitch &&
               !compact && (

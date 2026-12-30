@@ -182,15 +182,18 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
                   </tbody>
                 </table>
               ) : (
-                <p className={styles.empty}>
-                  {!status.ready
-                    ? "無法讀取備份紀錄。"
-                    : filter === "manual"
-                      ? "尚未執行手動備份。"
-                      : filter === "daily"
-                        ? "尚無自動備份紀錄。"
-                        : "尚無備份，請按「立即備份」建立第一份。"}
-                </p>
+                <EmptyState
+                  size="sm"
+                  message={
+                    !status.ready
+                      ? "無法讀取備份紀錄。"
+                      : filter === "manual"
+                        ? "尚未執行手動備份。"
+                        : filter === "daily"
+                          ? "尚無自動備份紀錄。"
+                          : "尚無備份，請按「立即備份」建立第一份。"
+                  }
+                />
               )}
               {filtered.length > 5 && (
                 <div className={styles.more}>
