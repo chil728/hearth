@@ -1,6 +1,6 @@
 "use client";
 
-import { systemModules } from "@/boards";
+import { systemModules } from "@/domain/boards";
 import { type BoardEditor, ModuleBoard } from "../patterns/module-board";
 import { useState } from "react";
 import { Button, Icon, IconButton } from "../primitives/base";
@@ -52,7 +52,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
   const [filter, setFilter] = useState<"all" | "daily" | "manual">("all");
   const [expanded, setExpanded] = useState(false);
   const [detail, setDetail] = useState<Archive | null>(null);
-  if (!status) return <EmptyState message={error ?? "無法取得主機狀態，請重新整理。"} />;
+  if (!status) return <EmptyState error message={error ?? "無法取得主機狀態，請重新整理。"} />;
   const { mode, zone, records, limits } = status;
   const date = new Intl.DateTimeFormat("sv-SE", {
     timeZone: zone,
@@ -184,15 +184,20 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
               ) : (
                 <EmptyState
                   size="sm"
+                  error={!status.ready}
+                  icon={status.ready ? "download" : undefined}
                   message={
                     !status.ready
                       ? "無法讀取備份紀錄。"
-                      : filter === "manual"
-                        ? "尚未執行手動備份。"
-                        : filter === "daily"
-                          ? "尚無自動備份紀錄。"
-                          : "尚無備份，請按「立即備份」建立第一份。"
+                      : !records.length
+                        ? "尚無備份，請按「立即備份」建立第一份。"
+                        : filter === "manual" ? "尚未執行手動備份。" : "尚無自動備份紀錄。"
                   }
+                  action={status.ready && records.length > 0 && (
+                    <Button size="sm" variant="outline" onClick={() => setFilter("all")}>
+                      查看全部備份
+                    </Button>
+                  )}
                 />
               )}
               {filtered.length > 5 && (

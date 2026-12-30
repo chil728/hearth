@@ -13,9 +13,9 @@ import {
   Switch,
   Text,
 } from "@/components/ui";
-import { calendarCategories, navigation } from "./data";
-
-import { useClock, useWorkspace } from "../workspace";
+import { calendarCategories } from "@/features/workspace/defaults";
+import { navigation } from "@/features/workspace/navigation";
+import { useClock, useWorkspace } from "@/features/workspace/use-workspace";
 
 const startHourOptions = [
   { value: "0", label: "00:00" },
@@ -58,7 +58,7 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
     }
   }, [create, state.data]);
   if (state.error)
-    return <PageStatus title="無法載入行事曆" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+    return <PageStatus title="無法載入行事曆" message="請檢查網路連線後再試一次。" />;
   if (!state.data || !clock) return <PageStatus title="正在載入行事曆" />;
   const { events, saveEvents, members, profile, calendar: preferences, savePrefs } = state;
 

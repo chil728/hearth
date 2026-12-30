@@ -22,7 +22,7 @@ try {
   const password = `H1-${randomBytes(18).toString("base64url")}`;
   const passwordHash = await hashPassword(password);
   const path = localPath("first-login-" + randomUUID() + ".txt");
-  writeFileSync(path, password + "\n", { flag: "wx" });
+  writeFileSync(path, password + "\n", { flag: "wx", mode: 0o600 });
   try {
     if (reset) {
       const result = await users.updateOne(

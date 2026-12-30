@@ -1,0 +1,90 @@
+.lake {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  background: var(--color-range-bg);
+}
+
+.art {
+  --lamp: color-mix(in srgb, var(--chart-5) 70%, var(--color-on-action));
+  --sail: color-mix(in srgb, var(--color-on-action) 96%, var(--chart-5));
+  --fold: color-mix(in srgb, var(--color-range-bg) 72%, var(--color-on-action));
+  --shade: color-mix(in srgb, var(--color-accent-secondary) 70%, var(--chart-5));
+  --keel: color-mix(in srgb, var(--color-action) 50%, var(--color-on-accent));
+  position: absolute;
+  width: max(100%, 69cqh);
+  height: max(100%, 125cqw);
+  left: 50%;
+  top: 63%;
+  transform: translate(-50%, -63%);
+  background-image: url("/ui/lake-day.webp");
+  background-size: 100% 100%;
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .art {
+    background-image: url("/ui/lake-night.webp");
+  }
+}
+
+:global(:root[data-theme="dark"]) .art {
+  background-image: url("/ui/lake-night.webp");
+}
+
+.cabin {
+  opacity: 0;
+}
+
+.cabin[data-arrived] {
+  opacity: 1;
+}
+
+.smoke circle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route {
+    transition: transform 850ms var(--motion-glide);
+  }
+
+  .boat {
+    animation: sail 850ms var(--motion-glide);
+  }
+
+  .cabin {
+    transition: opacity var(--motion-slide);
+  }
+
+  .cabin[data-arrived] {
+    transition-delay: 450ms;
+  }
+
+  .cabin[data-arrived] circle {
+    animation: rise 1.8s ease-out 650ms both;
+  }
+
+  .cabin[data-arrived] circle:nth-child(2) {
+    animation-delay: 930ms;
+  }
+
+  .cabin[data-arrived] circle:last-child {
+    animation-delay: 1170ms;
+  }
+}
+
+@keyframes sail {
+  35% { transform: translateY(-6px) rotate(-3deg); }
+  70% { transform: translateY(2px) rotate(1deg); }
+}
+
+@keyframes rise {
+  from { opacity: 0; }
+  20% { opacity: .78; }
+  to { opacity: 0; transform: translate(-50px, -110px) scale(2.5); }
+}

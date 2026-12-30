@@ -8,6 +8,7 @@ import {
   Popover as AriaPopover,
 } from "react-aria-components";
 import { Button, Icon, type Size } from "../primitives/base";
+import { EmptyState } from "./feedback";
 import { Checkbox } from "../primitives/fields";
 import pickers from "./pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
@@ -137,7 +138,7 @@ export function DataTable({
     });
   }
 
-  const showToolbar = columnToggle;
+  const showToolbar = columnToggle && rows.length > 0;
 
   return (
     <div className={styles.wrap} data-size={size} data-variant={variant}>
@@ -193,7 +194,7 @@ export function DataTable({
           <thead>
             <tr>
               {visibleColumns.map(({ column, index, key }) => {
-                const canSort = column.sortable ?? sortable;
+                const canSort = rows.length > 0 && (column.sortable ?? sortable);
                 const activeSort = sort?.index === index ? sort.direction : null;
                 return (
                   <th
@@ -233,6 +234,13 @@ export function DataTable({
             </tr>
           </thead>
           <tbody>
+            {!rows.length && (
+              <tr>
+                <td colSpan={visibleColumns.length}>
+                  <EmptyState message="目前沒有資料。" />
+                </td>
+              </tr>
+            )}
             {sortedRows.map((row) => (
               <tr key={row.id}>
                 {visibleColumns.map(({ column, index, key }, visualIndex) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { systemModules } from "@/boards";
+import { systemModules } from "@/domain/boards";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   WorkspaceShell,
@@ -13,8 +13,8 @@ import {
   SystemOverview,
 } from "@/components/ui";
 import type { SystemSnapshot } from "@/server/system";
-import { navigation } from "../calendar/data";
-import { useWorkspace } from "../workspace";
+import { navigation } from "@/features/workspace/navigation";
+import { useWorkspace } from "@/features/workspace/use-workspace";
 
 export function SystemView() {
   const state = useWorkspace("system");
@@ -27,7 +27,8 @@ export function SystemView() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"load" | "backup" | null>(null);
   const notify = state.notify;
-  const account = state.data?.profile.id;
+  const [denied, setDenied] = useState(false);
+  const account = !denied && state.data?.profile.role === "管理員" ? state.data.profile.id : undefined;
   const active = useRef<AbortController | null>(null);
 
   const refresh = useCallback(
@@ -47,8 +48,13 @@ export function SystemView() {
           signal: job.signal,
           headers: { "X-Hearth-User": account, "X-Hearth-Action": action },
         });
-        if (response.status === 401 || response.status === 403) {
-          window.location.replace(response.status === 401 ? "/login" : "/");
+        if (response.status === 403) {
+          setData(undefined);
+          setDenied(true);
+          return;
+        }
+        if (response.status === 401) {
+          window.location.replace("/login");
           return;
         }
         const payload = await response.json();
@@ -88,13 +94,10 @@ export function SystemView() {
   }, [account, refresh]);
 
   if (state.error)
-    return <PageStatus title="無法載入系統管理" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+    return <PageStatus title="無法載入系統管理" message="請檢查網路連線後再試一次。" />;
   if (!state.data) return <PageStatus title="正在載入系統管理" />;
   const { shell, profile, preferences } = state;
-  if (profile.role !== "管理員")
-    return (
-      <PageStatus title="無法開啟系統管理" message="僅限管理員存取。" home />
-    );
+  if (denied || profile.role !== "管理員") return <PageStatus code={403} />;
   return (
     <WorkspaceShell
       {...shell}
@@ -131,8 +134,8 @@ export function SystemView() {
     >
       {data ? (
         <SystemOverview editorLayout={board} status={data} error={error} />
-      ) : error ? (
-        <EmptyState message={error} action={<Button onClick={() => refresh()}>重試</Button>} />
+      ) : error && !busy ? (
+        <EmptyState error message={error} action={<Button onClick={() => refresh()}>重試</Button>} />
       ) : (
         <Loading label="載入系統狀態" />
       )}

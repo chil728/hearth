@@ -1,24 +1,35 @@
 "use client";
 
-import { type PointerEvent, useRef } from "react";
+import { type PointerEvent, useEffect, useRef } from "react";
 import styles from "./hearth-landscape.module.css";
 
-/** Decorative artwork for first use and sign-in. No data is encoded in the scene. */
-export function HearthLandscape() {
+/** The page heading also provides the status code for assistive technology. */
+export function HearthLandscape({ code }: { code?: 403 | 404 }) {
   const wave = useRef<SVGGElement>(null);
 
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
   function follow(event: PointerEvent<SVGSVGElement>) {
-    const scene = event.currentTarget;
+    const { currentTarget: scene, clientX, clientY, type } = event;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    cancelAnimationFrame(frame.current);
+    // A tap can end before the next frame. Start its ripple immediately.
+    if (type === "pointerdown") update(scene, clientX, clientY, true);
+    else frame.current = requestAnimationFrame(() => update(scene, clientX, clientY, false));
+  }
+
+  function update(scene: SVGSVGElement, clientX: number, clientY: number, pressed: boolean) {
     const bounds = scene.getBoundingClientRect();
-    const x = ((event.clientX - bounds.left) / bounds.width) * 480;
-    const y = ((event.clientY - bounds.top) / bounds.height) * 332;
+    const view = scene.viewBox.baseVal;
+    const x = ((clientX - bounds.left) / bounds.width) * view.width + view.x;
+    const y = ((clientY - bounds.top) / bounds.height) * view.height + view.y;
     scene.style.setProperty("--x", String(x / 240 - 1));
     scene.style.setProperty("--y", String(y / 166 - 1));
     scene.toggleAttribute("data-cabin", x > 135 && x < 343 && y > 105 && y < 234);
 
     const inWater = y > 234 && y < 301 && Math.abs(x - 245) < 130;
-    if (event.type === "pointerdown" || (inWater && !scene.hasAttribute("data-water"))) {
+    if (pressed || (inWater && !scene.hasAttribute("data-water"))) {
       const cx = inWater ? Math.max(190, Math.min(x, 314)) : 246;
       const cy = inWater ? Math.max(245, Math.min(y, 288)) : 271;
       const ring = wave.current;
@@ -41,6 +52,7 @@ export function HearthLandscape() {
 
   function settle(event: PointerEvent<SVGSVGElement>) {
     const scene = event.currentTarget;
+    cancelAnimationFrame(frame.current);
     scene.style.removeProperty("--x");
     scene.style.removeProperty("--y");
     scene.removeAttribute("data-cabin");
@@ -50,7 +62,7 @@ export function HearthLandscape() {
   return (
     <svg
       className={styles.scene}
-      viewBox="0 0 480 332"
+      viewBox={code ? "0 -54 480 386" : "0 0 480 332"}
       fill="none"
       aria-hidden="true"
       focusable="false"
@@ -59,7 +71,7 @@ export function HearthLandscape() {
       onPointerLeave={settle}
       onPointerCancel={settle}
     >
-      <circle cx="238" cy="172" r="150" fill="var(--sky)" />
+      <circle cx="238" cy={code ? 141 : 172} r={code ? 178 : 150} fill="var(--sky)" />
       <g className={styles.night} fill="var(--moon)">
         <circle cx="145" cy="85" r="2" />
         <circle cx="166" cy="67" r="1.4" />
@@ -72,9 +84,14 @@ export function HearthLandscape() {
         <circle cx="254" cy="96" r="1.3" />
         <circle cx="196" cy="42" r="1.3" />
       </g>
-      <g className={styles.orbit}>
-        <circle className={styles.sun} cx="316" cy="68" r="38" fill="var(--sun)" />
-        <path className={styles.moon} d="M317 30a38 38 0 1 0 36 51 34 34 0 0 1-36-51Z" fill="var(--moon)" />
+      {code && (
+        <text className={styles.code} x="240" y="85" textAnchor="middle">{code}</text>
+      )}
+      <g transform={code ? "translate(77 -52)" : undefined}>
+        <g className={styles.orbit}>
+          <circle className={styles.sun} cx="316" cy="68" r="38" fill="var(--sun)" />
+          <path className={styles.moon} d="M317 30a38 38 0 1 0 36 51 34 34 0 0 1-36-51Z" fill="var(--moon)" />
+        </g>
       </g>
       <g className={styles.clouds} fill="var(--cloud)">
         <path d="M70 108h108c-2-9-10-15-21-14-4-26-42-25-47-2-17-4-23 4-25 9q-11-1-15 7Z" />
@@ -116,7 +133,9 @@ export function HearthLandscape() {
       <path d="M280 187v27m15-27v27m-31-14h47" stroke="var(--pine)" strokeWidth="3" />
       <path d="M33 233q13-17 38-14c11-23 48-20 54 4 6-34 47-26 45 2q73-8 141 0c9-24 39-25 48-4q33-16 67 1 30-4 41 11Z" fill="var(--ink)" />
       <path className={styles.waterlines} d="M98 246h74m133 19h66m-222 31h34m-66-21h20m173 9h21" stroke="var(--lake)" strokeWidth="4" strokeLinecap="round" />
-      <path className={styles.birds} d="M190 58q10-2 16 7 6-10 16-11m-57 18q7 0 11 5 4-7 11-7" stroke="var(--pine)" strokeWidth="3.5" strokeLinecap="round" />
+      <g transform={code ? "translate(-109 -20)" : undefined}>
+        <path className={styles.birds} d="M190 58q10-2 16 7 6-10 16-11m-57 18q7 0 11 5 4-7 11-7" stroke="var(--pine)" strokeWidth="3.5" strokeLinecap="round" />
+      </g>
       <path d="M57 232q-5-15-22-18m24 17q3-19 16-25m310 26q4-21 19-24" stroke="var(--sun)" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );

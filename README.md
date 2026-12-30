@@ -36,6 +36,7 @@ Hearth runs directly on Node.js and local MongoDB without Docker. Its interface 
 | Editable Board Layouts | Drag-and-drop or arrow-key reordering, cross-column moves, resizing, module visibility toggles, and a 30-step undo stack on Overview and System views. Sidebar and panel splitters support both pointer drag and keyboard nudging, synced per account. |
 | Auth and Data Isolation | `scrypt` password hashing, SHA-256 session token hashes with 7-day TTL, instant revocation via `authVersion`, 10-minute sliding-window rate limiting, PKCE S256 Google OAuth linking, and email OTP registration with admin approval. Records are stored per account in MongoDB with `recordVersion` optimistic locking; tagging members does not share private events across accounts. |
 | Local Supervisor and Backups | A Windows scheduled task (`Hearth Local Host`) supervises Next.js and MongoDB and runs daily 03:00 BSON-compressed, AES-256-GCM encrypted backups. Every archive is read back and verified after writing (retaining the latest 14 daily and 10 manual archives). |
+| Onboarding and Status Pages | The `/setup` flow pairs a seven-step wizard with the interactive [`LakeJourney`](src/components/ui/primitives/lake-journey.tsx) lakeside scene (advancing a boat toward the cabin, lighting the windows and chimney on arrival, and showing the user's initial on the sail). Loading, empty, error, `403`, and `404` states share [`PageStatus`](src/components/ui/patterns/page-status.tsx), `Loading`, and `EmptyState`, preserving true HTTP `403`/`404` status codes and honoring `prefers-reduced-motion`. |
 
 ## Previews
 
@@ -127,7 +128,7 @@ Visual decisions follow [anti-slop-ai.md](anti-slop-ai.md), the [UI specificatio
 | Brand and Actions | Sky blue `#0EA5E9` for brand marks and charts; deep blue `#0369A1` for primary actions and solid active states (approx. `5.93:1` contrast with white text); tangerine `#F97316` for highlights and `:focus-visible` rings |
 | Typography | Bundled `Noto Sans TC Variable` with Microsoft JhengHei and system sans-serif fallbacks; tabular numerals for vertical comparisons |
 | Icons | Google Material Symbols Rounded SVG paths sourced via [shadcn.io](https://www.shadcn.io/icons/material-symbols) and maintained in [symbols.ts](src/components/ui/foundations/symbols.ts) |
-| Illustration | [HearthLandscape](src/components/ui/primitives/hearth-landscape.tsx) switches daylight and nighttime palettes by theme, responds only to pointer or touch interaction, and honors `prefers-reduced-motion` |
+| Illustration | [HearthLandscape](src/components/ui/primitives/hearth-landscape.tsx) (sign-in, empty ledger, `403`, and `404`) and [LakeJourney](src/components/ui/primitives/lake-journey.tsx) (`/setup` onboarding, paired with `lake-day.webp` and `lake-night.webp`) switch daylight and nighttime palettes by theme, respond only to pointer or touch interaction, and honor `prefers-reduced-motion` |
 | Accessibility | Built on React Aria Components with full keyboard navigation, focus restoration, and automated `@axe-core/playwright` checks |
 
 ### Five-Layer Component Architecture
@@ -145,7 +146,7 @@ tokens/helpers   basic inputs    standalone UI   shared flows  full screens
 flowchart LR
   Browser["Browser / Mobile"]
   subgraph Next["Next.js App Router (127.0.0.1:3000)"]
-    Pages["Workspace Routes<br/>/  /calendar  /settings  /system<br/>/welcome  /login  /register  /setup  /ui"]
+    Pages["Workspace Routes<br/>/  /calendar  /settings  /system<br/>/welcome  /login  /register  /setup<br/>/ui  /403  not-found (404)"]
     API["Route Handlers<br/>/api/session  /api/workspace  /api/system<br/>/api/google  /api/register  /api/setup"]
   end
   subgraph Local["Local Host (No Docker)"]
@@ -181,11 +182,13 @@ flowchart LR
 | `/welcome` | Welcome landing page and visual entry point |
 | `/calendar` | Calendar workspace with day, week, and month views, category filters, member tagging, and custom recurrence |
 | `/settings` | Profile, appearance, account security, member management, calendar, and accounting preferences |
-| `/system` | Admin view for service status, database storage, backup history, verification results, and manual backups |
+| `/system` | Admin view for service status, database storage, backup history, verification results, and manual backups (redirects guests to `/login`, returns HTTP `403` for non-admin members) |
 | `/login` | Sign in with email, username, or a linked Google account |
 | `/register` | Email OTP verification followed by pending admin approval |
-| `/setup` | First-time onboarding for unique username, gender, and age |
+| `/setup` | Guided onboarding (initial password change if required, unique username, age wheel picker, gender, optional Google linking, calendar and accounting preferences) with admin preview mode |
 | `/ui` | Interactive UI component catalog with category browsing, shortcut search, and copyable examples |
+| `/403` | Permission-denied status page (`forbidden.tsx`, HTTP `403`) with interactive `HearthLandscape` artwork |
+| `/*` (unmatched) | Not-found status page (`not-found.tsx`, HTTP `404`) with interactive `HearthLandscape` artwork |
 
 ## Tech Stack
 
@@ -201,45 +204,32 @@ flowchart LR
 
 ## Project Structure
 
+Start with the [architecture guide](docs/architecture.md) for ownership, dependency rules and the request flow.
+
 ```text
 .
-├── deploy/                 # Caddy templates for local and public HTTPS proxying
-├── docs/
-│   ├── assets/             # Daylight and nighttime README hero banners
-│   ├── self-hosting.md     # Setup, OAuth/SMTP, Windows supervision, backup and restore
-│   ├── ui-spec.md          # Color, typography, component layering, layout editing, acceptance
-│   └── ui-audit.md         # UI audit notes and isolated authenticated regression steps
-├── public/ui/              # Sample avatars and icon license file
-├── scripts/
-│   ├── admin.mjs           # Create or reset an administrator account
-│   ├── backup.mjs          # Create, verify, and restore encrypted backups
-│   ├── check-ui.mjs        # Static check enforcing component boundaries and layer order
-│   ├── collections.mjs     # MongoDB JSON Schema validation rules
-│   ├── host.mjs            # Windows background supervisor and daily backup scheduler
-│   ├── mongo.mjs           # Database indexes and initial workspace document setup
-│   ├── test-backend.mjs    # Backend API, auth, registration, and validation tests
-│   └── test-backups.mjs    # Backup retention, locking, and failure-handling tests
+├── deploy/                 # Caddy templates for local and public HTTPS
+├── docs/                   # Architecture, UI, audits and self-hosting
+│   ├── archive/            # Historical handoff notes
+│   └── assets/             # README artwork
+├── public/ui/              # Onboarding lake artwork (day/night) and icon license
+├── scripts/                # Local operations, database setup and static checks
 ├── src/
-│   ├── account-fields.ts   # Shared email, username, and onboarding validation rules
-│   ├── boards.ts           # Editable board module definitions and default layouts
-│   ├── preferences.ts      # Zod schema for per-account preferences
-│   ├── server/             # Auth, authorization, workspace persistence, backups, encryption
-│   ├── app/
-│   │   ├── api/            # session / workspace / household (compat) / system / google / register / setup
-│   │   ├── calendar/       # Calendar workspace route
-│   │   ├── settings/       # Settings and member management route
-│   │   ├── system/         # System health and backup management route
-│   │   ├── login/          # Sign-in route
-│   │   ├── register/       # Email OTP registration route
-│   │   ├── setup/          # First-login profile setup route
-│   │   ├── welcome/        # Welcome route
-│   │   ├── ui/             # UI component catalog route
-│   │   └── tokens.css      # Light and dark semantic color tokens
-│   └── components/ui/      # Five-layer shared UI library (public entry: index.ts)
-├── tests/ui/               # Playwright functional, theme, recurrence, and visual regression tests
-├── .env.example            # Optional external service environment template
-├── AGENTS.md               # Repository collaboration and UI boundary conventions
-└── anti-slop-ai.md         # Top-level UI design rules
+│   ├── app/                # Next.js routes, layouts, error/403/404 pages and global tokens
+│   │   ├── (public)/       # Home, welcome, login, registration and public loading boundary
+│   │   ├── 403/            # Direct route for HTTP 403 preview and verification
+│   │   ├── api/            # HTTP route handlers
+│   │   └── ui/fixtures/    # Example data for the UI catalog
+│   ├── components/ui/      # Five UI layers exposed through index.ts
+│   ├── domain/             # Validation rules, board definitions and preferences
+│   ├── features/           # Auth actions, overview and shared workspace logic
+│   └── server/             # Authentication, database, system and backups
+├── tests/
+│   ├── server/             # API integration and isolated backup checks
+│   └── ui/                 # Playwright, status code, accessibility and screenshot tests
+├── .env.example            # Optional service settings
+├── AGENTS.md               # Collaboration conventions
+└── anti-slop-ai.md         # Site-wide UI rules
 ```
 
 ## Quick Start
@@ -280,9 +270,11 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 
 ## Documentation and Conventions
 
+- [Architecture Guide](docs/architecture.md): layer ownership, dependency rules, request flow, and HTTP status handling
 - [Self-Hosting and Maintenance Guide](docs/self-hosting.md): installation, Google OAuth and SMTP setup, Windows supervision, backup and restore, and Caddy HTTPS
-- [UI Specification](docs/ui-spec.md): color tokens, type scale, component layering, board editing, and acceptance criteria
+- [UI Specification](docs/ui-spec.md): color tokens, type scale, component layering, board editing, loading/empty/error states, and acceptance criteria
 - [UI Audit Notes](docs/ui-audit.md): audited flows, isolated authenticated test setup, and known boundaries
+- [Historical Handoff Notes](docs/archive/HANDOFF.md): pre-database version notes kept for reference
 - [anti-slop-ai.md](anti-slop-ai.md): top-level UI design rules
 - [AGENTS.md](AGENTS.md): repository conventions and component boundary rules
 - [src/app/tokens.css](src/app/tokens.css): light and dark semantic color tokens

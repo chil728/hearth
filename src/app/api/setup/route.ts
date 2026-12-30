@@ -1,7 +1,7 @@
 import { MongoServerError } from "mongodb";
 import { z } from "zod";
-import { details, passwordSchema } from "@/account-fields";
-import { preferences } from "@/preferences";
+import { details, passwordSchema } from "@/domain/account-fields";
+import { preferences } from "@/domain/preferences";
 import { accountSession, api, ApiError, body, issueSession, throttle } from "@/server/auth";
 import { database } from "@/server/db";
 import { hashPassword, matches } from "@/server/password.mjs";

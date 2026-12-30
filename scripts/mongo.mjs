@@ -8,7 +8,10 @@ const file = localPath("mongo.json");
 const secret = () => randomBytes(32).toString("hex");
 if (process.argv.includes("--provision")) {
   if (!existsSync(file)) {
-    writeFileSync(file, JSON.stringify({ manager: secret(), app: secret() }), { flag: "wx" });
+    writeFileSync(file, JSON.stringify({ manager: secret(), app: secret() }), {
+      flag: "wx",
+      mode: 0o600,
+    });
   }
   const { manager } = JSON.parse(readFileSync(file, "utf8"));
   const bootstrap = client("");

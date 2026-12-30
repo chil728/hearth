@@ -10,6 +10,7 @@ const host = hostname();
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  experimental: { authInterrupts: true },
   allowedDevOrigins: Array.from(new Set(["127.0.0.1", host, `${host}.local`, ...localIPv4s])),
 };
 

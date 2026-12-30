@@ -16,7 +16,7 @@ import {
   type Lane,
   initialBoard,
   lanes,
-} from "@/boards";
+} from "@/domain/boards";
 import { FormActions } from "./actions";
 import { Button, Icon, IconButton } from "../primitives/base";
 import { DropdownMenu } from "../components/pickers";

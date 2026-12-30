@@ -1,6 +1,6 @@
 "use client";
 
-import { startGoogle } from "../google";
+import { startGoogle } from "@/features/auth/google";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -10,8 +10,8 @@ import {
   SettingsWorkspace,
   type SettingsSectionId,
 } from "@/components/ui";
-import { useClock, useWorkspace } from "../workspace";
-import { navigation } from "../calendar/data";
+import { useClock, useWorkspace } from "@/features/workspace/use-workspace";
+import { navigation } from "@/features/workspace/navigation";
 
 const sections: SettingsSectionId[] = ["profile", "appearance", "security", "household", "calendar", "accounting"];
 
@@ -22,7 +22,7 @@ export function SettingsView() {
   const state = useWorkspace("settings");
   const clock = useClock(state.data?.home.timezone);
   if (state.error)
-    return <PageStatus title="無法載入設定" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+    return <PageStatus title="無法載入設定" message="請檢查網路連線後再試一次。" />;
   if (!state.data) return <PageStatus title="正在載入設定" />;
   const { shell, profile, home, members, preferences, save, savePrefs, data } = state;
   function selectSection(next: SettingsSectionId, tab?: string) {

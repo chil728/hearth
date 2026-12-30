@@ -6,11 +6,18 @@ const entry = "@/components/ui";
 const ui = "src/components/ui/";
 const layers = ["foundations", "primitives", "components", "patterns", "workspaces"];
 const root = "src/app/layout.tsx";
+const dependencies = {
+  domain: ["domain"],
+  server: ["domain", "server"],
+  components: ["domain", "components"],
+  features: ["domain", "components", "features"],
+};
 const allowedCss = new Set(["src/app/tokens.css", "src/app/globals.css"]);
 
 for (const path of readdirSync("src", { recursive: true })) {
   const file = "src/" + path.replaceAll("\\", "/");
   const internal = file.startsWith(ui);
+  const scope = file.split("/")[1];
   const layer = file.slice(ui.length).split("/")[0];
   if (internal && file !== ui + "index.ts" && /\.(tsx?|css)$/.test(file) && !layers.includes(layer)) {
     console.error(file, "請將元件和樣式放在對應的 UI 層級。");
@@ -20,7 +27,7 @@ for (const path of readdirSync("src", { recursive: true })) {
     console.error(file, "請將元件樣式移到 src/components/ui。");
     process.exitCode = 1;
   }
-  if (!/\.[jt]sx?$/.test(file)) continue;
+  if (!/\.(?:mjs|[jt]sx?)$/.test(file)) continue;
   const source = ts.createSourceFile(
     file,
     readFileSync(file, "utf8"),
@@ -43,6 +50,18 @@ for (const path of readdirSync("src", { recursive: true })) {
     const target = name.startsWith(".")
       ? posix.join(posix.dirname(file), name)
       : name.replace(/^@\//, "src/");
+    const dependency = target.split("/")[1];
+    const typeOnly = ts.isImportDeclaration(statement)
+      ? statement.importClause?.isTypeOnly
+      : statement.isTypeOnly;
+    if (
+      target.startsWith("src/") &&
+      dependencies[scope] &&
+      !dependencies[scope].includes(dependency) &&
+      !(scope === "features" && dependency === "server" && typeOnly)
+    ) {
+      report(module, `${scope} 不可直接依賴 ${dependency}。`);
+    }
     if (internal) {
       if (name === entry || target === ui + "index") {
         report(module, "庫內請直接匯入實作，避免透過公開入口循環引用。");

@@ -171,6 +171,7 @@
   gap: var(--space-3);
   color: var(--color-text-muted);
   text-align: center;
+  text-wrap: balance;
   padding-block: var(--space-6);
   padding-inline: var(--space-4);
 }
@@ -202,6 +203,11 @@
 
 .empty[data-size="lg"] .emptyIcon {
   --icon-size: 32px;
+}
+
+.empty[data-error] .emptyIcon {
+  color: var(--color-danger);
+  opacity: 1;
 }
 
 .emptyIllustration {

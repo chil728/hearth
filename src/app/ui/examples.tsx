@@ -96,7 +96,7 @@ import {
   type Theme,
   ThemeSwitch,
 } from "@/components/ui";
-import { demoLedger } from "../demo-ledger";
+import { demoLedger } from "@/features/overview/demo-ledger";
 import {
   dayTypes,
   fullYearSplit,
@@ -104,22 +104,24 @@ import {
   monthDeviation,
   quarters,
   weekends,
-} from "./calendar";
+} from "./fixtures/weekends";
 import {
   calendarCategories,
-  calendarNavItems,
+  initialSettingsAccountingPrefs,
+  initialSettingsCalendarPrefs,
+} from "@/features/workspace/defaults";
+import { workspaceNavItems } from "@/features/workspace/navigation";
+import {
   calendarParticipants,
   calendarUser,
   initialCalendarEvents,
-} from "../calendar/data";
+} from "./fixtures/calendar";
 import {
-  initialSettingsAccountingPrefs,
-  initialSettingsCalendarPrefs,
   initialSettingsHousehold,
   initialSettingsMembers,
   initialSettingsProfile,
   initialSettingsSessions,
-} from "../settings/data";
+} from "./fixtures/settings";
 import {
   CardGallery,
   Checklist,
@@ -592,7 +594,7 @@ export function categories({
           name: "PasswordStrength",
           title: "密碼強度與規則檢核",
           stretch: true,
-          sample: "<PasswordStrength value={password} confirmValue={confirm} showConfirm />",
+          sample: "<PasswordStrength value={password} />",
           children: <PasswordStrengthExample size={size} />,
         },
         {
@@ -769,7 +771,7 @@ export function categories({
           wide: true,
           sample: '<WorkspaceShell title="行事曆" items={items} current="/calendar">{children}</WorkspaceShell>',
           children: (
-            <WorkspaceShell title="行事曆" embedded items={calendarNavItems} current="/calendar" user={calendarUser}>
+            <WorkspaceShell title="行事曆" embedded items={workspaceNavItems} current="/calendar" user={calendarUser}>
               <EmptyState message="今天沒有行程。" />
             </WorkspaceShell>
           ),
@@ -784,7 +786,7 @@ export function categories({
           children: (
             <InsetShell
               brand="Hearth"
-              items={calendarNavItems}
+              items={workspaceNavItems}
               current="/calendar"
               user={calendarUser}
               header={<Text>行事曆</Text>}
@@ -970,6 +972,13 @@ export function categories({
         },
         {
           name: "DataTable",
+          title: "空白資料表",
+          stretch: true,
+          sample: '<DataTable caption="待辦清單" columns={[{ label: "事項" }, { label: "負責人" }]} rows={[]} />',
+          children: <DataTable caption="待辦清單" columns={[{ label: "事項" }, { label: "負責人" }]} rows={[]} />,
+        },
+        {
+          name: "DataTable",
           title: "緊湊格線表",
           wide: true,
           stretch: true,
@@ -1142,9 +1151,15 @@ export function categories({
             <Stack gap={24} align="center">
               <Loading size="sm" label="正在同步" />
               <Loading label="正在載入行程" />
-              <Loading size="lg" label="正在載入總覽" detail="整理本月收支與近期行程" />
+              <Loading size="lg" label="正在載入行事曆" detail="同步家庭行程中" />
             </Stack>
           ),
+        },
+        {
+          name: "PageStatus",
+          title: "整頁載入",
+          sample: '<PageStatus title="正在載入總覽" />',
+          children: <PageStatus embedded title="正在載入總覽" />,
         },
         {
           name: "PageStatus",
@@ -1152,6 +1167,18 @@ export function categories({
           stretch: true,
           sample: '<PageStatus title="無法載入行事曆" message="請檢查網路連線後再試一次。" onRetry={retry} />',
           children: <PageStatus embedded title="無法載入行事曆" message="請檢查網路連線後再試一次。" onRetry={() => notify("已重新載入")} />,
+        },
+        {
+          name: "PageStatus",
+          title: "404 找不到頁面",
+          sample: '<PageStatus code={404} />',
+          children: <PageStatus embedded code={404} />,
+        },
+        {
+          name: "PageStatus",
+          title: "403 權限不足",
+          sample: '<PageStatus code={403} />',
+          children: <PageStatus embedded code={403} />,
         },
         {
           name: "EmptyState",
@@ -1177,6 +1204,20 @@ export function categories({
                     onClick={() => notify("已開啟新增行程")}
                   >
                     新增行程
+                  </Button>
+                }
+              />
+              <EmptyState
+                size="sm"
+                error
+                message="無法讀取備份紀錄。"
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => notify("已重新載入")}
+                  >
+                    重試
                   </Button>
                 }
               />
@@ -1214,6 +1255,13 @@ export function categories({
         stretch: true,
         sample: `<LineChart title="2026 上半年每月週末天數" size="$size" data={${codeData(halfYear)}} />`,
         children: <LineChart title="2026 上半年每月週末天數" data={halfYear} size={size} />,
+      },
+      {
+        name: "LineChart",
+        title: "空白圖表",
+        stretch: true,
+        sample: '<LineChart title="每日收支" data={[]} />',
+        children: <LineChart title="每日收支" data={[]} />,
       },
       {
         name: "AreaChart",
@@ -1760,7 +1808,7 @@ export function categories({
             embedded
             theme={theme}
             onThemeChange={setTheme}
-            memberLinks={calendarNavItems.map(({ href, label }) => ({ href, label }))}
+            memberLinks={workspaceNavItems.map(({ href, label }) => ({ href, label }))}
           />
         ),
       },

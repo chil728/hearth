@@ -1,5 +1,7 @@
 import { PageStatus } from "@/components/ui";
 
+export const metadata = { title: "404 找不到這個頁面 | Hearth" };
+
 export default function NotFound() {
-  return <PageStatus title="找不到這個頁面" message="請確認網址，或從總覽重新選擇。" home />;
+  return <PageStatus code={404} />;
 }

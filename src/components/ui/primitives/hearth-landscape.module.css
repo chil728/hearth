@@ -27,6 +27,13 @@
   touch-action: pan-y pinch-zoom;
 }
 
+.code {
+  fill: var(--color-accent-primary-text);
+  font-weight: var(--weight-title);
+  font-size: 116px;
+  font-variant-numeric: tabular-nums;
+}
+
 .sun,
 .birds {
   opacity: var(--day);
@@ -90,6 +97,10 @@
 
   .birds {
     transform: translate(calc(var(--x) * 20px), calc(var(--y) * 10px));
+  }
+
+  .scene[data-cabin] .birds {
+    transform: translate(16px, -12px);
   }
 
   .reflection {

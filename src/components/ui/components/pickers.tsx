@@ -79,22 +79,25 @@ function fieldProps({
 
 export function Select({
   options,
+  hideLabel,
   placeholder = "請選擇",
   ...props
 }: PickerProps & {
   options: readonly Option[];
   placeholder?: string;
+  hideLabel?: boolean;
 }) {
   return (
     <I18nProvider locale="zh-TW">
       <AriaSelect
         {...fieldProps(props)}
+        aria-label={hideLabel ? props.label : undefined}
         placeholder={placeholder}
         value={props.value}
         defaultValue={props.defaultValue}
         onChange={(key) => props.onChange?.(key === null ? null : String(key))}
       >
-        <Label>{props.label}</Label>
+        {!hideLabel && <Label>{props.label}</Label>}
         <Trigger className={styles.input}>
           <SelectValue />
           <Icon name="expand-more" />

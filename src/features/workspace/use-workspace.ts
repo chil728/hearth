@@ -8,10 +8,10 @@ import {
   type SettingsCalendarPrefs,
   type SettingsAccountingPrefs,
 } from "@/components/ui";
-import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "./settings/data";
+import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "@/features/workspace/defaults";
 import type { Snapshot } from "@/server/workspace";
-import { accountingSchema, calendarSchema, type PreferencePatch } from "@/preferences";
-import { rememberAppearance } from "./appearance";
+import { accountingSchema, calendarSchema, type PreferencePatch } from "@/domain/preferences";
+import { rememberAppearance } from "@/features/workspace/appearance";
 import type { Mutation } from "@/server/schema";
 
 async function request(path: string, options?: RequestInit) {

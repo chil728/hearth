@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { readTheme } from "../appearance";
+import { readTheme } from "@/features/workspace/appearance";
 import { Catalog } from "./catalog";
 
 export const metadata: Metadata = {

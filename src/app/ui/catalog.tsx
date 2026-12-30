@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AppShell,
   Button,
@@ -17,7 +17,7 @@ import {
   ThemeSwitch,
   useToast,
 } from "@/components/ui";
-import { rememberAppearance, rememberDisplay } from "../appearance";
+import { rememberAppearance, rememberDisplay } from "@/features/workspace/appearance";
 import { categories } from "./examples";
 
 const sizes = [
@@ -37,6 +37,7 @@ export function Catalog({
 }) {
   const [size, setSize] = useState<Size>(initialSize);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const searchField = useRef<{ focus: () => void }>(null);
   const [search, setSearch] = useState("");
   const { notify, toast } = useToast();
   const groups = useMemo(
@@ -70,7 +71,7 @@ export function Catalog({
       items={items}
       current={query ? undefined : current.href}
       onNavigate={() => setSearch("")}
-      search={<SearchField label="搜尋元件" value={search} onChange={setSearch} shortcut />}
+      search={<SearchField ref={searchField} label="搜尋元件" value={search} onChange={setSearch} shortcut />}
       actions={
         <ThemeSwitch
           value={theme}
@@ -117,9 +118,14 @@ export function Catalog({
           </Grid>
         ) : (
           <EmptyState
-            message="找不到符合的元件。"
+            icon="search"
+            title="找不到符合的元件"
+            message="試試元件名稱或分類，例如「按鈕」或「表單」。"
             action={
-              <Button variant="outline" onClick={() => setSearch("")}>
+              <Button variant="outline" onClick={() => {
+                setSearch("");
+                searchField.current?.focus();
+              }}>
                 清除搜尋
               </Button>
             }

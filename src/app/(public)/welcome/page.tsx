@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { identity } from "@/server/auth";
-import { readTheme } from "../appearance";
-import { navigation } from "../calendar/data";
-import { Welcome } from "../welcome";
+import { readTheme } from "@/features/workspace/appearance";
+import { navigation } from "@/features/workspace/navigation";
+import { Welcome } from "./welcome";
 
 export const metadata = { title: "Hearth | 一家人的日常" };
 

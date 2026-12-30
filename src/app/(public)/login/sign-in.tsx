@@ -1,6 +1,6 @@
 "use client";
-import { startGoogle } from "../google";
-import { rememberAppearance } from "../appearance";
+import { startGoogle } from "@/features/auth/google";
+import { rememberAppearance } from "@/features/workspace/appearance";
 import { LoginScreen, type Theme } from "@/components/ui";
 
 export function SignIn({ initialTheme,googleFailed }: { initialTheme: Theme;googleFailed:boolean }) {

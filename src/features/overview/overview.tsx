@@ -1,6 +1,6 @@
 "use client";
 
-import { overviewModules } from "@/boards";
+import { overviewModules } from "@/domain/boards";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -11,10 +11,10 @@ import {
   PageStatus,
   SegmentedControl,
 } from "@/components/ui";
-import { navigation } from "./calendar/data";
+import { navigation } from "@/features/workspace/navigation";
 import { demoLedger } from "./demo-ledger";
-import { useClock, useWorkspace } from "./workspace";
-import { initialSettingsAccountingPrefs } from "./settings/data";
+import { useClock, useWorkspace } from "@/features/workspace/use-workspace";
+import { initialSettingsAccountingPrefs } from "@/features/workspace/defaults";
 
 export function Overview({ demo }: { demo: boolean }) {
   const [moving,setMoving]=useState(false);
@@ -27,7 +27,7 @@ export function Overview({ demo }: { demo: boolean }) {
   );
   const clock = useClock(state.data?.home.timezone);
   if (state.error)
-    return <PageStatus title="無法載入總覽" message="請檢查網路連線與瀏覽器儲存空間，再重新載入。" />;
+    return <PageStatus title="無法載入總覽" message="請檢查網路連線後再試一次。" />;
   if (!state.data || !clock) return <PageStatus title="正在載入總覽" />;
   const { events, members, entries, saveEntries, accounting } = state;
   const shared = {

@@ -1,57 +1,13 @@
 import type {
-  CalendarCategory,
   CalendarEvent,
   CalendarParticipant,
   InsetShellUser,
-  SidebarItem,
 } from "@/components/ui";
 
 export const calendarUser: InsetShellUser = {
   name: "Tom",
   role: "管理員",
 };
-
-export const calendarNavItems: readonly SidebarItem[] = [
-  {
-    href: "/",
-    label: "總覽",
-    icon: "home-outline",
-  },
-  {
-    href: "/calendar",
-    label: "行事曆",
-    icon: "calendar-month-outline",
-  },
-  {
-    href: "/settings",
-    label: "設定",
-    icon: "settings-outline",
-  },
-];
-
-const navTitles: Record<string, string> = {
-  "/": "Overview",
-  "/calendar": "Calendar",
-  "/settings": "Settings",
-  "/system": "System",
-};
-export function navigation(language: "en" | "zh-Hant", role: string) {
-  const items: readonly SidebarItem[] =
-    role === "管理員"
-      ? [...calendarNavItems, { href: "/system", label: "系統管理", icon: "computer-outline" }]
-      : calendarNavItems;
-  return language === "en"
-    ? items.map((item) => ({ ...item, label: navTitles[item.href] ?? item.label }))
-    : items;
-}
-
-export const calendarCategories: readonly CalendarCategory[] = [
-  { id: "general", label: "一般", color: "#64748B" },
-  { id: "outing", label: "出遊聚餐", color: "#F97316" },
-  { id: "chores", label: "雜事與採買", color: "#14B8A6" },
-  { id: "anniversary", label: "重要紀念日", color: "#6366F1" },
-  { id: "family", label: "家庭", color: "#0EA5E9" },
-];
 
 export const calendarParticipants: readonly CalendarParticipant[] = [
   {

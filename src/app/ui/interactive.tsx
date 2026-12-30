@@ -1,4 +1,4 @@
-import { evaluatePassword } from "@/account-fields";
+import { evaluatePassword } from "@/domain/account-fields";
 import { useState } from "react";
 import {
   Avatar,

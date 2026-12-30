@@ -277,6 +277,7 @@ export function EmptyState({
   illustration,
   action,
   size = "md",
+  error,
 }: {
   title?: string;
   message?: string;
@@ -284,19 +285,21 @@ export function EmptyState({
   illustration?: ReactNode;
   action?: ReactNode;
   size?: Size;
+  error?: boolean;
 }) {
+  const displayIcon = icon ?? (error ? "error-outline" : undefined);
   return (
-    <div className={styles.empty} data-size={size}>
+    <div className={styles.empty} data-size={size} data-error={error || undefined}>
       {illustration ? (
         <div className={styles.emptyIllustration} aria-hidden="true">
           {illustration}
         </div>
-      ) : icon ? (
+      ) : displayIcon ? (
         <span className={styles.emptyIcon} aria-hidden="true">
-          <Icon name={icon} />
+          <Icon name={displayIcon} />
         </span>
       ) : null}
-      <div className={styles.emptyCopy} role="status">
+      <div className={styles.emptyCopy} role={error ? "alert" : "status"}>
         {title && <strong className={styles.emptyTitle}>{title}</strong>}
         {message && <span className={styles.emptyMessage}>{message}</span>}
       </div>

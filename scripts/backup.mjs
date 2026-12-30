@@ -25,7 +25,7 @@ try {
         throw new Error("Restore requires a fresh empty database");
     }
     const home = await db.collection("households").findOne({ _id: "home" });
-    if (!home || home.version !== 0) throw new Error("Expected the provisioned default household");
+    if (home?.version !== 0) throw new Error("Expected the provisioned default household");
     await db.collection("users").insertMany(snapshot.users);
     await db.collection("households").replaceOne({ _id: "home" }, snapshot.home);
     const restored = await db.collection("users").countDocuments();

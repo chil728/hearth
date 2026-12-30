@@ -1,7 +1,7 @@
 "use client";
 
 import { WelcomeScreen, type NavbarItem, type Theme } from "@/components/ui";
-import { rememberAppearance } from "./appearance";
+import { rememberAppearance } from "@/features/workspace/appearance";
 import { useState } from "react";
 
 export function Welcome({ initialTheme, memberLinks }: {

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { readTheme } from "@/features/workspace/appearance";
 import { redirect } from "next/navigation";
 import { accountSession } from "@/server/auth";
 import { SetupFlow } from "./setup-flow";
@@ -18,6 +20,7 @@ export default async function Page({
   const googleAvailable = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   return (
     <SetupFlow
+      initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)}
       userId={who.user._id}
       email={who.user.profile.email}
       mustChangePassword={Boolean(who.user.mustChangePassword)}

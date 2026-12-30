@@ -12,8 +12,8 @@ import {
   PasswordStrength,
   type Theme,
 } from "@/components/ui";
-import { emailError, evaluatePassword, passwordError } from "@/account-fields";
-import { rememberAppearance } from "./appearance";
+import { emailError, evaluatePassword, passwordError } from "@/domain/account-fields";
+import { rememberAppearance } from "@/features/workspace/appearance";
 
 export function AccountForm({ initialTheme }: { initialTheme: Theme }) {
   const [step, setStep] = useState<"email" | "verify" | "done">("email");

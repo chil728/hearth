@@ -1,6 +1,6 @@
 "use client";
 
-import { evaluatePassword } from "@/account-fields";
+import { evaluatePassword } from "@/domain/account-fields";
 import { Icon } from "./base";
 import styles from "./password-strength.module.css";
 
@@ -10,8 +10,6 @@ export function PasswordStrength({
   compact = false,
 }: {
   value: string;
-  confirmValue?: string;
-  showConfirm?: boolean;
   id?: string;
   compact?: boolean;
 }) {

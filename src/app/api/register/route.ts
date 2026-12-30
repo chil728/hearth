@@ -1,7 +1,7 @@
-import { createHmac, randomInt, randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { createTransport } from "nodemailer";
 import { z } from "zod";
-import { accountEmail as email } from "@/account-fields";
+import { accountEmail as email } from "@/domain/account-fields";
 import { api, ApiError, body, throttle } from "@/server/auth";
 import { database } from "@/server/db";
 import { password } from "@/server/schema";
@@ -63,9 +63,12 @@ export const POST = api(async (req) => {
     { $inc: { remaining: -1 } },
   );
   const proof = digest(_id + input.code);
+  const expected = Buffer.from(attempt?.proof ?? "", "hex");
+  const actual = Buffer.from(proof, "hex");
   if (
     !attempt ||
-    attempt.proof !== proof ||
+    expected.length !== actual.length ||
+    !timingSafeEqual(expected, actual) ||
     !(await codes.findOneAndDelete({ _id, proof, expiresAt: { $gt: new Date() } }))
   )
     throw new ApiError(400, "驗證碼錯誤或已失效，請重新確認或重寄。");

@@ -12,7 +12,7 @@ if (!["boot", "login", "manual"].includes(mode)) throw new Error("Expected a sta
 const root = process.cwd();
 const dbPort = Number(process.env.HEARTH_MONGO_PORT || 27018);
 const webPort = Number(process.env.HEARTH_WEB_PORT || 3000);
-const mongoBin = process.argv[3] || "mongod.exe";
+const mongoBin = process.argv[3] || (process.platform === "win32" ? "mongod.exe" : "mongod");
 const started = Date.now();
 const logFile = localPath("host.log");
 function log(message) {

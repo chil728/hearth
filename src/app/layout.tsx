@@ -3,7 +3,7 @@ import "./globals.css";
 
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { readTheme } from "./appearance";
+import { readTheme } from "@/features/workspace/appearance";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {

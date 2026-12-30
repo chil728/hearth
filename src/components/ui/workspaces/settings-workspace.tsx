@@ -1,6 +1,6 @@
 "use client";
 
-import { emailError, evaluatePassword, genders, passwordError } from "@/account-fields";
+import { emailError, evaluatePassword, genders, passwordError } from "@/domain/account-fields";
 import { ConfirmDialog, FormActions } from "../patterns/actions";
 
 import { usePanelWidth } from "../components/resize";
@@ -39,6 +39,13 @@ import { Pagination, Tabs } from "../components/navigation";
 import { Select } from "../components/pickers";
 import { SearchField } from "../primitives/search";
 import { type Theme, ThemeSwitch } from "../primitives/theme";
+import {
+  accountingPreferenceRows,
+  calendarPreferenceRows,
+  CURRENCY_PREFIX,
+  SetupBudgetPreview,
+  SetupWeekPreview,
+} from "./preference-fields";
 import styles from "./settings-workspace.module.css";
 
 export type SettingsSectionId =
@@ -217,48 +224,11 @@ const TIMEZONE_OPTIONS = [
   { value: "America/Los_Angeles", label: "舊金山（UTC-8）" },
 ] as const;
 
-const WEEK_START_OPTIONS = [
-  { value: "sun", label: "週日" },
-  { value: "mon", label: "週一" },
-] as const;
-
-const DENSITY_OPTIONS = [
-  { value: "compact", label: "精簡" },
-  { value: "comfortable", label: "標準" },
-] as const;
-
-const START_HOUR_OPTIONS = [
-  { value: "0", label: "00:00" },
-  { value: "5", label: "05:00" },
-  { value: "6", label: "06:00" },
-  { value: "7", label: "07:00" },
-  { value: "8", label: "08:00" },
-  { value: "9", label: "09:00" },
-  { value: "10", label: "10:00" },
-] as const;
-
-const END_HOUR_OPTIONS = [
-  { value: "17", label: "17:00" },
-  { value: "18", label: "18:00" },
-  { value: "19", label: "19:00" },
-  { value: "20", label: "20:00" },
-  { value: "21", label: "21:00" },
-  { value: "22", label: "22:00" },
-  { value: "23", label: "23:00" },
-] as const;
-
 const CHANNEL_OPTIONS = [
   { value: "push", label: "裝置推播" },
   { value: "email", label: "電子郵件" },
   { value: "both", label: "推播與信件" },
   { value: "in-app", label: "僅站內提示" },
-] as const;
-
-const CURRENCY_OPTIONS = [
-  { value: "TWD", label: "新台幣（TWD）" },
-  { value: "USD", label: "美元（USD）" },
-  { value: "JPY", label: "日圓（JPY）" },
-  { value: "HKD", label: "港幣（HKD）" },
 ] as const;
 
 const SCALE_OPTIONS = [
@@ -294,59 +264,12 @@ const TIME_FORMAT_OPTIONS = [
 ] as const;
 
 
-const CURRENCY_FORMATTER: Record<SettingsAccountingPrefs["currency"], string> = {
-  TWD: "NT$",
-  USD: "US$",
-  JPY: "¥",
-  HKD: "HK$",
-};
-
 type SearchableRow = {
   id: string;
   section: SettingsSectionId;
   keywords: string;
   node: ReactNode;
 };
-
-function WeekPreview({ today, prefs, language, timeFormat }: {
-  today: string;
-  prefs: SettingsCalendarPrefs;
-  language: InsetShellLanguage;
-  timeFormat: "12h" | "24h";
-}) {
-  const anchor = new Date(today);
-  const offset = (anchor.getUTCDay() + (prefs.weekStart === "mon" ? 6 : 0)) % 7;
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(anchor);
-    date.setUTCDate(date.getUTCDate() - offset + index);
-    return date;
-  }).filter((date) => prefs.showWeekends || ![0, 6].includes(date.getUTCDay()));
-  const locale = language === "en" ? "en-US" : "zh-TW";
-  const range = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const hour = (h: number) => timeFormat === "24h"
-    ? `${String(h).padStart(2, "0")}:00`
-    : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
-  return (
-    <section className={styles.weekPreview} aria-label="週曆預覽">
-      <div className={styles.previewHeading}>
-        <strong>{range.format(days[0])} – {range.format(days[days.length - 1])}</strong>
-        <span className={styles.hours}><Icon name="schedule" size="sm" />{hour(prefs.startHour)} – {hour(prefs.endHour)}</span>
-      </div>
-      <div className={styles.week} data-compact={prefs.density === "compact"}>
-        {days.map((date) => (
-          <div key={date.getUTCDay()}>
-            {weekday.format(date)}
-            <time dateTime={date.toISOString().slice(0, 10)}
-              aria-current={date.getTime() === anchor.getTime() ? "date" : undefined}>
-              {date.getUTCDate()}
-            </time>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export function SettingsWorkspace({
   today,
@@ -911,29 +834,6 @@ export function SettingsWorkspace({
     notify("已匯出設定備份", "success");
   }
 
-  // Calendar hour updates
-  function updateStartHour(next: string | null) {
-    if (!next) return;
-    const hour = Number(next);
-    if (Number.isNaN(hour)) return;
-    setDraftCalendar((prev) => ({
-      ...prev,
-      startHour: hour,
-      endHour: prev.endHour <= hour ? Math.min(23, hour + 1) : prev.endHour,
-    }));
-  }
-
-  function updateEndHour(next: string | null) {
-    if (!next) return;
-    const hour = Number(next);
-    if (Number.isNaN(hour)) return;
-    setDraftCalendar((prev) => ({
-      ...prev,
-      endHour: hour,
-      startHour: prev.startHour >= hour ? Math.max(0, hour - 1) : prev.startHour,
-    }));
-  }
-
   // Reusable setting rows (also indexed for instant cross-section search)
   const accountIdentityRows: SearchableRow[] = [
     ...(draftDetails
@@ -1309,104 +1209,10 @@ export function SettingsWorkspace({
   ];
 
   const calendarOptions: SearchableRow[] = [
-    {
-      id: "calendar-week-start",
-      section: "calendar",
-      keywords: "每週起始日 週日 週一 行事曆 week start",
-      node: (
-        <div key="calendar-week-start" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>每週起始日</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="每週起始日"
-              size="md"
-              options={WEEK_START_OPTIONS}
-              value={draftCalendar.weekStart}
-              onChange={(weekStart) => setDraftCalendar((prev) => ({ ...prev, weekStart }))}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-weekends",
-      section: "calendar",
-      keywords: "顯示週末 週六 週日 行事曆 weekends",
-      node: (
-        <div key="calendar-weekends" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>顯示週末</strong>
-            <Text muted small>
-              關閉後，週曆只顯示週一至週五。
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            <Switch
-              size="md"
-              label="顯示週末"
-              hideLabel
-              checked={draftCalendar.showWeekends}
-              onChange={(event) =>
-                setDraftCalendar((prev) => ({ ...prev, showWeekends: event.target.checked }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-density",
-      section: "calendar",
-      keywords: "時間格密度 精簡 標準 高度 行事曆 density",
-      node: (
-        <div key="calendar-density" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>時間格密度</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="時間格密度"
-              size="md"
-              options={DENSITY_OPTIONS}
-              value={draftCalendar.density}
-              onChange={(density) => setDraftCalendar((prev) => ({ ...prev, density }))}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-hours",
-      section: "calendar",
-      keywords: "顯示時間區間 開始時間 結束時間 行事曆 hours",
-      node: (
-        <div key="calendar-hours" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>顯示時間區間</strong>
-          </div>
-          <div className={styles.timeRangeGrid}>
-            <Select
-              label="開始時間"
-              size="md"
-              value={String(draftCalendar.startHour)}
-              options={START_HOUR_OPTIONS}
-              onChange={updateStartHour}
-            />
-            <Select
-              label="結束時間"
-              size="md"
-              value={String(draftCalendar.endHour)}
-              options={END_HOUR_OPTIONS}
-              onChange={updateEndHour}
-            />
-          </div>
-        </div>
-      ),
-    },
+    ...calendarPreferenceRows({
+      value: draftCalendar,
+      onChange: (changes) => setDraftCalendar((prev) => ({ ...prev, ...changes })),
+    }).map((row) => ({ ...row, section: "calendar" as const })),
     {
       id: "calendar-channel",
       section: "calendar",
@@ -1521,112 +1327,17 @@ export function SettingsWorkspace({
     },
   ];
 
-  const currencyPrefix = CURRENCY_FORMATTER[draftAccounting.currency];
-  const formattedBudget = `${currencyPrefix}${draftAccounting.monthlyBudget.toLocaleString("zh-TW")}`;
+  const currencyPrefix = CURRENCY_PREFIX[draftAccounting.currency];
   const thresholdAmount = Math.round(
     (draftAccounting.monthlyBudget * draftAccounting.alertThreshold) / 100,
   );
   const formattedThresholdAmount = `${currencyPrefix}${thresholdAmount.toLocaleString("zh-TW")}`;
 
   const accountingOptions: SearchableRow[] = [
-    {
-      id: "accounting-currency",
-      section: "accounting",
-      keywords: "主要幣別 貨幣 新台幣 美元 日圓 記帳 currency",
-      node: (
-        <div key="accounting-currency" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>主要幣別</strong>
-            <Text muted small>
-              切換幣別不會換算原有紀錄。
-            </Text>
-          </div>
-          <div className={styles.rowControl}>
-            <Select
-              label="主要幣別"
-              size="md"
-              value={draftAccounting.currency}
-              options={CURRENCY_OPTIONS}
-              onChange={(val) => {
-                if (val) {
-                  setDraftAccounting((prev) => ({
-                    ...prev,
-                    currency: val as SettingsAccountingPrefs["currency"],
-                  }));
-                }
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "accounting-settlement-day",
-      section: "accounting",
-      keywords: "每月結算日 記帳週期 結算日 settlement",
-      node: (
-        <div key="accounting-settlement-day" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>每月結算日</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <NumberField
-              hideLabel
-              fullWidth
-              label="每月結算日"
-              size="md"
-              min={1}
-              max={28}
-              step={1}
-              value={draftAccounting.settlementDay}
-              onChange={(val) => {
-                if (Number.isFinite(val)) {
-                  setDraftAccounting((prev) => ({
-                    ...prev,
-                    settlementDay: Math.max(1, Math.min(28, Math.round(val))),
-                  }));
-                }
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "accounting-budget",
-      section: "accounting",
-      keywords: "每月個人預算 預算上限 支出 記帳 budget",
-      node: (
-        <div key="accounting-budget" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>每月個人預算</strong>
-            <Text muted small>
-              輸入 0 可取消預算上限。
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            <NumberField
-              hideLabel
-              fullWidth
-              label="每月個人預算"
-              size="md"
-              min={0}
-              max={500000}
-              step={1000}
-              value={draftAccounting.monthlyBudget}
-              onChange={(val) => {
-                if (Number.isFinite(val)) {
-                  setDraftAccounting((prev) => ({
-                    ...prev,
-                    monthlyBudget: Math.max(0, Math.round(val)),
-                  }));
-                }
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
+    ...accountingPreferenceRows({
+      value: draftAccounting,
+      onChange: (changes) => setDraftAccounting((prev) => ({ ...prev, ...changes })),
+    }).map((row) => ({ ...row, section: "accounting" as const })),
     {
       id: "accounting-threshold",
       section: "accounting",
@@ -1965,14 +1676,18 @@ export function SettingsWorkspace({
                         搜尋「{query.trim()}」
                       </SectionHeadingTag>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => updateQuery("")}>
-                      清除搜尋
-                    </Button>
+                    {groupedSearchResults.length > 0 && (
+                      <Button variant="ghost" size="sm" onClick={() => updateQuery("")}>
+                        清除搜尋
+                      </Button>
+                    )}
                   </div>
 
                   {groupedSearchResults.length === 0 ? (
                     <EmptyState
-                      message="找不到符合的設定項目。"
+                      icon="search"
+                      title="找不到符合的設定項目"
+                      message="試試較短的關鍵字，例如「密碼」。"
                       action={
                         <Button variant="outline" size="sm" onClick={() => updateQuery("")}>
                           清除搜尋
@@ -2016,7 +1731,7 @@ export function SettingsWorkspace({
                             {draftProfile.role}
                           </Badge>
                         </div>
-                        {accountActions?.details && (
+                        {accountActions?.details && accountActions.details.username !== draftProfile.name && (
                           <Text muted small>
                             {accountActions.details.username}
                           </Text>
@@ -2179,21 +1894,12 @@ export function SettingsWorkspace({
                 ])
               ) : activeSection === "calendar" ? (
                 <>
-                  {today && <WeekPreview today={today} prefs={draftCalendar} language={language} timeFormat={timeFormat} />}
+                  {today && <SetupWeekPreview today={today} {...draftCalendar} language={language} timeFormat={timeFormat} />}
                   <div className={styles.rowList}>{calendarRows.map((row) => row.node)}</div>
                 </>
               ) : activeSection === "accounting" ? (
                 <>
-                  <div className={styles.budgetPreview}>
-                    <div>
-                      <Text muted small>每月預算</Text>
-                      <strong data-amount={!!draftAccounting.monthlyBudget}>{draftAccounting.monthlyBudget ? formattedBudget : "未設定"}</strong>
-                    </div>
-                    <div>
-                      <Text muted small>結算日期</Text>
-                      <strong>每月 {draftAccounting.settlementDay} 日</strong>
-                    </div>
-                  </div>
+                  <SetupBudgetPreview {...draftAccounting} />
                   <div className={styles.rowList}>{accountingRows.map((row) => row.node)}</div>
                 </>
               ) : (
@@ -2373,8 +2079,6 @@ export function SettingsWorkspace({
               <PasswordStrength
                 id={`${uid}-password-rules`}
                 value={newPassword}
-                confirmValue={confirmPassword}
-                showConfirm
                 compact
               />
             </div>

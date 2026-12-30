@@ -4,10 +4,10 @@ import { createServer } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { once } from "node:events";
-import { client } from "../src/server/local.mjs";
+import { client, dataDir } from "../../src/server/local.mjs";
 
 // Only use the separate integration instance, never the household's database.
-const dir = join(process.env.LOCALAPPDATA, "Hearth", "integration");
+const dir = join(dataDir(), "integration");
 process.env.HEARTH_DATA_DIR = dir;
 process.env.HEARTH_MONGO_PORT = "27019";
 const origin = "https://127.0.0.1:8443";
@@ -133,10 +133,8 @@ try {
   assert.equal(account.profile.role, "成員");
   await status(call("GET", "/api/system", { token: member }), 403);
   await status(call("POST", "/api/system", { token: member, id: account.profile.id }), 403);
-  assert.equal(
-    (await status(call("GET", "/system", { token: member }), 307)).headers.get("location"),
-    "/",
-  );
+  const denied = await status(call("GET", "/system", { token: member }), 403);
+  assert.match(await denied.text(), /沒有存取權限/);
   assert.ok(!JSON.stringify(account).includes(adminEmail));
   const change = (body) => patch(member, account.profile.id, body);
   await status(change({ type: "home", home: {...state.home,name:"Private"}, version: 0 }), 200);

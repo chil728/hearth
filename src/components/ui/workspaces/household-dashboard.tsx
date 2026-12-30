@@ -5,7 +5,7 @@ import { HearthLandscape } from "../primitives/hearth-landscape";
 
 import { ConfirmDialog, FormActions } from "../patterns/actions";
 
-import { overviewModules } from "@/boards";
+import { overviewModules } from "@/domain/boards";
 import { type BoardEditor, ModuleBoard } from "../patterns/module-board";
 import { parseDate } from "@internationalized/date";
 import NextLink from "next/link";
@@ -344,7 +344,7 @@ export function HouseholdDashboard({
             </section>
           ),
           records:
-            !rows.length && !expanded ? (
+            !entries.length || (!rows.length && !expanded) ? (
               <div className={styles.emptyWrap}>
                 <EmptyState
                   size={entries.length ? "md" : "lg"}
@@ -420,7 +420,7 @@ export function HouseholdDashboard({
                     ))}
                   </ul>
                 ) : (
-                  <EmptyState message="沒有符合的收支紀錄。" action={filter !== "all" && (
+                  <EmptyState icon="account-balance-wallet-outline" message="沒有符合的收支紀錄。" action={filter !== "all" && (
                     <Button variant="outline" size="sm" onClick={() => setFilter("all")}>清除篩選</Button>
                   )} />
                 )}

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { type CSSProperties, useState } from "react";
+import { EmptyState, Loading } from "./feedback";
 import type { Size } from "../primitives/base";
 import { type ChartKind, type ChartRow, seriesColor } from "./chart-plot";
 import styles from "./charts.module.css";
@@ -24,7 +25,7 @@ export type ComparisonProps = Omit<SeriesProps, "data"> & {
 
 const ChartPlot = dynamic(() => import("./chart-plot"), {
   ssr: false,
-  loading: () => <div className={styles.loading} aria-hidden="true" />,
+  loading: () => <div className={styles.loading}><Loading label="正在載入圖表" /></div>,
 });
 
 function validNonNegative(value: number | null | undefined): value is number {
@@ -125,7 +126,9 @@ function UnifiedChart({
     >
       <figcaption className={hideTitle ? styles.srOnly : undefined}>{title}</figcaption>
 
-      {missing ? (
+      {!data.length ? (
+        <EmptyState icon="area-chart-outline" message="尚無可繪製的資料。" />
+      ) : missing ? (
         <span className={styles.empty}>—</span>
       ) : (
         <div className={styles.body}>

@@ -3,7 +3,6 @@
 import {
   type KeyboardEvent,
   type PointerEvent,
-  type WheelEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -278,30 +277,41 @@ export function WheelPicker({
     }
   }
 
-  function handleWheel(event: WheelEvent<HTMLDivElement>) {
-    if (editing) return;
-    event.preventDefault();
-    const deltaSteps = event.deltaY / 115;
-    if (prefersReducedMotion()) {
-      const next = clampInt(posRef.current + (deltaSteps > 0 ? 1 : -1));
-      scrollTo(next, true);
-      return;
-    }
-    const base = modeRef.current === "spring" ? targetRef.current : posRef.current;
-    const nextPos = clamp(base + deltaSteps);
-    targetRef.current = nextPos;
-    modeRef.current = "spring";
-    ensureLoop();
+  const editingRef = useRef(editing);
+  useEffect(() => {
+    editingRef.current = editing;
+  }, [editing]);
 
-    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
-    wheelTimerRef.current = setTimeout(() => {
-      if (modeRef.current !== "drag") {
-        targetRef.current = clampInt(targetRef.current);
-        modeRef.current = "spring";
-        ensureLoop();
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    function onNativeWheel(event: globalThis.WheelEvent) {
+      if (editingRef.current) return;
+      event.preventDefault();
+      const deltaSteps = event.deltaY / 115;
+      if (prefersReducedMotion()) {
+        const next = clampInt(posRef.current + (deltaSteps > 0 ? 1 : -1));
+        scrollTo(next, true);
+        return;
       }
-    }, 90);
-  }
+      const base = modeRef.current === "spring" ? targetRef.current : posRef.current;
+      const nextPos = clamp(base + deltaSteps);
+      targetRef.current = nextPos;
+      modeRef.current = "spring";
+      ensureLoop();
+
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+      wheelTimerRef.current = setTimeout(() => {
+        if (modeRef.current !== "drag") {
+          targetRef.current = clampInt(targetRef.current);
+          modeRef.current = "spring";
+          ensureLoop();
+        }
+      }, 90);
+    }
+    stage.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onNativeWheel);
+  }, [clamp, clampInt, ensureLoop, scrollTo]);
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (editing || event.button !== 0) return;
@@ -414,7 +424,6 @@ export function WheelPicker({
         aria-valuenow={center}
         aria-valuetext={unit ? `${center} ${unit}` : String(center)}
         onKeyDown={handleKeyDown}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

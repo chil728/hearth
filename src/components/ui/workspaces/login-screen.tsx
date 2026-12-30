@@ -2,7 +2,7 @@
 
 import { HearthLandscape } from "../primitives/hearth-landscape";
 
-import { username, emailError as validateEmail } from "@/account-fields";
+import { username, emailError as validateEmail } from "@/domain/account-fields";
 
 import NextLink from "next/link";
 import { type FormEvent, useId, useRef, useState } from "react";

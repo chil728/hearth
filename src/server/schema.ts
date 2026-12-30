@@ -1,6 +1,6 @@
-import { accountEmail as email, genders, passwordSchema, username, type details } from "@/account-fields";
+import { accountEmail as email, genders, passwordSchema, username, type details } from "@/domain/account-fields";
 import { z } from "zod";
-import { preferences } from "@/preferences";
+import { preferences } from "@/domain/preferences";
 
 const name = z.string().trim().min(1).max(100);
 export const password = passwordSchema;

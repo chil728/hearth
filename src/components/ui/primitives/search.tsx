@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Icon, IconButton, type Size } from "./base";
 import styles from "./search.module.css";
 
 export function SearchField({
+  ref,
   label,
   value,
   onChange,
   shortcut = false,
   size = "md",
 }: {
+  ref?: Ref<{ focus: () => void }>;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -18,6 +20,7 @@ export function SearchField({
   size?: Size;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), []);
   const [isMac, setIsMac] = useState(false);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { readTheme } from "../appearance";
+import { readTheme } from "@/features/workspace/appearance";
 import { SignIn } from "./sign-in";
 
 export const metadata: Metadata = { title: "登入 | Hearth" };

@@ -15,7 +15,7 @@ export type NavbarItem = {
 export type NavbarProps = {
   leading?: ReactNode;
   brand?: string;
-  brandHref?: string;
+  brandHref?: string | null;
   title?: string;
   titleAs?: "span" | "h1";
   subtitle?: string;
@@ -44,6 +44,12 @@ export function Navbar({
   sticky = false,
 }: NavbarProps) {
   const hasStartContext = Boolean(brand || title);
+  const wordmark = brand && (
+    <>
+      <BrandMark />
+      <span>{brand}</span>
+    </>
+  );
 
   return (
     <header
@@ -56,12 +62,11 @@ export function Navbar({
           {leading && <div className={styles.leading}>{leading}</div>}
           {leading && hasStartContext && <span className={styles.sep} aria-hidden="true" />}
 
-          {brand && (
-            <NextLink href={brandHref} className={styles.brand}>
-              <BrandMark />
-              <span>{brand}</span>
-            </NextLink>
-          )}
+          {wordmark && (brandHref === null ? (
+            <span className={styles.brand}>{wordmark}</span>
+          ) : (
+            <NextLink href={brandHref} className={styles.brand}>{wordmark}</NextLink>
+          ))}
 
           {brand && title && <span className={styles.sep} aria-hidden="true" />}
 

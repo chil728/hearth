@@ -1,9 +1,9 @@
 import { identity } from "@/server/auth";
 import { cookies } from "next/headers";
-import { readTheme } from "./appearance";
-import { Welcome } from "./welcome";
+import { readTheme } from "@/features/workspace/appearance";
+import { Welcome } from "./welcome/welcome";
 import type { Metadata } from "next";
-import { Overview } from "./overview";
+import { Overview } from "@/features/overview/overview";
 import { cache } from "react";
 
 const currentUser = cache(identity);

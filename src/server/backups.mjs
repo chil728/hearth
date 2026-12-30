@@ -12,7 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { BSON } from "mongodb";
 import { localPath } from "./local.mjs";
 
@@ -38,9 +38,14 @@ export function readState(name) {
   }
 }
 
+function isLocalAbsolutePath(path) {
+  if (typeof path !== "string") return false;
+  return process.platform === "win32" ? /^[A-Za-z]:\\/.test(path) : isAbsolute(path);
+}
+
 export function backupDirectory() {
   const path = readState("backup.json")?.path;
-  if (typeof path !== "string" || !/^[A-Za-z]:\\/.test(path))
+  if (!isLocalAbsolutePath(path))
     throw new Error("Missing local backup configuration");
   const stat = lstatSync(path);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Invalid backup directory");

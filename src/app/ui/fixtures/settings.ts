@@ -1,6 +1,4 @@
 import type {
-  SettingsAccountingPrefs,
-  SettingsCalendarPrefs,
   SettingsDeviceSession,
   SettingsHousehold,
   SettingsMember,
@@ -46,26 +44,6 @@ export const initialSettingsMembers: readonly SettingsMember[] = [
     note: "圖書館借還書與日常採買提醒",
   },
 ];
-
-export const initialSettingsCalendarPrefs: SettingsCalendarPrefs = {
-  weekStart: "sun",
-  showWeekends: true,
-  density: "comfortable",
-  startHour: 7,
-  endHour: 21,
-  notificationChannel: "push",
-  advanceMinutes: 15,
-  instantChangeAlert: true,
-  weeklyDigest: false,
-};
-
-export const initialSettingsAccountingPrefs: SettingsAccountingPrefs = {
-  currency: "TWD",
-  settlementDay: 1,
-  monthlyBudget: 0,
-  alertThreshold: 80,
-  monthEndReminder: true,
-};
 
 export const initialSettingsSessions: readonly SettingsDeviceSession[] = [
   {

@@ -2,28 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccountingPreferences,
   Alert,
-  BrandMark,
+  CalendarPreferenceFields,
   Button,
   ChoiceList,
   Form,
   GoogleMark,
-  NumberField,
   PasswordStrength,
-  SegmentedControl,
-  Select,
-  SetupBudgetPreview,
   SetupGoogleBlock,
-  SetupRow,
-  SetupRowList,
-  SetupTimePair,
   SetupUsernameChecks,
-  SetupWeekPreview,
   SetupWizard,
   Stack,
-  Switch,
   Text,
   TextField,
+  type Theme,
+  ThemeSwitch,
   WheelPicker,
 } from "@/components/ui";
 import {
@@ -31,10 +25,11 @@ import {
   genders,
   passwordError,
   username as usernameSchema,
-} from "@/account-fields";
-import type { PreferencePatch } from "@/preferences";
-import { startGoogle } from "../google";
-import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "../settings/data";
+} from "@/domain/account-fields";
+import type { PreferencePatch } from "@/domain/preferences";
+import { rememberAppearance } from "@/features/workspace/appearance";
+import { startGoogle } from "@/features/auth/google";
+import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "@/features/workspace/defaults";
 
 type StepId = "password" | "username" | "age" | "gender" | "google" | "calendar" | "accounting";
 
@@ -51,33 +46,6 @@ type SetupDraft = {
   settlementDay: number;
   monthlyBudget: number;
 };
-
-const WEEK_START_OPTIONS = [
-  { value: "sun", label: "週日" },
-  { value: "mon", label: "週一" },
-] as const;
-
-const DENSITY_OPTIONS = [
-  { value: "compact", label: "精簡" },
-  { value: "comfortable", label: "標準" },
-] as const;
-
-const START_HOURS = [0, 5, 6, 7, 8, 9, 10].map((h) => ({
-  value: String(h),
-  label: `${String(h).padStart(2, "0")}:00`,
-}));
-
-const END_HOURS = [17, 18, 19, 20, 21, 22, 23].map((h) => ({
-  value: String(h),
-  label: `${String(h).padStart(2, "0")}:00`,
-}));
-
-const CURRENCY_OPTIONS = [
-  { value: "TWD", label: "新台幣（TWD）" },
-  { value: "USD", label: "美元（USD）" },
-  { value: "JPY", label: "日圓（JPY）" },
-  { value: "HKD", label: "港幣（HKD）" },
-] as const;
 
 function draftKey(userId: string) {
   return `hearth:setup:${userId}`;
@@ -109,6 +77,7 @@ function clearDraft(userId: string) {
 }
 
 export function SetupFlow({
+  initialTheme,
   userId,
   email,
   mustChangePassword,
@@ -123,6 +92,7 @@ export function SetupFlow({
   googleStatus,
   initialPreferences,
 }: {
+  initialTheme: Theme;
   userId: string;
   email: string;
   mustChangePassword: boolean;
@@ -157,7 +127,9 @@ export function SetupFlow({
     return 0;
   });
   const [direction, setDirection] = useState<"forward" | "backward">("forward");
-  const [today, setToday] = useState("2026-12-30");
+  const [today, setToday] = useState("");
+  const [theme, setTheme] = useState(initialTheme);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const currentStep = steps[Math.min(stepIndex, steps.length - 1)];
   const [passwordDone, setPasswordDone] = useState(!mustChangePassword);
@@ -165,6 +137,7 @@ export function SetupFlow({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const pending = busy || googleBusy || loggingOut;
   const [error, setError] = useState("");
   const [fieldError, setFieldError] = useState("");
 
@@ -200,12 +173,12 @@ export function SetupFlow({
   }, []);
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || hasDetails) return;
     const saved = readDraft(userId);
     if (Object.keys(saved).length > 0) {
       setDraft((prev) => ({ ...prev, ...saved }));
     }
-  }, [userId, previewMode]);
+  }, [userId, previewMode, hasDetails]);
 
   useEffect(() => {
     if (!hasDetails && !previewMode) writeDraft(userId, draft);
@@ -233,11 +206,6 @@ export function SetupFlow({
   }
 
   async function submitPassword() {
-    if (previewMode) {
-      goNext();
-      return;
-    }
-    if (busy) return;
     const pwErr = passwordError(password);
     if (pwErr) {
       setFieldError(pwErr);
@@ -287,12 +255,7 @@ export function SetupFlow({
   }
 
   async function submitAll() {
-    if (previewMode) {
-      window.location.replace("/");
-      return;
-    }
-    if (busy) return;
-    if (!usernameSchema.safeParse(draft.username).success) {
+    if (!usernameValid) {
       const idx = steps.indexOf("username");
       if (idx >= 0) {
         setDirection("backward");
@@ -377,13 +340,26 @@ export function SetupFlow({
   }
 
   async function handleLogout() {
-    clearDraft(userId);
-    const res = await fetch("/api/session", { method: "DELETE" });
-    if (res.ok) window.location.replace("/login");
+    if (pending) return;
+    setLoggingOut(true);
+    setError("");
+    try {
+      const res = await fetch("/api/session", { method: "DELETE" });
+      if (!res.ok) {
+        setError("登出失敗，請再試一次。");
+        return;
+      }
+      clearDraft(userId);
+      window.location.replace("/login");
+    } catch {
+      setError("登出失敗，請再試一次。");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   async function handleGoogleLink() {
-    if (googleBusy) return;
+    if (pending || previewMode) return;
     setError("");
     setGoogleBusy(true);
     try {
@@ -396,6 +372,7 @@ export function SetupFlow({
   }
 
   function handleContinue() {
+    if (pending) return;
     if (previewMode) {
       if (currentStep === "accounting") {
         window.location.replace("/");
@@ -432,89 +409,46 @@ export function SetupFlow({
     goNext();
   }
 
-  const meta: Record<StepId, { title: string; wide?: boolean }> = {
-    password: { title: "設定新密碼" },
-    username: { title: "建立用戶名" },
-    age: { title: "你的年齡是？" },
-    gender: { title: "你的性別是？" },
-    google: { title: "綁定 Google 帳號" },
-    calendar: { title: "行事曆偏好", wide: true },
-    accounting: { title: "記帳偏好", wide: true },
+  const meta: Record<StepId, { title: string; description?: string }> = {
+    password: {
+      title: "設定新密碼",
+      description: "繼續後，新密碼會立即生效。",
+    },
+    username: {
+      title: "建立用戶名",
+      description: "以後可以用它登入，建立後就無法更改。",
+    },
+    age: {
+      title: "你的年齡是？",
+      description: "上下滑動，或點選中間的數字直接輸入。",
+    },
+    gender: {
+      title: "你的性別是？",
+      description: "只有你能在個人資料中看到這項選擇。",
+    },
+    google: {
+      title: "綁定 Google 帳號",
+      description: !googleLinked && googleAvailable ? "請選擇與登入信箱相同的 Google 帳號。" : undefined,
+    },
+    calendar: { title: "行事曆偏好" },
+    accounting: { title: "記帳偏好" },
   };
-
   const stepMeta = meta[currentStep];
-  const isOptional = ["google", "calendar", "accounting"].includes(currentStep);
-  const isLast = stepIndex === steps.length - 1;
-  const primaryLabel = busy
-    ? "處理中"
-    : previewMode
-      ? isLast
-        ? "完成"
-        : "繼續"
-      : currentStep === "password"
-        ? hasDetails
-          ? "更新密碼"
-          : "繼續"
-        : isLast
-          ? "完成"
-          : "繼續";
-
-  const footer = (
-    <Stack gap={8} fullWidth>
-      {error && <Alert tone="danger">{error}</Alert>}
-      <Button
-        type={
-          !previewMode && (currentStep === "password" || currentStep === "username")
-            ? "submit"
-            : "button"
-        }
-        form={
-          !previewMode && (currentStep === "password" || currentStep === "username")
-            ? `setup-${currentStep}`
-            : undefined
-        }
-        size="lg"
-        fullWidth
-        disabled={
-          busy ||
-          (!previewMode &&
-            currentStep === "password" &&
-            (!passwordEval.valid || confirmPassword !== password)) ||
-          (!previewMode && currentStep === "gender" && !draft.gender)
-        }
-        onClick={
-          !previewMode && (currentStep === "password" || currentStep === "username")
-            ? undefined
-            : handleContinue
-        }
-      >
-        {primaryLabel}
-      </Button>
-      {!previewMode && isOptional && !isLast && (
-        <Button type="button" variant="ghost" fullWidth disabled={busy || googleBusy} onClick={goNext}>
-          略過
-        </Button>
-      )}
-      {!previewMode && isOptional && isLast && (
-        <Button
-          type="button"
-          variant="ghost"
-          fullWidth
-          disabled={busy}
-          onClick={() => void submitAll()}
-        >
-          略過
-        </Button>
-      )}
-    </Stack>
-  );
+  const isForm = currentStep === "password" || currentStep === "username";
+  let primaryLabel = "繼續";
+  if (currentStep === "google" && !googleLinked && !previewMode) primaryLabel = "略過";
+  if (currentStep === "accounting") primaryLabel = previewMode ? "結束預覽" : "完成";
+  if (currentStep === "password" && hasDetails && !previewMode) primaryLabel = "更新密碼";
 
   return (
     <SetupWizard
       stepIndex={stepIndex}
       totalSteps={steps.length}
       direction={direction}
-      stepLabels={previewMode ? steps.map((id) => meta[id].title) : undefined}
+      preview={previewMode}
+      pending={pending}
+      initial={currentStep !== "password" && usernameValid ? draft.username : undefined}
+      stepLabels={steps.map((id) => meta[id].title)}
       onStepSelect={
         previewMode
           ? (nextIndex) => {
@@ -526,15 +460,41 @@ export function SetupFlow({
           : undefined
       }
       title={stepMeta.title}
-      wide={stepMeta.wide}
+      description={stepMeta.description}
       onBack={canGoBack ? goBack : undefined}
-      headerLeft={<BrandMark size="sm" label="Hearth" />}
       headerRight={
-        <Button variant="ghost" size="sm" disabled={busy || googleBusy} onClick={handleLogout}>
-          登出
+        <>
+          <ThemeSwitch
+            value={theme}
+            label="外觀主題"
+            onChange={(next) => {
+              setTheme(next);
+              rememberAppearance(next);
+            }}
+          />
+          {previewMode ? (
+            <Button variant="ghost" size="sm" href="/">回總覽</Button>
+          ) : (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={handleLogout}>
+              {loggingOut ? "登出中" : "登出"}
+            </Button>
+          )}
+        </>
+      }
+      feedback={error && <Alert tone="danger">{error}</Alert>}
+      footer={
+        <Button
+          type={isForm ? "submit" : "button"}
+          form={isForm ? `setup-${currentStep}` : undefined}
+          size="lg"
+          fullWidth
+          disabled={pending}
+          aria-busy={busy}
+          onClick={isForm ? undefined : handleContinue}
+        >
+          {busy ? "儲存中" : primaryLabel}
         </Button>
       }
-      footer={footer}
     >
       {currentStep === "password" && (
         <Form
@@ -545,10 +505,10 @@ export function SetupFlow({
             handleContinue();
           }}
         >
-          <Stack gap={24} fullWidth>
-            <Stack gap={16} fullWidth>
+          <Stack gap={16} fullWidth>
               <TextField
                 ref={passwordInputRef}
+                aria-describedby="setup-password-rules"
                 label="新密碼"
                 type="password"
                 size="lg"
@@ -587,8 +547,7 @@ export function SetupFlow({
                   if (error) setError("");
                 }}
               />
-            </Stack>
-            <PasswordStrength value={password} />
+            <PasswordStrength id="setup-password-rules" value={password} />
           </Stack>
         </Form>
       )}
@@ -605,6 +564,7 @@ export function SetupFlow({
           <Stack gap={12} fullWidth>
             <TextField
               ref={usernameInputRef}
+              aria-describedby="setup-username-rules"
               label="用戶名"
               size="lg"
               autoComplete="username"
@@ -619,7 +579,7 @@ export function SetupFlow({
                 if (error) setError("");
               }}
             />
-            <SetupUsernameChecks value={draft.username} />
+            <SetupUsernameChecks id="setup-username-rules" value={draft.username} />
           </Stack>
         </Form>
       )}
@@ -660,7 +620,7 @@ export function SetupFlow({
               variant="outline"
               size="lg"
               fullWidth
-              disabled={googleBusy}
+              disabled={pending || previewMode}
               onClick={handleGoogleLink}
             >
               <GoogleMark />
@@ -674,146 +634,19 @@ export function SetupFlow({
         </SetupGoogleBlock>
       )}
 
-      {currentStep === "calendar" && (
-        <Stack gap={24} fullWidth>
-          <SetupWeekPreview
-            today={today}
-            weekStart={draft.weekStart}
-            showWeekends={draft.showWeekends}
-            density={draft.density}
-            startHour={draft.startHour}
-            endHour={draft.endHour}
-          />
-          <SetupRowList>
-            <SetupRow label="每週起始日">
-              <SegmentedControl
-                fullWidth
-                label="每週起始日"
-                options={WEEK_START_OPTIONS}
-                value={draft.weekStart}
-                onChange={(weekStart) => setDraft((prev) => ({ ...prev, weekStart }))}
-              />
-            </SetupRow>
-            <SetupRow label="顯示週末" compactControl inlineOnMobile>
-              <Switch
-                label="顯示週末"
-                hideLabel
-                checked={draft.showWeekends}
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, showWeekends: event.target.checked }))
-                }
-              />
-            </SetupRow>
-            <SetupRow label="時間格密度">
-              <SegmentedControl
-                fullWidth
-                label="時間格密度"
-                options={DENSITY_OPTIONS}
-                value={draft.density}
-                onChange={(density) => setDraft((prev) => ({ ...prev, density }))}
-              />
-            </SetupRow>
-            <SetupRow label="顯示時間區間">
-              <SetupTimePair>
-                <Select
-                  label="開始時間"
-                  value={String(draft.startHour)}
-                  options={START_HOURS}
-                  onChange={(value) => {
-                    if (!value) return;
-                    const startHour = Number(value);
-                    setDraft((prev) => ({
-                      ...prev,
-                      startHour,
-                      endHour:
-                        prev.endHour <= startHour ? Math.min(23, startHour + 1) : prev.endHour,
-                    }));
-                  }}
-                />
-                <Select
-                  label="結束時間"
-                  value={String(draft.endHour)}
-                  options={END_HOURS}
-                  onChange={(value) => {
-                    if (!value) return;
-                    const endHour = Number(value);
-                    setDraft((prev) => ({
-                      ...prev,
-                      endHour,
-                      startHour:
-                        prev.startHour >= endHour ? Math.max(0, endHour - 1) : prev.startHour,
-                    }));
-                  }}
-                />
-              </SetupTimePair>
-            </SetupRow>
-          </SetupRowList>
-        </Stack>
+      {currentStep === "calendar" && today && (
+        <CalendarPreferenceFields
+          today={today}
+          value={draft}
+          onChange={(changes) => setDraft((prev) => ({ ...prev, ...changes }))}
+        />
       )}
 
       {currentStep === "accounting" && (
-        <Stack gap={24} fullWidth>
-          <SetupBudgetPreview
-            currency={draft.currency}
-            monthlyBudget={draft.monthlyBudget}
-            settlementDay={draft.settlementDay}
-          />
-          <SetupRowList>
-            <SetupRow label="主要幣別">
-              <Select
-                label="主要幣別"
-                value={draft.currency}
-                options={CURRENCY_OPTIONS}
-                onChange={(value) => {
-                  if (value) {
-                    setDraft((prev) => ({
-                      ...prev,
-                      currency: value as SetupDraft["currency"],
-                    }));
-                  }
-                }}
-              />
-            </SetupRow>
-            <SetupRow label="每月結算日">
-              <NumberField
-                hideLabel
-                fullWidth
-                label="每月結算日"
-                min={1}
-                max={28}
-                step={1}
-                value={draft.settlementDay}
-                onChange={(value) => {
-                  if (Number.isFinite(value)) {
-                    setDraft((prev) => ({
-                      ...prev,
-                      settlementDay: Math.max(1, Math.min(28, Math.round(value))),
-                    }));
-                  }
-                }}
-              />
-            </SetupRow>
-            <SetupRow label="每月個人預算">
-              <NumberField
-                hideLabel
-                fullWidth
-                label="每月個人預算"
-                min={0}
-                max={500000}
-                step={1000}
-                value={draft.monthlyBudget}
-                onChange={(value) => {
-                  if (Number.isFinite(value)) {
-                    setDraft((prev) => ({
-                      ...prev,
-                      monthlyBudget: Math.max(0, Math.round(value)),
-                    }));
-                  }
-                }}
-              />
-            </SetupRow>
-          </SetupRowList>
-        </Stack>
+        <AccountingPreferences
+          value={draft}
+          onChange={(changes) => setDraft((prev) => ({ ...prev, ...changes }))}
+        />
       )}
     </SetupWizard>
   );

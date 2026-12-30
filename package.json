@@ -14,15 +14,15 @@
     "test:ui": "playwright test",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run build",
-    "db:start": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/mongo.ps1",
+    "db:start": "node scripts/start-mongo.mjs",
     "admin": "node scripts/admin.mjs",
     "db:schema": "node scripts/mongo.mjs --schema",
     "host:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-host.ps1",
     "backup": "node scripts/backup.mjs manual",
     "backup:verify": "node scripts/backup.mjs verify",
     "backup:restore": "node scripts/backup.mjs restore",
-    "test:backups": "node scripts/test-backups.mjs",
-    "test:backend": "node scripts/test-backend.mjs",
+    "test:backups": "node tests/server/backups.mjs",
+    "test:backend": "node tests/server/backend.mjs",
     "db:stop": "node scripts/stop-mongo.mjs"
   },
   "dependencies": {

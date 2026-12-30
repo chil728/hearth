@@ -1,6 +1,7 @@
 export { HearthLandscape } from "./primitives/hearth-landscape";
 export { FormActions, ConfirmDialog } from "./patterns/actions";
-export { WorkspaceShell, PageStatus } from "./patterns/workspace-shell";
+export { WorkspaceShell } from "./patterns/workspace-shell";
+export { PageStatus } from "./patterns/page-status";
 export { ModuleBoard, useBoardEditor, type BoardEditor } from "./patterns/module-board";
 export { Tooltip } from "./primitives/tooltip";
 export {
@@ -38,13 +39,17 @@ export { PasswordStrength } from "./primitives/password-strength";
 export { ChoiceList, type ChoiceListOption } from "./primitives/choice-list";
 export { WheelPicker } from "./components/wheel-picker";
 export {
+  AccountingPreferences,
+  CalendarPreferences as CalendarPreferenceFields,
   SetupBudgetPreview,
-  SetupGoogleBlock,
   SetupRow,
   SetupRowList,
   SetupTimePair,
-  SetupUsernameChecks,
   SetupWeekPreview,
+} from "./workspaces/preference-fields";
+export {
+  SetupGoogleBlock,
+  SetupUsernameChecks,
   SetupWizard,
   type SetupWizardProps,
 } from "./workspaces/setup-wizard";

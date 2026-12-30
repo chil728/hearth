@@ -21,7 +21,7 @@ const {
   dailySlot,
   nextSlot,
   BackupBusy,
-} = await import("../src/server/backups.mjs");
+} = await import("../../src/server/backups.mjs");
 const realNow = Date.now;
 const db = {
   collection(name) {

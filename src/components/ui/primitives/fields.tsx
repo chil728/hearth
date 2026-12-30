@@ -108,7 +108,7 @@ export function TextField({
   label,
   labelAction,
   error,
-  valid = false,
+  valid,
   size = "md",
   layout = "stack",
   type = "text",
@@ -126,7 +126,7 @@ export function TextField({
   const canReveal = type === "password" && revealable;
   const showValid = valid && !error && !props.disabled;
 
-  if (canReveal || showValid) {
+  if (canReveal || valid !== undefined) {
     const toggleLabel = `${revealed ? "隱藏" : "顯示"}${label}`;
     return (
       <Field
