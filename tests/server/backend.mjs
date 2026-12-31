@@ -24,7 +24,8 @@ const adminPassword = readFileSync(
 const mongo = client();
 const db = mongo.db();
 const adminEmail = "test-admin@example.com";
-assert.ok(await db.collection("users").findOne({ "profile.email": adminEmail, role: "管理員" }));
+const testAdmin = await db.collection("users").findOne({ "profile.email": adminEmail, role: "管理員" });
+assert.ok(testAdmin);
 await db.collection("attempts").deleteMany({});
 await assert.rejects(db.collection("users").insertOne({ _id: "invalid" }), { code: 121 });
 const next = (await import("next")).default;
@@ -67,17 +68,22 @@ try {
   await status(call("POST", "/api/system"), 401);
   await status(call("POST", "/api/session", { source: "https://example.com", body: {} }), 403);
   await status(login(adminEmail, "invalid"), 401);
-  const res = await status(login(adminEmail, adminPassword), 200);
-  const token = cookie(res);
+  // Keep the isolated fixture usable on subsequent runs without a hard-coded password.
+  const newPassword = `Test1-${adminPassword}`;
+  const res = await status(login(adminEmail, testAdmin.mustChangePassword ? adminPassword : newPassword), 200);
+  let token = cookie(res);
   for (const part of ["HttpOnly", "Secure", "SameSite=lax", "__Host-hearth="])
     assert.ok(res.headers.get("set-cookie").includes(part));
   const setup=(token,id,username)=>call("POST","/api/setup",{token,id,body:{username,age:30,gender:"不透露"}});
   const setupPassword=(token,id,next)=>call("POST","/api/setup",{token,id,body:{type:"password",password:next}});
-  let activeToken = token;
-  if ((await get(activeToken)).status===403) {
-    const pwRes = await setupPassword(activeToken,"admin","AdminNew1!");
-    if (pwRes.status === 200) activeToken = cookie(pwRes);
-    await status(setup(activeToken,"admin","test-admin"),200);
+  if (testAdmin.mustChangePassword) {
+    await status(get(token), 403);
+    const pwRes = await status(setupPassword(token, "admin", newPassword), 200);
+    await status(get(token), 401);
+    token = cookie(pwRes);
+  }
+  if (!testAdmin.details) {
+    await status(setup(token, "admin", "test-admin"), 200);
   }
   const oauth=await status(call("POST","/api/google",{body:{link:false}}),200);
   const authUrl=new URL((await oauth.json()).url);
@@ -134,7 +140,8 @@ try {
   await status(call("GET", "/api/system", { token: member }), 403);
   await status(call("POST", "/api/system", { token: member, id: account.profile.id }), 403);
   const denied = await status(call("GET", "/system", { token: member }), 403);
-  assert.match(await denied.text(), /沒有存取權限/);
+  // The 403 heading renders on the client and is covered by tests/ui/status.spec.ts.
+  assert.ok(!(await denied.text()).includes(adminEmail));
   assert.ok(!JSON.stringify(account).includes(adminEmail));
   const change = (body) => patch(member, account.profile.id, body);
   await status(change({ type: "home", home: {...state.home,name:"Private"}, version: 0 }), 200);
