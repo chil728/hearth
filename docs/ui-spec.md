@@ -64,7 +64,7 @@
 
 - 網頁只從 [元件庫](../src/components/ui/index.ts) 的公開入口 `@/components/ui` 取用 UI。頁面負責資料與組合，尺寸用 `size="sm" | "md" | "lg"`，版面用 `Stack`、`Grid` 等元件的間距選項。缺少樣式或行為時先在庫內擴充，再加入 [/ui 範例](../src/app/ui/examples.tsx)。
 - `npm run lint` 會檢查庫外的原生 JSX、樣式覆寫和直接匯入。根版面的 `html`、`body`、字體與全站 CSS 保留在 `src/app`。
-- 使用 [shadcn.io 的 Google Material Symbols](https://www.shadcn.io/icons/material-symbols) 圓角版。只取需要的 SVG 路徑，加入 [圖示表](../src/components/ui/foundations/symbols.ts)，保留 [Apache 2.0 授權](../public/ui/material-symbols-LICENSE.txt)。圖示用來辨識導覽和操作，避免在每個標題或段落加圖示。範例頭像取自 Pablo Stanley 的 [Open Peeps](https://www.dicebear.com/styles/open-peeps/)（CC0）。
+- 使用 [shadcn.io 的 Google Material Symbols](https://www.shadcn.io/icons/material-symbols) 圓角版。只取需要的 SVG 路徑，加入 [圖示表](../src/components/ui/foundations/symbols.ts)，保留 [Apache 2.0 授權](licenses/material-symbols-LICENSE.txt)。圖示用來辨識導覽和操作，避免在每個標題或段落加圖示。範例頭像取自 Pablo Stanley 的 [Open Peeps](https://www.dicebear.com/styles/open-peeps/)（CC0）。
 - 圖表接受標籤唯一的 `{ label, value }` 陣列，數值為非負數，缺值傳 `null`。折線在缺值處中斷，環形圖在缺少任何一項時隱藏占比。
 - 輸入框、搜尋、選單與選擇器採用共用的無框中性底色，彈出面板用陰影區隔。鍵盤焦點保留 2 px 橙色指示和 3 px 預設外距。強制色彩模式保留辨識控制項所需的系統邊界。
 - 表單保留語意與鍵盤行為。選單、日期、時間、色彩、數字步進、驗證與提示皆由庫內元件呈現，避免觸發瀏覽器內建選擇器或提示框。日期用年、月、日，時間採 24 小時制。
@@ -81,7 +81,7 @@
 
 - 總覽、行事曆、設定與系統管理共用頂欄和主導覽。一般頂欄高度 64 px，窄版為 56 px。用深藍標示目前的主導覽項目，次導覽與分段控制保留中性底色。
 - 登入頁、空帳本、403 和 404 使用 [HearthLandscape](../src/components/ui/primitives/hearth-landscape.tsx)。插畫跟隨全站主題，雲、山、樹、窗燈與湖面只回應指標或觸控。減少動態效果時保留日夜配色並停止位移、炊煙與漣漪。插畫不承載操作或必要資訊。
-- [介面稽核紀錄](ui-audit.md) 整理操作路徑、登入後的測試方式與已知限制。
+- [公開素材](../public/ui) 由元件或樣式直接引用。`npm run lint` 會檢查遺失或未使用的素材。文件圖片和授權聲明分別放在 [assets](assets) 和 [licenses](licenses)。
 
 ## 可調整的版面
 
@@ -111,3 +111,26 @@
 3. 執行 `npm run test:ui`。Playwright 從剛完成的建置啟動 127.0.0.1 的 3177 埠，測試後自動關閉。也可將 `UI_BASE_URL` 指向已啟動的本機測試站。測試使用登入頁和 `/ui` 的範例資料，不需要正式帳號。
 4. [瀏覽器測試](../tests/ui/site.spec.ts) 使用桌機淺色與手機深色，並檢查平板側欄、鍵盤焦點、表單和刪除流程。axe 掃描涵蓋登入頁及九個展示分類。螢幕閱讀器朗讀與觸控手感仍需人工驗收。
 5. 在相同作業系統與瀏覽器版本比對截圖。先檢視 `test-results/` 的差異，確認預期變更後才使用 `npm run test:ui -- --update-snapshots` 並一併保存基準圖。
+
+### 登入後的回歸測試
+
+[登入測試](../tests/ui/authenticated.spec.ts) 會更改初始密碼、建立收支和週期行程，並模擬寫入失敗後重試。每種螢幕尺寸各用一個全新資料目錄。在已建置的獨立開發目錄開啟 PowerShell，確認 3187 和 27029 埠可用。Playwright 會自動啟停測試站。
+
+```powershell
+$env:HEARTH_DATA_DIR = Join-Path $env:TEMP ('ui-audit-' + [guid]::NewGuid().ToString('N'))
+$env:HEARTH_MONGO_PORT = '27029'
+$env:HEARTH_ORIGIN = ''
+$env:UI_BASE_URL = ''
+$env:HEARTH_UI_AUDIT = '1'
+npm run db:start
+if ($LASTEXITCODE) { throw '測試資料庫啟動失敗' }
+try {
+  npm run admin -- audit-admin@example.com
+  if ($LASTEXITCODE) { throw '測試帳號建立失敗' }
+  npm run test:ui -- authenticated.spec.ts --project=desktop-light
+} finally {
+  npm run db:stop
+}
+```
+
+確認資料庫已停止後，刪除這次建立的暫存目錄和測試輸出，關閉測試終端。驗收手機深色版時，將 `desktop-light` 換成 `mobile-dark`，從頭執行。

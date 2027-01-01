@@ -3,12 +3,23 @@ import { existsSync, mkdirSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { dataDir, localPath } from "../src/server/local.mjs";
+import { client, dataDir, localPath, usesAtlas } from "../src/server/local.mjs";
 
 function run(program, args) {
   const result = spawnSync(program, args, { stdio: "inherit" });
   if (result.error) throw result.error;
   process.exit(result.status ?? 1);
+}
+
+if (usesAtlas()) {
+  const mongo = client();
+  try {
+    await mongo.db().command({ ping: 1 });
+    console.log("Hearth MongoDB Atlas connected.");
+  } finally {
+    await mongo.close();
+  }
+  process.exit(0);
 }
 
 if (process.platform === "win32") {

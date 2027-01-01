@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { once } from "node:events";
-import { client, dataDir } from "../../src/server/local.mjs";
+import { client, dataDir, isAtlasClient } from "../../src/server/local.mjs";
 
 // Only use the separate integration instance, never the household's database.
 const dir = join(dataDir(), "integration");
@@ -22,6 +22,7 @@ const adminPassword = readFileSync(
   "utf8",
 ).trim();
 const mongo = client();
+assert.equal(isAtlasClient(mongo), false, "Backend fixtures require a local database");
 const db = mongo.db();
 const adminEmail = "test-admin@example.com";
 const testAdmin = await db.collection("users").findOne({ "profile.email": adminEmail, role: "管理員" });
@@ -91,7 +92,9 @@ try {
   const invalid=await status(call("GET","/api/google?code=invalid&state=wrong",{token:cookie(oauth)}),303);
   assert.match(invalid.headers.get("location"),/google=failed/);
   const state = await (await status(get(token), 200)).json();
-  await status(call("GET", "/api/household", { token }), 200);
+  for (const method of ["GET", "PATCH"]) {
+    await status(call(method, "/api/household", { token }), 404);
+  }
   assert.equal(state.profile.role, "管理員");
   const spaces = db.collection("households");
   const original = await spaces.findOneAndDelete({ _id: "home" });
@@ -107,6 +110,7 @@ try {
     await spaces.replaceOne({ _id: "home" }, original, { upsert: true });
   }
   const overview = await (await status(call("GET", "/api/system", { token }), 200)).json();
+  assert.equal(overview.atlas, false);
   assert.ok(overview.dataBytes >= 0 && overview.indexBytes >= 0);
   for (const secret of ["backup.key", "passwordHash", "mongo.json", "tokenHash", adminEmail])
     assert.ok(!JSON.stringify(overview).includes(secret));

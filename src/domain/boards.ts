@@ -19,7 +19,7 @@ export const systemModules = {
   schedule: { title: "備份時間", lane: "left" },
   history: { title: "備份紀錄", lane: "left" },
   policy: { title: "備份設定", lane: "left" },
-  services: { title: "本機服務", lane: "right" },
+  services: { title: "服務狀態", lane: "right" },
   database: { title: "資料庫空間", lane: "right" },
   disk: { title: "備份磁碟", lane: "right" },
 } satisfies BoardModules;

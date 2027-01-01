@@ -1,10 +1,20 @@
 # Hearth 本機部署
 
-每個站台可供個人或多位成員使用。Windows 上的 Next.js 與 MongoDB 只監聽迴圈位址。平時可用 [本機登入頁](http://127.0.0.1:3000/login)。公網部署另由 Caddy 接收 HTTPS，需手動啟用。
+每個站台可供個人或多位成員使用。Windows 上的 Next.js 只監聽迴圈位址，資料庫可選用 MongoDB Atlas 或本機 MongoDB。平時可用 [本機登入頁](http://127.0.0.1:3000/login)。公網部署另由 Caddy 接收 HTTPS，需手動啟用。
+
+## MongoDB Atlas
+
+本站已切換至 MongoDB Atlas。網站、背景服務、管理員指令和加密備份共用同一份設定。管理員可在[系統管理](http://127.0.0.1:3000/system)的「服務狀態」確認實際連線。網站仍由 Windows 主機執行。
+
+- 設定放在 `%LOCALAPPDATA%\Hearth`，指定 `HEARTH_DATA_DIR` 時改用該目錄。`database.json` 內容為 `{"provider":"atlas"}`，`atlas.env` 只存放伺服器端的 `MONGODB_URI`。兩個檔案都留在受保護的資料目錄。設定更新後須重新啟動背景服務和網站。
+- 連線使用 TLS，資料庫為 `hearth`，應用帳號只需該資料庫的 `readWrite`。本站使用標準三節點連線字串。如果公網出口 IP 改變，需更新 Atlas 的 IP 存取清單。如果 Atlas 節點位址改變，需同步更新連線字串。
+- `npm run db:start` 檢查 Atlas 連線，`npm run db:stop` 會直接結束。兩者都不啟停雲端叢集。`npm run db:schema` 會略過未變更的驗證規則。若日後要修改既有集合的規則，請由具備 `collMod` 權限的維護帳號套用。
+- 連線中斷時不會自動切回本機。遷移前的資料檔不包含切換後的更新。若要回復，先停站並備份 Atlas 的最新資料，在獨立目錄依下方程序還原及驗證，再更換資料來源。切換設定本身不會同步資料。
+- 本機模式使用 `{"provider":"local"}`。全新測試與還原目錄沒有上述兩個設定檔時會使用本機模式。請勿將正式站的憑證複製到測試目錄。可用 `node tests/server/database.mjs` 離線測試連線設定和隔離行為。
 
 ## 安裝與啟動
 
-在專案目錄使用 PowerShell。需要 Node.js 22 以上、npm 和 MongoDB Community Server。這台主機已安裝 MongoDB 8.2，`mongod.exe` 可從 PATH 執行。原有 27017 服務與 Hearth 相互獨立。
+在專案目錄使用 PowerShell。需要 Node.js 22 以上及 npm。本機資料庫模式另需 MongoDB Community Server。這台主機已安裝 MongoDB 8.2，`mongod.exe` 可從 PATH 執行。原有 27017 服務與 Hearth 相互獨立。
 
 ```powershell
 npm ci
@@ -32,7 +42,7 @@ npm start
 
 ## Windows 開機與維護
 
-`Hearth Local Host` 由工作排程器在開機時觸發。宿主以目前使用者的一般權限執行，使用 [S4U](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)，不儲存 Windows 密碼。程式和資料需留在本機。每 20 秒檢查 127.0.0.1 的 27018 和 3000。程序退出時，先啟動已有的 MongoDB，再啟動正式網站。若連接埠被其他程式占用，請先查明原因。背景工作不會強制結束其他程式。
+`Hearth Local Host` 由工作排程器在開機時觸發。宿主以目前使用者的一般權限執行，使用 [S4U](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)，不儲存 Windows 密碼。每 20 秒檢查資料庫連線與網站的 3000 埠。Atlas 模式會直接連線至雲端，僅本機模式會啟動 127.0.0.1 的 27018 服務。若連接埠被其他程式占用，請先查明原因。背景工作不會強制結束其他程式。
 
 首次安裝時先完成建置、初始化資料庫與管理員。以下只需在新主機執行一次。請選擇全新的本機目錄。另以同一帳戶開啟系統管理員 PowerShell，執行最後一行以登記[開機觸發器](https://learn.microsoft.com/en-us/windows/win32/taskschd/boottrigger)。
 
@@ -106,7 +116,7 @@ npm start -- --port 3200
 
 - `POST /api/session` 以信箱或用戶名驗證密碼，`DELETE /api/session` 登出。登入次數以十分鐘為一個時間窗，每個帳號最多 10 次，每個來源最多 40 次。工作階段有效七天，過期時 API 立即拒絕，MongoDB 再以 TTL 清理。
 - `GET /api/workspace` 傳回目前帳號、成員、空間和自己的工作階段。若尚無空間資料，工作區使用預設名稱和 Asia/Taipei 時區。一般成員看不到其他人的電子郵件。備註、年齡和性別僅供本人查看。
-- `PATCH /api/workspace` 接收 records、review、user、preferences、home、addMember、removeMember、password、revoke 其中一種操作。空間名稱與時區為個人設定。只有管理員能審核或增減成員。身分取自伺服器工作階段，X-Hearth-User 只用來確認分頁上的帳號仍相同。更新個人資料與空間時以 version 檢查衝突。密碼更換或帳號停用會增加 authVersion。舊版客戶端仍可透過 `/api/household` 讀寫相同資料。
+- `PATCH /api/workspace` 接收 records、review、user、preferences、home、addMember、removeMember、password、revoke 其中一種操作。空間名稱與時區為個人設定。只有管理員能審核或增減成員。身分取自伺服器工作階段，X-Hearth-User 只用來確認分頁上的帳號仍相同。更新個人資料與空間時以 version 檢查衝突。密碼更換或帳號停用會增加 authVersion。
 - `preferences` 只更新當前帳號的 `users.preferences`，依[偏好格式](../src/domain/preferences.ts)按欄位寫入，互不覆蓋其他欄位。同一欄位最後一次成功的寫入生效。外觀、側欄、導覽與日期語言、時間格式、總覽期間及圖表、行事曆檢視、分類篩選及色彩即時儲存。設定頁的記帳與行事曆表單需按「儲存變更」。本機舊版帳號已有的偏好僅在伺服器缺少該組設定時匯入。更新舊部署時先執行 `npm run db:schema`。
 - 登入前的外觀及元件庫的預覽尺寸以本機 Cookie 保留。登入後以帳號為準。英文選項套用於導覽與部分日期格式，操作文字保留繁體中文。
 - 收支和行程存於登入者的 users.records，每次按 recordVersion 檢查更新，整份寫入上限為 2 MiB。同一帳號的其他裝置重新載入後可見。標註成員不分享資料。管理員介面也看不到其他人的紀錄，擁有主機或備份金鑰的人仍能存取底層資料。
@@ -148,16 +158,24 @@ npm start -- --port 3200
 & "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config deploy/Caddyfile.local --adapter caddyfile
 ```
 
-第二個使用獨立的測試資料夾與 MongoDB。測試只對此資料庫建立測試資料。結束後關閉兩個測試終端，避免沿用測試環境變數。
+第二個使用全新的暫存資料夾與本機 MongoDB。[整合測試](../tests/server/backend.mjs) 會自行加上 `integration` 子目錄，因此執行測試時指定上一層路徑。
 
 ```powershell
-$env:HEARTH_DATA_DIR = Join-Path $env:LOCALAPPDATA 'Hearth\integration'
+$testRoot = Join-Path $env:TEMP ('hearth-test-' + [guid]::NewGuid().ToString('N'))
+$env:HEARTH_DATA_DIR = Join-Path $testRoot 'integration'
 $env:HEARTH_MONGO_PORT = '27019'
 $env:NODE_EXTRA_CA_CERTS = Join-Path $env:APPDATA 'Caddy\pki\authorities\local\root.crt'
 npm run db:start
-if (!(Get-ChildItem $env:HEARTH_DATA_DIR -Filter 'first-login-*.txt')) {
+if ($LASTEXITCODE) { throw '測試資料庫啟動失敗' }
+try {
   npm run admin -- test-admin@example.com
+  if ($LASTEXITCODE) { throw '測試帳號建立失敗' }
+  $env:HEARTH_DATA_DIR = $testRoot
+  npm run test:backend
+} finally {
+  $env:HEARTH_DATA_DIR = Join-Path $testRoot 'integration'
+  npm run db:stop
 }
-npm run test:backend
-npm run db:stop
 ```
+
+確認測試資料庫已停止，刪除本次建立的 `$testRoot`，再關閉兩個測試終端。

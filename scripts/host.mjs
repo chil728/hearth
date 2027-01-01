@@ -4,7 +4,7 @@ import { existsSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { client, localPath } from "../src/server/local.mjs";
+import { client, isAtlasClient, localPath } from "../src/server/local.mjs";
 import { createBackup, recoverLock, writeState, dailySlot } from "../src/server/backups.mjs";
 
 const mode = process.argv[2];
@@ -47,10 +47,11 @@ function launch(name, program, args) {
 }
 
 const mongo = client();
+const atlas = isAtlasClient(mongo);
 let completed = 0;
 let retryAfter = 0;
 async function maintain() {
-  if (!(await listening(dbPort))) {
+  if (!atlas && !(await listening(dbPort))) {
     if (!existsSync(localPath("db/WiredTiger")) || !existsSync(localPath("mongo.json")))
       throw new Error("Unprovisioned instance");
     launch("MongoDB", mongoBin, [
@@ -93,7 +94,7 @@ async function maintain() {
     }
   }
 }
-log("Host started " + mode);
+log("Host started " + mode + (atlas ? " (Atlas)" : " (local MongoDB)"));
 while (true) {
   try {
     await maintain();

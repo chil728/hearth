@@ -2,18 +2,10 @@
 
 import NextLink from "next/link";
 import { type ReactNode, useId, useState } from "react";
-import { BrandMark, Button, IconButton } from "../primitives/base";
-import { Dialog, Drawer } from "../components/feedback";
+import { BrandMark, Button } from "../primitives/base";
 import { TextField } from "../primitives/fields";
 import { DitherWordmarkCanvas, SilkBeamsCanvas } from "./landing-canvas";
-import { AuthCardBlock } from "../patterns/sidebar-blocks";
-import { type Theme, ThemeSwitch } from "../primitives/theme";
 import styles from "./landing.module.css";
-
-export type LandingNavItem = {
-  label: string;
-  href: string;
-};
 
 export type FooterLink = {
   label: string;
@@ -24,109 +16,6 @@ export type FooterColumn = {
   heading: string;
   links: readonly FooterLink[];
 };
-
-export function LandingShell({
-  brand = "Hearth",
-  navItems = [],
-  loginLabel = "登入",
-  loginHref,
-  footer,
-  children,
-}: {
-  brand?: string;
-  navItems?: readonly LandingNavItem[];
-  loginLabel?: string;
-  loginHref?: string;
-  footer?: ReactNode;
-  children: ReactNode;
-}) {
-  const [theme, setTheme] = useState<Theme>("system");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
-
-  return (
-    <div className={styles.landingRoot}>
-      <header className={styles.navHeader}>
-        <div className={styles.navInner}>
-          <div className={styles.navLeft}>
-            <NextLink href="/" className={styles.navBrand}>
-              <BrandMark />
-              <span>{brand}</span>
-            </NextLink>
-            {navItems.length > 0 && (
-              <nav className={styles.navLinks} aria-label="主要導覽">
-                {navItems.map((item) => (
-                  <NextLink key={item.href} href={item.href} className={styles.navLink}>
-                    {item.label}
-                  </NextLink>
-                ))}
-              </nav>
-            )}
-          </div>
-
-          <div className={styles.navRight}>
-            <div className={styles.navTheme}>
-              <ThemeSwitch value={theme} onChange={setTheme} />
-            </div>
-            {loginHref ? (
-              <Button size="md" variant="entry" icon="login" href={loginHref}>
-                {loginLabel}
-              </Button>
-            ) : (
-              <Button
-                size="md"
-                variant="entry"
-                icon="login"
-                aria-haspopup="dialog"
-                onClick={() => setLoginOpen(true)}
-              >
-                {loginLabel}
-              </Button>
-            )}
-            {navItems.length > 0 && (
-              <div className={styles.navMenuBtn}>
-                <IconButton
-                  icon="menu"
-                  label="開啟導覽選單"
-                  aria-haspopup="dialog"
-                  onClick={() => setMenuOpen(true)}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {navItems.length > 0 && (
-        <Drawer title={brand} open={menuOpen} onClose={() => setMenuOpen(false)} side="right">
-          <nav className={styles.mobileNavList} aria-label="行動裝置導覽">
-            {navItems.map((item) => (
-              <NextLink
-                key={item.href}
-                href={item.href}
-                className={styles.mobileNavLink}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </NextLink>
-            ))}
-          </nav>
-          <div className={styles.mobileNavDivider} />
-          <ThemeSwitch value={theme} onChange={setTheme} />
-        </Drawer>
-      )}
-
-      {!loginHref && (
-        <Dialog title={loginLabel} open={loginOpen} onClose={() => setLoginOpen(false)}>
-          <AuthCardBlock />
-        </Dialog>
-      )}
-
-      <main className={styles.landingMain}>{children}</main>
-      {footer}
-    </div>
-  );
-}
 
 export function LandingHero({
   title,

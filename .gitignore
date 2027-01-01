@@ -19,17 +19,21 @@
 # Testing & coverage
 /coverage/
 /playwright-report/
+/blob-report/
+/.playwright-mcp/
+/playwright/.auth/
 /test-results/
 
 # Environment variables & local secrets
 .env
 .env.*
 !.env.example
-/client_secret*.json
+client_secret*.json
 *.pem
 
 # Logs
 *.log
+*.log.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

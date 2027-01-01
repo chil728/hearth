@@ -241,14 +241,6 @@
   gap: 2px;
 }
 
-.mobileOnly {
-  display: none;
-}
-
-.desktopOnly {
-  display: inline-flex;
-}
-
 /* Week / Day Grid */
 .gridWrap {
   display: flex;
@@ -1381,12 +1373,6 @@
   .dayHeaderRow,
   .inspector {
     display: none;
-  }
-  .desktopOnly {
-    display: none;
-  }
-  .mobileOnly {
-    display: inline-flex;
   }
   .mobileHeader {
     display: flex;

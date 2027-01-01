@@ -13,6 +13,22 @@ const dependencies = {
   features: ["domain", "components", "features"],
 };
 const allowedCss = new Set(["src/app/tokens.css", "src/app/globals.css"]);
+const assets = new Set(
+  readdirSync("public/ui", { recursive: true, withFileTypes: true })
+    .filter((item) => item.isFile())
+    .map((item) => posix.join(item.parentPath.replaceAll("\\", "/"), item.name).slice("public".length)),
+);
+const usedAssets = new Set();
+
+function checkAsset(file, url) {
+  const [path] = url.split(/[?#]/);
+  if (!path.startsWith("/ui/")) return;
+  if (!assets.has(path)) {
+    console.error(file, "找不到素材", path);
+    process.exitCode = 1;
+  }
+  usedAssets.add(path);
+}
 
 for (const path of readdirSync("src", { recursive: true })) {
   const file = "src/" + path.replaceAll("\\", "/");
@@ -26,6 +42,11 @@ for (const path of readdirSync("src", { recursive: true })) {
   if (!internal && /\.(css|scss|sass)$/.test(file) && !allowedCss.has(file)) {
     console.error(file, "請將元件樣式移到 src/components/ui。");
     process.exitCode = 1;
+  }
+  if (file.endsWith(".css")) {
+    const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, url] of css.matchAll(/url\(\s*["']?([^"'\s)]+)/g)) checkAsset(file, url);
+    continue;
   }
   if (!/\.(?:mjs|[jt]sx?)$/.test(file)) continue;
   const source = ts.createSourceFile(
@@ -50,6 +71,9 @@ for (const path of readdirSync("src", { recursive: true })) {
     const target = name.startsWith(".")
       ? posix.join(posix.dirname(file), name)
       : name.replace(/^@\//, "src/");
+    if (/^(?:\.next|build|out|dist|test-results|playwright-report|coverage|docs\/archive)\//.test(target)) {
+      report(module, "原始碼不可引用建置產物、測試輸出或封存檔。");
+    }
     const dependency = target.split("/")[1];
     const typeOnly = ts.isImportDeclaration(statement)
       ? statement.importClause?.isTypeOnly
@@ -96,6 +120,7 @@ for (const path of readdirSync("src", { recursive: true })) {
   }
 
   function visit(node) {
+    if (ts.isStringLiteralLike(node)) checkAsset(file, node.text);
     if (internal) {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText(source);
@@ -134,4 +159,11 @@ for (const path of readdirSync("src", { recursive: true })) {
     ts.forEachChild(node, visit);
   }
   visit(source);
+}
+
+for (const asset of assets) {
+  if (!usedAssets.has(asset)) {
+    console.error("未使用的公開素材", asset);
+    process.exitCode = 1;
+  }
 }

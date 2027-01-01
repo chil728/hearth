@@ -221,11 +221,9 @@ export { WelcomeScreen } from "./workspaces/welcome-screen";
 export {
   LandingHero,
   LandingSection,
-  LandingShell,
   SiteFooter,
   type FooterColumn,
   type FooterLink,
-  type LandingNavItem,
 } from "./workspaces/landing";
 export { HouseholdDashboard, type HouseholdDashboardProps } from "./workspaces/household-dashboard";
 export type { Entry as LedgerEntry } from "./workspaces/ledger";

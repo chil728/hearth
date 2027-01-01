@@ -1,12 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { client, localPath } from "../src/server/local.mjs";
+import { client, localClient, localPath, usesAtlas } from "../src/server/local.mjs";
 
 import { ensureCollections } from "./collections.mjs";
 
 const file = localPath("mongo.json");
+const atlas = usesAtlas();
+const schema = process.argv.includes("--schema");
+const provision = process.argv.includes("--provision");
 const secret = () => randomBytes(32).toString("hex");
-if (process.argv.includes("--provision")) {
+if (provision) {
+  if (atlas) throw new Error("Local provisioning is disabled in Atlas mode");
   if (!existsSync(file)) {
     writeFileSync(file, JSON.stringify({ manager: secret(), app: secret() }), {
       flag: "wx",
@@ -14,7 +18,7 @@ if (process.argv.includes("--provision")) {
     });
   }
   const { manager } = JSON.parse(readFileSync(file, "utf8"));
-  const bootstrap = client("");
+  const bootstrap = localClient("");
   try {
     await bootstrap.db("admin").command({
       createUser: "manager",
@@ -27,9 +31,9 @@ if (process.argv.includes("--provision")) {
     await bootstrap.close();
   }
 }
-if (process.argv.includes("--provision") || process.argv.includes("--schema")) {
+if (!atlas && (provision || schema)) {
   const { manager, app } = JSON.parse(readFileSync(file, "utf8"));
-  const admin = client("manager", manager);
+  const admin = localClient("manager", manager);
   try {
     const db = admin.db();
     await admin
@@ -46,6 +50,7 @@ if (process.argv.includes("--provision") || process.argv.includes("--schema")) {
 const mongo = client();
 try {
   const db = mongo.db();
+  if (atlas && schema) await ensureCollections(db);
   await db.collection("users").createIndex({ "profile.email": 1 }, { unique: true });
   for (const key of ["details.username", "googleId"]) {
     await db.collection("users").createIndex({ [key]: 1 }, { unique: true, sparse: true });
@@ -63,7 +68,8 @@ try {
     },
     { upsert: true },
   );
-  console.log("Hearth MongoDB ready on 127.0.0.1:" + (process.env.HEARTH_MONGO_PORT || 27018));
+  const location = atlas ? "Atlas" : "127.0.0.1:" + (process.env.HEARTH_MONGO_PORT || 27018);
+  console.log("Hearth MongoDB ready on " + location);
 } finally {
   await mongo.close();
 }

@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { ApiError, authorize, throttle } from "./auth";
 import { connection } from "./db";
+import { isAtlasClient } from "./local.mjs";
 import {
   backupStatus,
   createBackup,
@@ -17,7 +18,8 @@ async function administrator() {
 }
 
 async function snapshot() {
-  const stats = await connection().command({ dbStats: 1 });
+  const db = connection();
+  const stats = await db.command({ dbStats: 1 });
   const backup = backupStatus();
   const target = backup.path ? await statfs(backup.path).catch(() => null) : null;
   const host = readState("host.json");
@@ -28,6 +30,7 @@ async function snapshot() {
   return {
     at,
     mode,
+    atlas: isAtlasClient(db.client),
     webStarted: Math.round(at - process.uptime() * 1000),
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     dataBytes: Number(stats.storageSize),

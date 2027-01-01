@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src/app/icon.svg" alt="Hearth logo" width="56" height="56" />
   <h1>Hearth</h1>
-  <p>A self-hosted personal and household ledger and calendar space. Track daily income and expenses, inspect spending categories, and plan upcoming schedules with data stored in your own local MongoDB.</p>
+  <p>A self-hosted personal and household ledger and calendar space. Track daily income and expenses, inspect spending categories, and plan upcoming schedules with data stored in MongoDB Atlas or a local MongoDB instance.</p>
   <p>
     <a href="#previews">Previews</a> |
     <a href="#highlights">Highlights</a> |
@@ -27,7 +27,7 @@
 
 ## Highlights
 
-Hearth runs directly on Node.js and local MongoDB without Docker. Its interface is built on an internal five-layer component library governed by explicit visual and accessibility rules. A single instance supports solo use or multiple admin-approved member accounts.
+Hearth runs directly on Node.js with [MongoDB Atlas](docs/self-hosting.md#mongodb-atlas) or a local MongoDB instance. Its interface is built on an internal five-layer component library governed by explicit visual and accessibility rules. A single instance supports solo use or multiple admin-approved member accounts.
 
 | Area | What Hearth Provides |
 | --- | --- |
@@ -35,7 +35,7 @@ Hearth runs directly on Node.js and local MongoDB without Docker. Its interface 
 | Calendar and Recurrence | Day, week, and month views with category filtering, member tagging, and custom recurrence rules (day intervals, specific days of the month, specific weekdays). Shared logic keeps cross-month and cross-year dates consistent between Overview and Calendar. |
 | Editable Board Layouts | Drag-and-drop or arrow-key reordering, cross-column moves, resizing, module visibility toggles, and a 30-step undo stack on Overview and System views. Sidebar and panel splitters support both pointer drag and keyboard nudging, synced per account. |
 | Auth and Data Isolation | `scrypt` password hashing, SHA-256 session token hashes with 7-day TTL, instant revocation via `authVersion`, 10-minute sliding-window rate limiting, PKCE S256 Google OAuth linking, and email OTP registration with admin approval. Records are stored per account in MongoDB with `recordVersion` optimistic locking; tagging members does not share private events across accounts. |
-| Local Supervisor and Backups | A Windows scheduled task (`Hearth Local Host`) supervises Next.js and MongoDB and runs daily 03:00 BSON-compressed, AES-256-GCM encrypted backups. Every archive is read back and verified after writing (retaining the latest 14 daily and 10 manual archives). |
+| Local Supervisor and Backups | A Windows scheduled task (`Hearth Local Host`) supervises Next.js, checks the selected database and runs daily 03:00 BSON-compressed, AES-256-GCM encrypted backups. Every archive is read back and verified after writing (retaining the latest 14 daily and 10 manual archives). |
 | Onboarding and Status Pages | The `/setup` flow pairs a seven-step wizard with the interactive [`LakeJourney`](src/components/ui/primitives/lake-journey.tsx) lakeside scene (advancing a boat toward the cabin, lighting the windows and chimney on arrival, and showing the user's initial on the sail). Loading, empty, error, `403`, and `404` states share [`PageStatus`](src/components/ui/patterns/page-status.tsx), `Loading`, and `EmptyState`, preserving true HTTP `403`/`404` status codes and honoring `prefers-reduced-motion`. |
 
 ## Previews
@@ -149,8 +149,8 @@ flowchart LR
     Pages["Workspace Routes<br/>/  /calendar  /settings  /system<br/>/welcome  /login  /register  /setup<br/>/ui  /403  not-found (404)"]
     API["Route Handlers<br/>/api/session  /api/workspace  /api/system<br/>/api/google  /api/register  /api/setup"]
   end
+  Mongo["MongoDB Atlas or local MongoDB<br/>users / households / sessions<br/>codes / attempts"]
   subgraph Local["Local Host (No Docker)"]
-    Mongo["MongoDB (127.0.0.1:27018)<br/>users / households / sessions<br/>codes / attempts"]
     Host["Hearth Local Host<br/>supervisor and daily 03:00 backup"]
     Backup["AES-256-GCM Backups<br/>(.hearth archives)"]
   end
@@ -209,14 +209,15 @@ Start with the [architecture guide](docs/architecture.md) for ownership, depende
 ```text
 .
 ├── deploy/                 # Caddy templates for local and public HTTPS
-├── docs/                   # Architecture, UI, audits and self-hosting
-│   ├── archive/            # Historical handoff notes
-│   └── assets/             # README artwork
-├── public/ui/              # Onboarding lake artwork (day/night) and icon license
+├── docs/                   # Architecture, UI specification and self-hosting
+│   ├── assets/             # README artwork
+│   └── licenses/           # Third-party license notices
+├── public/ui/              # Avatars, onboarding artwork and the catalog cover image
 ├── scripts/                # Local operations, database setup and static checks
 ├── src/
 │   ├── app/                # Next.js routes, layouts, error/403/404 pages and global tokens
 │   │   ├── (public)/       # Home, welcome, login, registration and public loading boundary
+│   │   ├── (protected)/    # Calendar, settings, setup and system administration
 │   │   ├── 403/            # Direct route for HTTP 403 preview and verification
 │   │   ├── api/            # HTTP route handlers
 │   │   └── ui/fixtures/    # Example data for the UI catalog
@@ -234,7 +235,7 @@ Start with the [architecture guide](docs/architecture.md) for ownership, depende
 
 ## Quick Start
 
-> **Existing Windows host deployments**: If `Hearth Local Host` is installed, it starts both the app and MongoDB at boot and runs encrypted backups daily at 03:00. Read the [maintenance and restore procedure](docs/self-hosting.md#windows-開機與維護) before modifying builds or sharing ports.
+> The `Hearth Local Host` task starts the app at boot and runs encrypted backups daily at 03:00. It starts a local MongoDB process only in local mode. See the [maintenance and restore procedure](docs/self-hosting.md#windows-開機與維護) before modifying builds or sharing ports.
 
 On a clean Windows machine, ensure Node.js 22+, npm, PowerShell, and `mongod.exe` (on `PATH`) are available. To enable Google sign-in or email OTP registration, copy [.env.example](.env.example) to `.env.local` and fill in your credentials; leaving them blank keeps password login and admin-created accounts working.
 
@@ -251,8 +252,8 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 
 | Command | Description |
 | --- | --- |
-| `npm run db:start` | Start or verify the dedicated local MongoDB instance (default port `27018`) |
-| `npm run db:stop` | Gracefully stop the dedicated MongoDB instance (stop the web server first) |
+| `npm run db:start` | Check the Atlas connection or start the dedicated local MongoDB instance (default port `27018`) |
+| `npm run db:stop` | Gracefully stop the dedicated local MongoDB instance after stopping the website. Has no effect on Atlas. |
 | `npm run db:schema` | Apply MongoDB schema validation rules and indexes |
 | `npm run admin -- <email>` | Provision an admin account and print the initial password file path (pass `--reset` to reset) |
 | `npm run host:install` | Register the Windows boot supervisor task (requires Administrator PowerShell) |
@@ -266,6 +267,7 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 | `npm run check` | Run `lint`, `typecheck`, and `build` in sequence |
 | `npm run test:ui` | Run Chromium UI, theme, and accessibility tests ([details](docs/ui-spec.md#介面驗收)) |
 | `npm run test:backend` | Test API handlers, permissions, registration, and conflict handling |
+| `node tests/server/database.mjs` | Check Atlas selection, TLS requirements, and isolation of local test directories offline |
 | `npm run test:backups` | Test backup retention quotas, locking, and failure recovery in a temp directory |
 
 ## Documentation and Conventions
@@ -273,8 +275,7 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 - [Architecture Guide](docs/architecture.md): layer ownership, dependency rules, request flow, and HTTP status handling
 - [Self-Hosting and Maintenance Guide](docs/self-hosting.md): installation, Google OAuth and SMTP setup, Windows supervision, backup and restore, and Caddy HTTPS
 - [UI Specification](docs/ui-spec.md): color tokens, type scale, component layering, board editing, loading/empty/error states, and acceptance criteria
-- [UI Audit Notes](docs/ui-audit.md): audited flows, isolated authenticated test setup, and known boundaries
-- [Historical Handoff Notes](docs/archive/HANDOFF.md): pre-database version notes kept for reference
+- [Authenticated UI tests](docs/ui-spec.md#登入後的回歸測試) cover edits and retries in an isolated workspace.
 - [anti-slop-ai.md](anti-slop-ai.md): top-level UI design rules
 - [AGENTS.md](AGENTS.md): repository conventions and component boundary rules
 - [src/app/tokens.css](src/app/tokens.css): light and dark semantic color tokens
@@ -285,7 +286,8 @@ Licensed under the [Apache License 2.0](LICENSE).
 
 Bundled and third-party resources retain their respective licenses:
 
-- Google Material Symbols Rounded: see [material-symbols-LICENSE.txt](public/ui/material-symbols-LICENSE.txt) (Apache 2.0)
+- [Google Material Symbols Rounded](docs/licenses/material-symbols-LICENSE.txt) (Apache 2.0)
+- [shadcn/ui](docs/licenses/shadcn-ui-LICENSE.txt) (MIT)
 - Sample avatars: [Open Peeps](https://www.dicebear.com/styles/open-peeps/) by Pablo Stanley (CC0)
 - [unslop](.agents/skills/unslop/SKILL.md): derived from [heydamir/unslop](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop) (CC BY 4.0)
 - [frontend-design](.agents/skills/frontend-design/SKILL.md): derived from [anthropics/skills](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design), see [LICENSE.txt](.agents/skills/frontend-design/LICENSE.txt)

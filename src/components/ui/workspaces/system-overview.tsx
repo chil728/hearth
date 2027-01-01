@@ -16,6 +16,7 @@ export type SystemOverviewProps = {
     at: number;
     zone: string;
     mode: string | null;
+    atlas: boolean;
     webStarted: number;
     dataBytes: number;
     indexBytes: number;
@@ -243,7 +244,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
           ),
           services: (
             <section className={styles.info}>
-              <h2>本機服務</h2>
+              <h2>{systemModules.services.title}</h2>
               <dl>
                 <div>
                   <dt>網站</dt>
@@ -252,7 +253,7 @@ export function SystemOverview({ status, error, editorLayout }: SystemOverviewPr
                   </dd>
                 </div>
                 <div>
-                  <dt>MongoDB</dt>
+                  <dt>{status.atlas ? "MongoDB Atlas" : "本機 MongoDB"}</dt>
                   <dd className={error ? undefined : styles.valid}>
                     {error ? "待確認" : "已連線"}
                   </dd>

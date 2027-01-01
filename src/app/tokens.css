@@ -15,7 +15,6 @@
   --color-control-border: rgba(24, 24, 27, 0.18);
 
   --color-accent-primary: #0ea5e9;
-  --color-accent-primary-deep: #0284c7;
   --color-accent-secondary: #f97316;
   --color-accent-primary-text: #0369a1;
   --color-accent-secondary-text: #9a3412;
@@ -53,8 +52,6 @@
   --surface-popup-border: rgba(24, 24, 27, 0.09);
   --shadow-popup: 0 8px 24px rgba(24, 24, 27, 0.10), 0 2px 6px rgba(24, 24, 27, 0.06);
 
-  --control-shadow: inset 0 1px 1px rgba(24, 24, 27, 0.03);
-  --control-focus-border: rgba(14, 165, 233, 0.48);
   --button-primary-shadow: none;
   --button-surface-bg: #ffffff;
   --button-surface-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
@@ -145,7 +142,6 @@
     --color-line-strong: rgba(255, 255, 255, 0.14);
     --color-control-border: rgba(255, 255, 255, 0.14);
 
-    --color-accent-primary-deep: #38bdf8;
     --color-accent-primary-text: #38bdf8;
     --color-accent-secondary-text: #f97316;
     --color-action-edge: #38bdf8;
@@ -176,8 +172,6 @@
     --surface-popup-border: rgba(255, 255, 255, 0.10);
     --shadow-popup: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.52);
 
-    --control-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.30);
-    --control-focus-border: rgba(255, 255, 255, 0.22);
     --button-primary-shadow: none;
     --button-surface-bg: var(--color-surface-subtle);
     --button-surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.38);
@@ -212,7 +206,6 @@
   --color-line-strong: rgba(255, 255, 255, 0.14);
   --color-control-border: rgba(255, 255, 255, 0.14);
 
-  --color-accent-primary-deep: #38bdf8;
   --color-accent-primary-text: #38bdf8;
   --color-accent-secondary-text: #f97316;
   --color-action-edge: #38bdf8;
@@ -243,8 +236,6 @@
   --surface-popup-border: rgba(255, 255, 255, 0.10);
   --shadow-popup: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.52);
 
-  --control-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.30);
-  --control-focus-border: rgba(255, 255, 255, 0.22);
   --button-primary-shadow: none;
   --button-surface-bg: var(--color-surface-subtle);
   --button-surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.38);

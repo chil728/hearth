@@ -36,7 +36,8 @@
 .actions {
   gap: var(--space-2);
 }
-.root h2 {
+/* Keep PageHeader and Calendar at the dashboard heading size in either CSS load order. */
+div.root h2 {
   margin: 0;
   font-size: var(--type-subheading);
   line-height: var(--leading-section);

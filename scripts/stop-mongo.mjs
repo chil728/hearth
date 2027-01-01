@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
 import { MongoNetworkError } from "mongodb";
-import { client, localPath } from "../src/server/local.mjs";
+import { localClient, localPath, usesAtlas } from "../src/server/local.mjs";
+
+if (usesAtlas()) {
+  console.log("Hearth uses MongoDB Atlas. No local database to stop.");
+  process.exit(0);
+}
 
 const { manager } = JSON.parse(readFileSync(localPath("mongo.json"), "utf8"));
-const mongo = client("manager", manager);
+const mongo = localClient("manager", manager);
 try {
   const db = mongo.db("admin");
   // Give only the local database manager the cluster shutdown action.

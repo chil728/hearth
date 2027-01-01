@@ -12,6 +12,8 @@
 - 使用 Next.js App Router、TypeScript 和 npm。用本機 Node.js 執行，禁止加入 Docker 或 Docker Compose。
 - 新增或更新直接依賴時固定版本，並同步更新 `package-lock.json`。
 - 修改 app 後執行 `npm run check`。介面改動另檢查窄螢幕、淺色與深色主題，以及鍵盤操作。
+- 刪除停用的路由、素材或元件時，一併移除別名、匯出、範例和引用。不得從舊建置、封存檔或版本歷史取回已淘汰的實作重用。
+- 一次性驗收副本、日誌與截圖放在系統暫存目錄，用畢刪除。只保留測試仍使用的基準圖和現行維護文件。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

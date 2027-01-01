@@ -141,12 +141,6 @@
   background: var(--color-line);
 }
 
-.googleMark {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
 .status {
   width: 100%;
   display: grid;

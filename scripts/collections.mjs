@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 const text = { bsonType: "string" };
 const flag = { bsonType: "bool" };
 const date = { bsonType: "date" };
@@ -125,10 +127,15 @@ const collections = {
 };
 
 export async function ensureCollections(db) {
-  const existing = await db.listCollections({}, { nameOnly: true }).toArray();
+  const existing = await db.listCollections().toArray();
   for (const [name, $jsonSchema] of Object.entries(collections)) {
     const validator = { $jsonSchema };
-    if (existing.some((row) => row.name === name)) {
+    const current = existing.find((row) => row.name === name);
+    if (current) {
+      // An unchanged collection needs no elevated collMod privilege.
+      const { validator: active, validationLevel = "strict", validationAction = "error" } = current.options;
+      if (validationLevel === "strict" && validationAction === "error" && isDeepStrictEqual(active, validator))
+        continue;
       await db.command({
         collMod: name,
         validator,

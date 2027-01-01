@@ -14,7 +14,7 @@ import { accountingSchema, calendarSchema, type PreferencePatch } from "@/domain
 import { rememberAppearance } from "@/features/workspace/appearance";
 import type { Mutation } from "@/server/schema";
 
-async function request(path: string, options?: RequestInit) {
+async function request(path: "workspace" | "session", options?: RequestInit) {
   const response = await fetch(`/api/${path}`, { cache: "no-store", ...options });
   if (response.status === 401) {
     window.location.replace("/login");

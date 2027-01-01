@@ -4,17 +4,6 @@ import { join } from "node:path";
 
 // Explicitly opt in on a local, isolated server. Never use credentials or data from the live site.
 if (process.env.HEARTH_UI_AUDIT === "1") {
-  const base = new URL(process.env.UI_BASE_URL ?? "about:blank");
-  if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" || !base.port ||
-      Number(base.port) < 3180 || Number(base.port) > 3199 || process.env.HEARTH_MONGO_PORT !== "27029") {
-    throw new Error("需要隔離的本機測試站及測試資料庫。");
-  }
-  const dir = process.env.HEARTH_DATA_DIR;
-  if (!dir || !/[\\/]ui-audit-[a-z0-9-]+$/i.test(dir)) throw new Error("請指定 ui-audit- 開頭的測試目錄。");
-  const filename = readdirSync(dir).find((file) => file.startsWith("first-login-"));
-  if (!filename) throw new Error("缺少測試管理員的初始密碼。");
-  const password = readFileSync(join(dir, filename), "utf8").trim();
-
   test.use({ trace: "off", video: "off", screenshot: "off" });
   const exact = (name: string) => ({ name, exact: true });
   const blockWrites = async (page:Page,blocked:boolean)=>{
@@ -22,28 +11,38 @@ if (process.env.HEARTH_UI_AUDIT === "1") {
     await page.route("**/api/workspace",route=>route.request().method()==="PATCH"?route.fulfill({status:503,json:{error:"測試中斷"}}):route.continue());
   };
 
-  test("登入後寫入失敗保留草稿，修正時間後可重試及跨頁查看週期行程", async ({ page }) => {
+  test("登入後寫入失敗保留草稿，修正時間後可重試及跨頁查看週期行程", async ({ page, baseURL }) => {
+    const base = new URL(baseURL ?? "about:blank");
+    if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" || !base.port ||
+        Number(base.port) < 3180 || Number(base.port) > 3199 || process.env.HEARTH_MONGO_PORT !== "27029") {
+      throw new Error("需要隔離的本機測試站及測試資料庫。");
+    }
+    const dir = process.env.HEARTH_DATA_DIR;
+    if (!dir || !/[\\/]ui-audit-[a-z0-9-]+$/i.test(dir)) throw new Error("請指定 ui-audit- 開頭的測試目錄。");
+    const filename = readdirSync(dir).find((file) => file.startsWith("first-login-"));
+    if (!filename) throw new Error("缺少測試管理員的初始密碼。");
+    const password = readFileSync(join(dir, filename), "utf8").trim();
+
     const button = (name: string) => page.getByRole("button", exact(name));
     const field = (name: string) => page.getByRole("textbox", exact(name));
     await page.goto("/settings");
     await expect(page).toHaveURL(base.origin + "/login");
     await field("用戶名或電子郵件").fill("audit-admin@example.com");
-    await field("密碼").fill(password);
+    await page.getByLabel("密碼", { exact: true }).fill(password);
     await button("登入").click();
     await page.waitForURL(url=>url.pathname==="/"||url.pathname==="/setup");
     if(new URL(page.url()).pathname==="/setup"){
-      if(await page.getByRole("heading",{name:"設定新密碼"}).isVisible()){
-        await page.getByLabel("新密碼",{exact:true}).fill("AuditPass2026!");
-        await page.getByLabel("確認新密碼",{exact:true}).fill("AuditPass2026!");
-        await button("繼續").click();
-      }
+      const nextPassword = `Test1-${password}`;
+      await page.getByLabel("新密碼", { exact: true }).fill(nextPassword);
+      await page.getByLabel("確認新密碼", { exact: true }).fill(nextPassword);
+      await button("繼續").click();
       await field("用戶名").fill("audit-admin");
       await button("繼續").click();
       await button("繼續").click();
-      await page.getByRole("radio",exact("不透露")).click();
+      await page.getByRole("radio", exact("不透露")).press("Space");
       await button("繼續").click();
       await button("略過").click();
-      await button("略過").click();
+      await button("繼續").click();
       await button("完成").click();
     }
     await button("記一筆").click();

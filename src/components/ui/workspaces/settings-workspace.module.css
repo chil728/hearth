@@ -521,13 +521,6 @@
   color: var(--color-text);
 }
 
-.entityActions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-}
-
 .tabularNote {
   font-variant-numeric: tabular-nums;
 }
@@ -549,30 +542,6 @@
 
 .dialogIdentity .cardTitle {
   font-size: var(--type-body);
-}
-
-.passwordRules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin-top: -6px;
-  color: var(--color-text-muted);
-  font-size: var(--type-small);
-}
-
-.passwordRules[data-inline="true"] {
-  margin-inline-start: calc(var(--field-label-width, 4.5rem) + 12px);
-}
-
-.passwordRules[hidden] {
-  display: none;
-}
-
-.passwordRules [data-met="true"] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-success);
 }
 
 .passwordStrengthWrap {
@@ -664,8 +633,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .contentInner[data-animated="true"]:not(:has([role="tablist"])),
   .contentInner:has([role="tablist"][data-animated="true"]) [role="tabpanel"]:not([hidden]),
-  .saveBarInner,
-  .passwordRules [data-met="true"] {
+  .saveBarInner {
     animation: revealChange var(--motion-slide) var(--motion-ease);
   }
 

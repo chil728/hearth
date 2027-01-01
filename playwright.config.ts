@@ -1,11 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = process.env.UI_BASE_URL || "http://127.0.0.1:3177";
+const port = process.env.HEARTH_UI_AUDIT === "1" ? 3187 : 3177;
+const baseURL = process.env.UI_BASE_URL || `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "./tests/ui",
   webServer: process.env.UI_BASE_URL ? undefined : {
-    command: "npm run start -- --port 3177",
+    command: `npm run start -- --port ${port}`,
     url: baseURL + "/login",
   },
   timeout: 60_000,
