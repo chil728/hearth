@@ -16,9 +16,9 @@ if($atlas){
 foreach($file in $required){
  if(!(Test-Path -LiteralPath $file)){throw "Missing $file"}
 }
-$node=(Get-Command node.exe -CommandType Application).Source
+$node=(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 $arguments='"scripts\host.mjs" '+$Mode
-if(!$atlas){$arguments+=' "'+(Get-Command mongod.exe -CommandType Application).Source+'"'}
+if(!$atlas){$arguments+=' "'+(Get-Command mongod.exe -CommandType Application | Select-Object -First 1).Source+'"'}
 $task="Hearth Local Host"
 $existing=Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction SilentlyContinue
 if ($existing) {

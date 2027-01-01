@@ -24,7 +24,7 @@ export {
   AvatarGroup,
   type AvatarGroupItem,
   type AvatarGroupProps,
-} from "./components/avatar-group";
+} from "./composites/display/avatar-group";
 export {
   Checkbox,
   Form,
@@ -37,7 +37,7 @@ export {
 } from "./primitives/fields";
 export { PasswordStrength } from "./primitives/password-strength";
 export { ChoiceList, type ChoiceListOption } from "./primitives/choice-list";
-export { WheelPicker } from "./components/wheel-picker";
+export { WheelPicker } from "./composites/forms/wheel-picker";
 export {
   AccountingPreferences,
   CalendarPreferences as CalendarPreferenceFields,
@@ -46,14 +46,14 @@ export {
   SetupRowList,
   SetupTimePair,
   SetupWeekPreview,
-} from "./workspaces/preference-fields";
+} from "./workspaces/management/preference-fields";
 export {
   SetupGoogleBlock,
   SetupUsernameChecks,
   SetupWizard,
   type SetupWizardProps,
-} from "./workspaces/setup-wizard";
-export { ColorPicker, NumberField, Slider, ComboBox } from "./components/inputs";
+} from "./workspaces/account/setup-wizard";
+export { ColorPicker, NumberField, Slider, ComboBox } from "./composites/forms/inputs";
 export {
   Select,
   DropdownMenu,
@@ -63,7 +63,7 @@ export {
   Calendar,
   RangeCalendar,
   type DateRange,
-} from "./components/pickers";
+} from "./composites/forms/pickers";
 export { SearchField } from "./primitives/search";
 export { AppShell } from "./patterns/shell";
 export {
@@ -93,14 +93,14 @@ export {
   type CardTag,
   type CardVariant,
   type SidebarItem,
-} from "./components/layout";
+} from "./composites/layout/layout";
 export { ThemeSwitch, type Theme } from "./primitives/theme";
 export {
   NotificationList,
   type NotificationFilter,
   type NotificationItem,
   type NotificationListProps,
-} from "./components/notifications";
+} from "./composites/feedback/notifications";
 export {
   Alert,
   Dialog,
@@ -114,16 +114,16 @@ export {
   type ToastOptions,
   type ToastTone,
   type Notify,
-} from "./components/feedback";
-export { Breadcrumbs, Disclosure, Pagination, Tabs } from "./components/navigation";
-export { Navbar, type NavbarItem, type NavbarProps } from "./components/navbar";
+} from "./composites/feedback/feedback";
+export { Breadcrumbs, Disclosure, Pagination, Tabs } from "./composites/layout/navigation";
+export { Navbar, type NavbarItem, type NavbarProps } from "./composites/layout/navbar";
 export {
   DataTable,
   Progress,
   type TableColumn,
   type TableRow,
   type TableVariant,
-} from "./components/data";
+} from "./composites/display/data";
 export {
   AreaChart,
   RadialChart,
@@ -151,7 +151,7 @@ export {
   type Datum,
   type SeriesProps,
   type ComparisonProps,
-} from "./components/charts";
+} from "./composites/display/charts";
 export { Preview } from "./patterns/preview";
 export { DesignGuide } from "./patterns/guide";
 export {
@@ -178,23 +178,21 @@ export {
   type DashboardBlockProps,
   type DashboardEvent,
   type DashboardView,
-} from "./workspaces/dashboard";
+} from "./workspaces/catalog/dashboard";
 export {
   FamilyWorkspace,
   type FamilyWorkspaceProps,
   type WorkspaceEvent,
   type WorkspaceView,
-} from "./workspaces/family-workspace";
+} from "./workspaces/catalog/family-workspace";
+export type { CalendarCustomRepeat, CalendarEvent, CalendarRepeat } from "@/domain/calendar";
 export {
   CalendarWorkspace,
   type CalendarCategory,
-  type CalendarCustomRepeat,
-  type CalendarEvent,
   type CalendarParticipant,
   type CalendarPreferences,
-  type CalendarRepeat,
   type CalendarWorkspaceProps,
-} from "./workspaces/calendar-workspace";
+} from "./workspaces/household/calendar-workspace";
 export {
   SettingsWorkspace,
   type SettingsAccountingPrefs,
@@ -205,7 +203,7 @@ export {
   type SettingsProfile,
   type SettingsSectionId,
   type SettingsWorkspaceProps,
-} from "./workspaces/settings-workspace";
+} from "./workspaces/management/settings-workspace";
 export {
   AuthCardBlock,
   SettingsBlock,
@@ -216,16 +214,16 @@ export {
   LoginScreen,
   type LoginCredentials,
   type LoginScreenProps,
-} from "./workspaces/login-screen";
-export { WelcomeScreen } from "./workspaces/welcome-screen";
+} from "./workspaces/account/login-screen";
+export { WelcomeScreen } from "./workspaces/account/welcome-screen";
 export {
   LandingHero,
   LandingSection,
   SiteFooter,
   type FooterColumn,
   type FooterLink,
-} from "./workspaces/landing";
-export { HouseholdDashboard, type HouseholdDashboardProps } from "./workspaces/household-dashboard";
-export type { Entry as LedgerEntry } from "./workspaces/ledger";
+} from "./workspaces/catalog/landing";
+export { HouseholdDashboard, type HouseholdDashboardProps } from "./workspaces/household/household-dashboard";
+export type { Entry as LedgerEntry } from "@/domain/ledger";
 
-export {SystemOverview,type SystemOverviewProps} from "./workspaces/system-overview";
+export {SystemOverview,type SystemOverviewProps} from "./workspaces/management/system-overview";

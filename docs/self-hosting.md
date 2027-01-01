@@ -31,7 +31,9 @@ npm start
 
 ## 註冊和 Google 登入
 
-把 [.env.example](../.env.example) 複製為專案根目錄的 `.env.local`，保護檔案權限，勿提交密鑰。留空外部服務設定仍可用密碼登入及由管理員建帳。更新設定後重新啟動 Next.js。舊站先備份，在下節的維護窗口中執行 `npm ci`、`npm run db:schema` 和 `npm run check`。
+將[空白設定範本](../config/site.env.example)填入專案外的 `%LOCALAPPDATA%\Hearth\site.env`。若指定 `HEARTH_DATA_DIR`，改用該資料夾內的 `site.env`。資料夾只授權執行網站的帳戶與 SYSTEM。請勿將 OAuth 下載檔、密鑰或 `.env.local` 放進專案。
+
+`npm start` 和 `npm run dev` 啟動時載入網站設定。已設定的程序環境變數優先。缺少檔案時仍可使用密碼登入和管理員建帳。更改設定後重新啟動服務。舊站更新前先備份，在下節的維護窗口中執行 `npm ci`、`npm run db:schema` 和 `npm run check`。
 
 1. 本機 HTTP 測試讓 `HEARTH_ORIGIN` 留空，以 `http://127.0.0.1:3000` 開站。正式站使用 HTTPS 網域，例如 `https://home.example.com`，末尾不加斜線。反向代理須保留 Host 並覆寫 X-Real-IP。
 2. 前往 [Google Cloud](https://console.cloud.google.com/auth/clients) 選取專案，在 Google Auth Platform 設定品牌、支援信箱和目標對象。Hearth 登入只要求 openid 和 email 兩項權限，依 [Google 測試模式例外規則](https://support.google.com/cloud/answer/15549945?hl=zh-Hant) 可略過測試使用者名單。在「用戶端」建立網頁應用程式 OAuth 用戶端，授權重新導向 URI 填入站台來源加 `/api/google`。本機範例為 `http://127.0.0.1:3000/api/google`。將用戶端 ID 和密鑰填入 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。[Google OAuth 說明](https://developers.google.com/identity/protocols/oauth2/web-server)
@@ -47,7 +49,7 @@ npm start
 首次安裝時先完成建置、初始化資料庫與管理員。以下只需在新主機執行一次。請選擇全新的本機目錄。另以同一帳戶開啟系統管理員 PowerShell，執行最後一行以登記[開機觸發器](https://learn.microsoft.com/en-us/windows/win32/taskschd/boottrigger)。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-backup.ps1 -Destination 'D:\Hearth-Backups'
+npm run backup:setup -- -Destination 'D:\Hearth-Backups'
 npm run backup
 npm run host:install
 ```
@@ -77,7 +79,7 @@ if ($LASTEXITCODE -eq 0) { Start-ScheduledTask -TaskName 'Hearth Local Host' }
 
 - 依 Windows 本機時區每天 03:00 建立自動備份。錯過時補做最近一個時段一次。失敗後每五分鐘重試。手動備份獨立計算，網頁按鈕每帳號每十分鐘最多使用五次。
 - 這台主機的備份目錄為 `D:\Hearth-Backups`，金鑰為 `%LOCALAPPDATA%\Hearth\backup.key`。**請另存一份金鑰至安全的離線位置。** 若 C 槽損壞且無其他金鑰，D 槽備份無法解密。同機第二顆磁碟無法防止整機失竊或所有磁碟一起損壞。
-- [備份程式](../src/server/backups.mjs) 使用 MongoDB 驅動讀取 `users` 和 `households`，包括停用帳號、待審申請、Google 綁定、密碼雜湊、個人收支、行程與偏好。這是應用資料的邏輯備份，兩個集合分開讀取，沒有跨集合交易保證。排除登入工作階段、嘗試次數、資料庫服務帳號及瀏覽器資料。索引與驗證規則由初始化指令重建。單份解壓後的資料上限為 64 MiB。
+- [備份程式](../src/server/services/backups.mjs) 使用 MongoDB 驅動讀取 `users` 和 `households`，包括停用帳號、待審申請、Google 綁定、密碼雜湊、個人收支、行程與偏好。這是應用資料的邏輯備份，兩個集合分開讀取，沒有跨集合交易保證。排除登入工作階段、嘗試次數、資料庫服務帳號及瀏覽器資料。索引與驗證規則由初始化指令重建。單份解壓後的資料上限為 64 MiB。
 - BSON 壓縮後以 AES-256-GCM 加密。寫入暫存檔後讀回驗證，才正式命名並保留最近 14 份自動、10 份手動備份。失敗與損壞檔不計入汰換配額。檔名中的數字為 Unix 毫秒時間。可用 `npm run backup:verify` 重驗，頁面的「通過」表示檔案通過解密與內容檢查。還原演練另行執行。
 - 僅管理員可使用 `GET /api/system` 和 `POST /api/system`。頁面不提供還原、刪除、任意路徑存取或金鑰下載。
 
@@ -104,7 +106,7 @@ npm start -- --port 3200
 
 預設資料夾為 `%LOCALAPPDATA%\Hearth`。資料在 `db`，MongoDB 記錄在 `mongo.log`。保護好 `mongo.json`，裡面含資料庫管理與應用程式兩組憑證。應用程式使用限於 hearth 資料庫的 readWrite 身分。此目錄初次建立時只允許目前 Windows 使用者與 SYSTEM 存取。主機帳戶有權讀取所有資料，請保護 Windows 登入。離線備份前先停站、停資料庫，再將整個受限資料夾複製到加密備份儲存裝置。還原時保留相同的權限與憑證，先驗證備份可用。設定頁的 JSON 匯出只含設定資料。
 
-[MongoDB 文件驗證](../scripts/collections.mjs) 和 [索引初始化](../scripts/mongo.mjs) 會在新實例啟動時套用。[API 資料格式](../src/server/schema.ts) 另限制信箱、欄位長度、頭像、時區和偏好值。
+[MongoDB 文件驗證](../scripts/db/collections.mjs) 和 [索引初始化](../scripts/db/provision.mjs) 會在新實例啟動時套用。[API 資料格式](../src/server/db/schema.ts) 另限制信箱、欄位長度、頭像、時區和偏好值。
 
 | 集合 | 主要欄位與用途 | 索引 |
 | --- | --- | --- |
@@ -133,7 +135,7 @@ npm start -- --port 3200
    $env:HEARTH_PUBLIC_IP = Read-Host 'Public IPv4'
    $env:HEARTH_ORIGIN = "https://$env:HEARTH_PUBLIC_IP"
    $caddy = Join-Path $env:LOCALAPPDATA 'Hearth\caddy\caddy.exe'
-   & $caddy validate --config deploy/Caddyfile --adapter caddyfile
+   & $caddy validate --config config/Caddyfile --adapter caddyfile
    npm run db:start
    npm start
    ```
@@ -143,19 +145,19 @@ npm start -- --port 3200
 
    ```powershell
    $env:HEARTH_PUBLIC_IP = Read-Host 'Public IPv4'
-   & "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config deploy/Caddyfile --adapter caddyfile
+   & "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config config/Caddyfile --adapter caddyfile
    ```
 
 5. 用手機行動網路開啟 `https://公網IPv4/login`，確認瀏覽器信任憑證且 IP 相符，再登入。此模式只允許設定的 HTTPS 來源呼叫 API。家中使用同一個 IP 需要路由器支援 NAT loopback。若公網 IP 改變，更新兩個終端的設定並重啟服務，重新確認憑證及書籤。停用對外服務時也要撤掉路由器和防火牆規則。
 
-[公網 Caddyfile](../deploy/Caddyfile) 指定 [Let's Encrypt 的 shortlived IP 憑證](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)，有效 160 小時。讓 Caddy 持續運行、保留資料目錄並監看續期紀錄。[default_sni](https://caddyserver.com/docs/caddyfile/options#default-sni) 讓路由器轉送後、未提供 SNI 的 IP 連線選用公網 IP 憑證。公網設定擋下 /ui，並只轉交網站請求到 127.0.0.1:3000。
+[公網 Caddyfile](../config/Caddyfile) 指定 [Let's Encrypt 的 shortlived IP 憑證](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)，有效 160 小時。讓 Caddy 持續運行、保留資料目錄並監看續期紀錄。[default_sni](https://caddyserver.com/docs/caddyfile/options#default-sni) 讓路由器轉送後、未提供 SNI 的 IP 連線選用公網 IP 憑證。公網設定擋下 /ui，並只轉交網站請求到 127.0.0.1:3000。
 
 ## 本機 HTTPS 整合測試
 
 先完成 `npm run check`，確認測試用的 3101、8443 和 27019 可用。在專案目錄開兩個 PowerShell。第一個只執行本機測試代理，監聽 127.0.0.1:8443，使用內部憑證，不修改系統信任清單。
 
 ```powershell
-& "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config deploy/Caddyfile.local --adapter caddyfile
+& "$env:LOCALAPPDATA\Hearth\caddy\caddy.exe" run --config config/Caddyfile.local --adapter caddyfile
 ```
 
 第二個使用全新的暫存資料夾與本機 MongoDB。[整合測試](../tests/server/backend.mjs) 會自行加上 `integration` 子目錄，因此執行測試時指定上一層路徑。

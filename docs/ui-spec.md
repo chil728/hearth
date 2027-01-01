@@ -1,6 +1,6 @@
 # UI 規格
 
-[Anti-slop UI rules](../anti-slop-ai.md) 決定全站 UI 的優先順序。
+[Anti-slop UI rules](anti-slop-ai.md) 決定全站 UI 的優先順序。
 
 ## 色彩
 
@@ -50,15 +50,17 @@
 
 ## 元件分層
 
-[公開入口](../src/components/ui/index.ts) 維持 `@/components/ui`。庫內用相對路徑直接引用實作，僅使用同層或表中更上方的檔案。層級依賴由 [check-ui.mjs](../scripts/check-ui.mjs) 檢查。
+[公開入口](../src/components/ui/index.ts) 維持 `@/components/ui`。庫內用相對路徑直接引用實作，僅使用同層或表中更上方的檔案。層級依賴由 [ui.mjs](../scripts/check/ui.mjs) 檢查。
 
 | 目錄 | 職責 | 例子 |
 | --- | --- | --- |
 | `foundations` | 共用樣式與工具 | 控制項底層樣式、圖示路徑、時間格式 |
 | `primitives` | 基礎輸入及顯示 | Button、TextField、Switch、SearchField |
-| `components` | 可獨立使用的複合元件 | Dialog、DatePicker、Tabs、DataTable |
+| `composites` | 可獨立使用的複合元件 | Dialog、DatePicker、Tabs、DataTable |
 | `patterns` | 多個頁面共用的操作與版面 | WorkspaceShell、PageStatus、FormActions、ConfirmDialog、ModuleBoard |
 | `workspaces` | 具體功能與資料呈現 | 總覽、行事曆、設定、系統管理、登入 |
+
+[複合元件](../src/components/ui/composites) 依用途分為 `display`、`feedback`、`forms`、`layout`。[工作區](../src/components/ui/workspaces) 的 `account` 放登入、歡迎頁和初始設定，`household` 放總覽與行事曆，`management` 放偏好、設定和系統管理，`catalog` 放展示頁專用範例。
 
 ## 元件與互動
 
@@ -110,7 +112,7 @@
 2. 執行 `npm run check`。Stylelint 會檢查元件 CSS 中的直接色碼與部分常用尺寸，新增樣式優先重用 [tokens.css](../src/app/tokens.css)。
 3. 執行 `npm run test:ui`。Playwright 從剛完成的建置啟動 127.0.0.1 的 3177 埠，測試後自動關閉。也可將 `UI_BASE_URL` 指向已啟動的本機測試站。測試使用登入頁和 `/ui` 的範例資料，不需要正式帳號。
 4. [瀏覽器測試](../tests/ui/site.spec.ts) 使用桌機淺色與手機深色，並檢查平板側欄、鍵盤焦點、表單和刪除流程。axe 掃描涵蓋登入頁及九個展示分類。螢幕閱讀器朗讀與觸控手感仍需人工驗收。
-5. 在相同作業系統與瀏覽器版本比對截圖。先檢視 `test-results/` 的差異，確認預期變更後才使用 `npm run test:ui -- --update-snapshots` 並一併保存基準圖。
+5. 在相同作業系統與瀏覽器版本比對截圖。先檢視系統暫存目錄中 `hearth-playwright-3177/` 的差異，確認預期變更後才使用 `npm run test:ui -- --update-snapshots` 更新[基準圖](../tests/ui/baselines)。完成後清除本次測試輸出。
 
 ### 登入後的回歸測試
 

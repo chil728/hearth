@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { readTheme } from "@/features/workspace/appearance";
 import { redirect } from "next/navigation";
-import { accountSession } from "@/server/auth";
+import { accountSession } from "@/server/auth/session";
 import { SetupFlow } from "./setup-flow";
 
 export const metadata = { title: "帳號設定 | Hearth" };

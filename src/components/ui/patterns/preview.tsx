@@ -2,8 +2,8 @@
 
 import { type ReactNode, useState } from "react";
 import { Button, IconButton } from "../primitives/base";
-import { Dialog, useToast } from "../components/feedback";
-import { Stack } from "../components/layout";
+import { Dialog, useToast } from "../composites/feedback/feedback";
+import { Stack } from "../composites/layout/layout";
 import styles from "./preview.module.css";
 
 export function Preview({

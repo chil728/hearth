@@ -1,6 +1,6 @@
 "use client";
 
-import { Loading } from "../components/feedback";
+import { Loading } from "../composites/feedback/feedback";
 import { Button, Icon } from "../primitives/base";
 import { HearthLandscape } from "../primitives/hearth-landscape";
 import styles from "./page-status.module.css";

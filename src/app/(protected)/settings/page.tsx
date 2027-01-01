@@ -1,4 +1,4 @@
-import { requireLogin } from "@/server/auth";
+import { requireLogin } from "@/server/auth/session";
 import type { Metadata } from "next";
 import { SettingsView } from "./settings-view";
 

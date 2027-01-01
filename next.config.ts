@@ -1,5 +1,7 @@
 import { hostname, networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants";
+import { loadSiteEnv } from "./src/server/config.mjs";
 
 const localIPv4s = Object.values(networkInterfaces())
   .flat()
@@ -14,4 +16,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: Array.from(new Set(["127.0.0.1", host, `${host}.local`, ...localIPv4s])),
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_SERVER || phase === PHASE_DEVELOPMENT_SERVER) loadSiteEnv();
+  return nextConfig;
+}

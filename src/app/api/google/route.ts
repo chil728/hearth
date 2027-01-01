@@ -2,8 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { accountSession, allowedHost, api, ApiError, body, issueSession } from "@/server/auth";
-import { database } from "@/server/db";
+import { allowedHost, api, ApiError, body } from "@/server/http";
+import { accountSession, issueSession } from "@/server/auth/session";
+import { database } from "@/server/db/database";
 
 const origin = process.env.HEARTH_ORIGIN;
 const options = { httpOnly: true, secure: !!origin, sameSite: "lax", path: "/" } as const;

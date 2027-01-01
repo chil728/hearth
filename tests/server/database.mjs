@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { client, isAtlasClient, localPath } from "../../src/server/local.mjs";
+import { loadSiteEnv, localPath } from "../../src/server/config.mjs";
+import { client, isAtlasClient } from "../../src/server/db/mongo.mjs";
 
 // Parse configuration in a private fixture. Never connect to a database in these checks.
 const dir = mkdtempSync(join(tmpdir(), "hearth-database-"));
@@ -21,6 +22,15 @@ const checkLocal = async () => {
 };
 
 try {
+  delete process.env.GOOGLE_CLIENT_ID;
+  process.env.SMTP_PORT = "587";
+  loadSiteEnv();
+  assert.equal(process.env.GOOGLE_CLIENT_ID, undefined);
+  write("site.env", "GOOGLE_CLIENT_ID=fixture\nSMTP_PORT=465\nHEARTH_DATA_DIR=other\n");
+  loadSiteEnv();
+  assert.equal(process.env.GOOGLE_CLIENT_ID, "fixture");
+  assert.equal(process.env.SMTP_PORT, "587");
+  assert.equal(process.env.HEARTH_DATA_DIR, dir);
   process.env.MONGODB_URI = standard;
   write("mongo.json", JSON.stringify({ app: "fixture" }));
   await checkLocal();
@@ -52,9 +62,9 @@ try {
   await checkLocal();
   unlinkSync(localPath("database.json"));
   assert.throws(client, { code: "ENOENT" });
-  console.log("Atlas routing, TLS, failure cases and local isolation passed.");
+  console.log("Site settings, Atlas routing, TLS, failure cases and local isolation passed.");
 } finally {
-  for (const file of ["database.json", "atlas.env", "mongo.json"]) {
+  for (const file of ["site.env", "database.json", "atlas.env", "mongo.json"]) {
     try {
       unlinkSync(join(dir, file));
     } catch (error) {

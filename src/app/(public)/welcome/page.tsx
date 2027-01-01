@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { identity } from "@/server/auth";
+import { identity } from "@/server/auth/session";
 import { readTheme } from "@/features/workspace/appearance";
 import { navigation } from "@/features/workspace/navigation";
 import { Welcome } from "./welcome";

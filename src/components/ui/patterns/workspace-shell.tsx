@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { InsetShell, InsetSidebarTrigger, type InsetShellProps } from "./inset-shell";
-import { Navbar } from "../components/navbar";
+import { Navbar } from "../composites/layout/navbar";
 
 export function WorkspaceShell({
   title, subtitle, actions, search, surface, ...props

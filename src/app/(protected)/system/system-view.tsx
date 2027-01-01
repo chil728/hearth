@@ -12,7 +12,7 @@ import {
   Stack,
   SystemOverview,
 } from "@/components/ui";
-import type { SystemSnapshot } from "@/server/system";
+import type { SystemSnapshot } from "@/server/services/system";
 import { navigation } from "@/features/workspace/navigation";
 import { useWorkspace } from "@/features/workspace/use-workspace";
 

@@ -2,9 +2,9 @@
 
 import { type ReactNode, useId, useState } from "react";
 import { IconButton } from "../primitives/base";
-import { Drawer } from "../components/feedback";
-import { SiteHeader, Sidebar, type SidebarItem } from "../components/layout";
-import styles from "../components/layout.module.css";
+import { Drawer } from "../composites/feedback/feedback";
+import { SiteHeader, Sidebar, type SidebarItem } from "../composites/layout/layout";
+import styles from "../composites/layout/layout.module.css";
 
 export function AppShell({
   title,

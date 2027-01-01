@@ -10,14 +10,14 @@ import {
   type MiniChartVariant,
   Sparkline,
   StackedAreaChart,
-} from "../components/charts";
-import { DataTable, Progress, type TableVariant } from "../components/data";
-import { Alert, Dialog, EmptyState } from "../components/feedback";
+} from "../composites/display/charts";
+import { DataTable, Progress, type TableVariant } from "../composites/display/data";
+import { Alert, Dialog, EmptyState } from "../composites/feedback/feedback";
 import { Checkbox, Form, SegmentedControl, TextField } from "../primitives/fields";
-import { ColorPicker } from "../components/inputs";
-import { Card, CardDateBadge, Stack } from "../components/layout";
-import { Disclosure } from "../components/navigation";
-import { Calendar, DatePicker, DropdownMenu, TimePicker } from "../components/pickers";
+import { ColorPicker } from "../composites/forms/inputs";
+import { Card, CardDateBadge, Stack } from "../composites/layout/layout";
+import { Disclosure } from "../composites/layout/navigation";
+import { Calendar, DatePicker, DropdownMenu, TimePicker } from "../composites/forms/pickers";
 import { SearchField } from "../primitives/search";
 import styles from "./blocks.module.css";
 

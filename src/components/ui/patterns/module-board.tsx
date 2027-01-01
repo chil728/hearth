@@ -19,8 +19,8 @@ import {
 } from "@/domain/boards";
 import { FormActions } from "./actions";
 import { Button, Icon, IconButton } from "../primitives/base";
-import { DropdownMenu } from "../components/pickers";
-import { ResizeHandle } from "../components/resize";
+import { DropdownMenu } from "../composites/forms/pickers";
+import { ResizeHandle } from "../composites/layout/resize";
 import styles from "./module-board.module.css";
 
 const positions = { top: "頂部通欄", left: "左欄", right: "右欄", bottom: "底部通欄" };

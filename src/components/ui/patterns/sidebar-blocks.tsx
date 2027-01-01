@@ -2,13 +2,13 @@
 
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from "react";
 import { Avatar, Badge, Button, Icon, type IconName, IconButton, Text } from "../primitives/base";
-import { Progress } from "../components/data";
-import { Alert } from "../components/feedback";
+import { Progress } from "../composites/display/data";
+import { Alert } from "../composites/feedback/feedback";
 import { Checkbox, Form, SegmentedControl, Switch, TextField } from "../primitives/fields";
-import { Slider } from "../components/inputs";
-import { Card, Stack } from "../components/layout";
-import { Tabs } from "../components/navigation";
-import { Select } from "../components/pickers";
+import { Slider } from "../composites/forms/inputs";
+import { Card, Stack } from "../composites/layout/layout";
+import { Tabs } from "../composites/layout/navigation";
+import { Select } from "../composites/forms/pickers";
 import styles from "./sidebar-blocks.module.css";
 
 type NavSection = {

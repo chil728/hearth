@@ -1,4 +1,4 @@
-import { requireLogin } from "@/server/auth";
+import { requireLogin } from "@/server/auth/session";
 import { parseDate } from "@internationalized/date";
 import type { Metadata } from "next";
 import { CalendarView } from "./calendar-view";

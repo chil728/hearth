@@ -9,10 +9,10 @@ import {
   type SettingsAccountingPrefs,
 } from "@/components/ui";
 import { initialSettingsAccountingPrefs, initialSettingsCalendarPrefs } from "@/features/workspace/defaults";
-import type { Snapshot } from "@/server/workspace";
+import type { Snapshot } from "@/server/services/workspace";
 import { accountingSchema, calendarSchema, type PreferencePatch } from "@/domain/preferences";
 import { rememberAppearance } from "@/features/workspace/appearance";
-import type { Mutation } from "@/server/schema";
+import type { Mutation } from "@/server/db/schema";
 
 async function request(path: "workspace" | "session", options?: RequestInit) {
   const response = await fetch(`/api/${path}`, { cache: "no-store", ...options });

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Button, type Size, Text } from "../primitives/base";
-import { Dialog } from "../components/feedback";
-import { Stack } from "../components/layout";
+import { Dialog } from "../composites/feedback/feedback";
+import { Stack } from "../composites/layout/layout";
 import styles from "./actions.module.css";
 
 type ActionProps = {

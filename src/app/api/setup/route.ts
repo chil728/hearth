@@ -2,9 +2,10 @@ import { MongoServerError } from "mongodb";
 import { z } from "zod";
 import { details, passwordSchema } from "@/domain/account-fields";
 import { preferences } from "@/domain/preferences";
-import { accountSession, api, ApiError, body, issueSession, throttle } from "@/server/auth";
-import { database } from "@/server/db";
-import { hashPassword, matches } from "@/server/password.mjs";
+import { api, ApiError, body } from "@/server/http";
+import { accountSession, issueSession, throttle } from "@/server/auth/session";
+import { database } from "@/server/db/database";
+import { hashPassword, matches } from "@/server/auth/password.mjs";
 
 const passwordPayload = z.strictObject({
   type: z.literal("password"),

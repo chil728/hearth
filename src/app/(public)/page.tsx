@@ -1,4 +1,4 @@
-import { identity } from "@/server/auth";
+import { identity } from "@/server/auth/session";
 import { cookies } from "next/headers";
 import { readTheme } from "@/features/workspace/appearance";
 import { Welcome } from "./welcome/welcome";

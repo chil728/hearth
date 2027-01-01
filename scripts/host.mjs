@@ -4,8 +4,9 @@ import { existsSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { client, isAtlasClient, localPath } from "../src/server/local.mjs";
-import { createBackup, recoverLock, writeState, dailySlot } from "../src/server/backups.mjs";
+import { localPath } from "../src/server/config.mjs";
+import { client, isAtlasClient } from "../src/server/db/mongo.mjs";
+import { createBackup, recoverLock, writeState, dailySlot } from "../src/server/services/backups.mjs";
 
 const mode = process.argv[2];
 if (!["boot", "login", "manual"].includes(mode)) throw new Error("Expected a startup mode");

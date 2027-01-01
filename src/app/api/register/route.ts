@@ -2,10 +2,11 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 import { createTransport } from "nodemailer";
 import { z } from "zod";
 import { accountEmail as email } from "@/domain/account-fields";
-import { api, ApiError, body, throttle } from "@/server/auth";
-import { database } from "@/server/db";
-import { password } from "@/server/schema";
-import { hashPassword } from "@/server/password.mjs";
+import { api, ApiError, body } from "@/server/http";
+import { throttle } from "@/server/auth/session";
+import { database } from "@/server/db/database";
+import { password } from "@/server/db/schema";
+import { hashPassword } from "@/server/auth/password.mjs";
 
 const registration = z.union([
   z.strictObject({ email }),

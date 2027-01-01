@@ -120,7 +120,7 @@ The sign-in screen pairs the interactive `HearthLandscape` illustration with pas
 
 ## Design System
 
-Visual decisions follow [anti-slop-ai.md](anti-slop-ai.md), the [UI specification](docs/ui-spec.md), and semantic tokens in [tokens.css](src/app/tokens.css). Hierarchy relies on spacing, alignment, and flat neutral surfaces instead of decorative gradients, nested borders, or extra chrome.
+Visual decisions follow [anti-slop-ai.md](docs/anti-slop-ai.md), the [UI specification](docs/ui-spec.md), and semantic tokens in [tokens.css](src/app/tokens.css). Hierarchy relies on spacing, alignment, and flat neutral surfaces instead of decorative gradients, nested borders, or extra chrome.
 
 | Aspect | Specification |
 | --- | --- |
@@ -133,10 +133,10 @@ Visual decisions follow [anti-slop-ai.md](anti-slop-ai.md), the [UI specificatio
 
 ### Five-Layer Component Architecture
 
-Pages must import UI solely from the public entry point [`@/components/ui`](src/components/ui/index.ts). During `npm run lint`, [`scripts/check-ui.mjs`](scripts/check-ui.mjs) enforces layer direction and blocks raw JSX or ad-hoc style overrides outside the library.
+Pages must import UI solely from the public entry point [`@/components/ui`](src/components/ui/index.ts). During `npm run lint`, [`scripts/check/ui.mjs`](scripts/check/ui.mjs) enforces layer direction and blocks raw JSX or ad-hoc style overrides outside the library.
 
 ```text
-foundations  ->  primitives  ->  components  ->  patterns  ->  workspaces
+foundations  ->  primitives  ->  composites  ->  patterns  ->  workspaces
 tokens/helpers   basic inputs    standalone UI   shared flows  full screens
 ```
 
@@ -171,7 +171,7 @@ flowchart LR
   Mongo --> Backup
 ```
 
-> Public HTTPS exposure is optional and disabled by default. A reverse-proxy template is provided in [deploy/Caddyfile](deploy/Caddyfile); see the [self-hosting guide](docs/self-hosting.md#日後以公網-ipv4-存取) for setup steps.
+> Public HTTPS exposure is optional and disabled by default. A reverse-proxy template is provided in [config/Caddyfile](config/Caddyfile); see the [self-hosting guide](docs/self-hosting.md#日後以公網-ipv4-存取) for setup steps.
 
 ## Routes
 
@@ -199,7 +199,7 @@ flowchart LR
 | Charts and Dates | Recharts `3.11.3`, `@internationalized/date` `3.12.4` |
 | Typography and Icons | `@fontsource-variable/noto-sans-tc` `5.3.2`, Google Material Symbols Rounded |
 | Backend and Validation | Next.js Route Handlers, MongoDB Node.js Driver `7.10.1`, Zod `4.6.7`, `google-auth-library` `11.4.1`, `nodemailer` `11.4.1` |
-| Quality and Testing | Biome `2.6.11`, Stylelint `17.16.0`, Playwright `1.66.1`, `@axe-core/playwright` `4.14.1`, [check-ui.mjs](scripts/check-ui.mjs) |
+| Quality and Testing | Biome `2.6.11`, Stylelint `17.16.0`, Playwright `1.66.1`, `@axe-core/playwright` `4.14.1`, [ui.mjs](scripts/check/ui.mjs) |
 | Runtime | Node.js 22+, npm, MongoDB Community Server (native local execution, no Docker) |
 
 ## Project Structure
@@ -208,12 +208,16 @@ Start with the [architecture guide](docs/architecture.md) for ownership, depende
 
 ```text
 .
-├── deploy/                 # Caddy templates for local and public HTTPS
-├── docs/                   # Architecture, UI specification and self-hosting
+├── config/                 # Caddy, Playwright, Stylelint and blank site.env.example
+├── docs/                   # Agent rules, UI, architecture and self-hosting
 │   ├── assets/             # README artwork
-│   └── licenses/           # Third-party license notices
+│   ├── licenses/           # Third-party license notices
+│   └── skills/             # Project skills and bundled references
 ├── public/ui/              # Avatars, onboarding artwork and the catalog cover image
-├── scripts/                # Local operations, database setup and static checks
+├── scripts/                # Windows task installer and host entry point
+│   ├── backup/             # Backup, verification and restore
+│   ├── check/              # Workspace and UI checks
+│   └── db/                 # MongoDB setup, schema and account provisioning
 ├── src/
 │   ├── app/                # Next.js routes, layouts, error/403/404 pages and global tokens
 │   │   ├── (public)/       # Home, welcome, login, registration and public loading boundary
@@ -222,22 +226,24 @@ Start with the [architecture guide](docs/architecture.md) for ownership, depende
 │   │   ├── api/            # HTTP route handlers
 │   │   └── ui/fixtures/    # Example data for the UI catalog
 │   ├── components/ui/      # Five UI layers exposed through index.ts
-│   ├── domain/             # Validation rules, board definitions and preferences
+│   ├── domain/             # Validation, preferences, calendar, boards and ledger calculations
 │   ├── features/           # Auth actions, overview and shared workspace logic
-│   └── server/             # Authentication, database, system and backups
+│   └── server/             # HTTP, configuration, auth, database and services
 ├── tests/
+│   ├── domain/             # Calendar and ledger rules
 │   ├── server/             # API integration and isolated backup checks
 │   └── ui/                 # Playwright, status code, accessibility and screenshot tests
-├── .env.example            # Optional service settings
-├── AGENTS.md               # Collaboration conventions
-└── anti-slop-ai.md         # Site-wide UI rules
+├── .agents/skills          → docs/skills
+└── AGENTS.md               → docs/AGENTS.md
 ```
 
 ## Quick Start
 
 > The `Hearth Local Host` task starts the app at boot and runs encrypted backups daily at 03:00. It starts a local MongoDB process only in local mode. See the [maintenance and restore procedure](docs/self-hosting.md#windows-開機與維護) before modifying builds or sharing ports.
 
-On a clean Windows machine, ensure Node.js 22+, npm, PowerShell, and `mongod.exe` (on `PATH`) are available. To enable Google sign-in or email OTP registration, copy [.env.example](.env.example) to `.env.local` and fill in your credentials; leaving them blank keeps password login and admin-created accounts working.
+On a clean Windows machine, install Node.js 22+, npm and PowerShell. Local database mode also requires `mongod.exe` on `PATH`. For automatic agent discovery, enable Windows Developer Mode and clone with `git -c core.symlinks=true clone` so Git creates both links.
+
+For Google sign-in or email OTP registration, fill in [the site template](config/site.env.example) and save it as `site.env` in the private Hearth data directory, outside the repository. The default on Windows is `%LOCALAPPDATA%\Hearth`. Set `HEARTH_DATA_DIR` to select a different directory. Password login and administrator-created accounts work without this file.
 
 ```powershell
 npm ci
@@ -257,11 +263,12 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 | `npm run db:schema` | Apply MongoDB schema validation rules and indexes |
 | `npm run admin -- <email>` | Provision an admin account and print the initial password file path (pass `--reset` to reset) |
 | `npm run host:install` | Register the Windows boot supervisor task (requires Administrator PowerShell) |
+| `npm run backup:setup -- -Destination <folder>` | Configure a new protected backup directory |
 | `npm run backup` | Create and verify a manual encrypted backup archive |
 | `npm run backup:verify` | Re-verify existing backup archives |
 | `npm run backup:restore -- <file> <key>` | Restore an archive into a fresh, empty database |
 | `npm run dev` | Start the Next.js development server |
-| `npm run lint` | Run Biome, UI boundary checks (`check-ui.mjs`), and Stylelint |
+| `npm run lint` | Check files, documentation links, UI and server dependencies, code and styles |
 | `npm run typecheck` | Generate Next.js route types and run `tsc --noEmit` |
 | `npm run build` | Build the production bundle |
 | `npm run check` | Run `lint`, `typecheck`, and `build` in sequence |
@@ -275,9 +282,10 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 - [Architecture Guide](docs/architecture.md): layer ownership, dependency rules, request flow, and HTTP status handling
 - [Self-Hosting and Maintenance Guide](docs/self-hosting.md): installation, Google OAuth and SMTP setup, Windows supervision, backup and restore, and Caddy HTTPS
 - [UI Specification](docs/ui-spec.md): color tokens, type scale, component layering, board editing, loading/empty/error states, and acceptance criteria
+- [UI refactoring plan](docs/ui-refactor-plan.md) describes proposed changes and acceptance tests.
 - [Authenticated UI tests](docs/ui-spec.md#登入後的回歸測試) cover edits and retries in an isolated workspace.
-- [anti-slop-ai.md](anti-slop-ai.md): top-level UI design rules
-- [AGENTS.md](AGENTS.md): repository conventions and component boundary rules
+- [anti-slop-ai.md](docs/anti-slop-ai.md): top-level UI design rules
+- [AGENTS.md](docs/AGENTS.md): repository conventions and component boundary rules
 - [src/app/tokens.css](src/app/tokens.css): light and dark semantic color tokens
 
 ## License
@@ -289,5 +297,5 @@ Bundled and third-party resources retain their respective licenses:
 - [Google Material Symbols Rounded](docs/licenses/material-symbols-LICENSE.txt) (Apache 2.0)
 - [shadcn/ui](docs/licenses/shadcn-ui-LICENSE.txt) (MIT)
 - Sample avatars: [Open Peeps](https://www.dicebear.com/styles/open-peeps/) by Pablo Stanley (CC0)
-- [unslop](.agents/skills/unslop/SKILL.md): derived from [heydamir/unslop](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop) (CC BY 4.0)
-- [frontend-design](.agents/skills/frontend-design/SKILL.md): derived from [anthropics/skills](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design), see [LICENSE.txt](.agents/skills/frontend-design/LICENSE.txt)
+- [unslop](docs/skills/unslop/SKILL.md): derived from [heydamir/unslop](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop) (CC BY 4.0)
+- [frontend-design](docs/skills/frontend-design/SKILL.md): derived from [anthropics/skills](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design), see [LICENSE.txt](docs/skills/frontend-design/LICENSE.txt)

@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { once } from "node:events";
-import { client, dataDir, isAtlasClient } from "../../src/server/local.mjs";
+import { dataDir } from "../../src/server/config.mjs";
+import { client, isAtlasClient } from "../../src/server/db/mongo.mjs";
 
 // Only use the separate integration instance, never the household's database.
 const dir = join(dataDir(), "integration");

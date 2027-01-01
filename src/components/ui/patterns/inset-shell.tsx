@@ -1,6 +1,6 @@
 "use client";
 
-import { usePanelWidth } from "../components/resize";
+import { usePanelWidth } from "../composites/layout/resize";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,11 +23,11 @@ import {
 } from "react-aria-components";
 import { AriaIconButton } from "../primitives/aria-button";
 import { Avatar, BrandMark, Icon, type IconName, IconButton } from "../primitives/base";
-import { Drawer } from "../components/feedback";
-import { NotificationList, type NotificationItem } from "../components/notifications";
+import { Drawer } from "../composites/feedback/feedback";
+import { NotificationList, type NotificationItem } from "../composites/feedback/notifications";
 import { SegmentedControl } from "../primitives/fields";
-import { Sidebar, type SidebarItem } from "../components/layout";
-import pickers from "../components/pickers.module.css";
+import { Sidebar, type SidebarItem } from "../composites/layout/layout";
+import pickers from "../composites/forms/pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
 import { type Theme, ThemeSwitch } from "../primitives/theme";
 import { Tooltip } from "../primitives/tooltip";

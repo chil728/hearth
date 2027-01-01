@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Text } from "../primitives/base";
 import { TextField } from "../primitives/fields";
-import { Stack } from "../components/layout";
+import { Stack } from "../composites/layout/layout";
 import styles from "./guide.module.css";
 
 const swatches = [

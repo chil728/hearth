@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { forbidden, redirect } from "next/navigation";
-import { identity } from "@/server/auth";
+import { identity } from "@/server/auth/session";
 import { SystemView } from "./system-view";
 
 export const metadata: Metadata = { title: "系統管理 | Hearth" };

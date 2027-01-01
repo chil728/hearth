@@ -27,8 +27,17 @@
 # Environment variables & local secrets
 .env
 .env.*
-!.env.example
-client_secret*.json
+*.env
+*.env.*
+!/config/site.env.example
+*client_secret*.json
+*credentials*.json
+mongo.json
+database.json
+backup.json
+first-login-*.txt
+*.key
+*.hearth
 *.pem
 
 # Logs
