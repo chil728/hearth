@@ -82,12 +82,6 @@
   overflow-wrap: anywhere;
 }
 
-.list li[data-done="true"] label {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--color-control-border);
-}
-
 .list li:where(:hover) {
   background: var(--color-surface-subtle);
 }
@@ -117,11 +111,6 @@
 
 .memberRow:hover {
   background: var(--color-surface-subtle);
-}
-
-.memberRow button {
-  min-width: 104px;
-  justify-content: space-between;
 }
 
 .memberIdentity {

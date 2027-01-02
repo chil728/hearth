@@ -1107,12 +1107,10 @@ export function DashboardBlock({
               }}
             />
             <div className={styles.drawerDanger}>
-              <Text small muted>
-                不需要這筆行程時可直接移除
-              </Text>
               <Button
                 size="sm"
-                variant="danger"
+                variant="secondary"
+                tone="danger"
                 icon="delete-outline"
                 onClick={() => {
                   const removed = editingEvent.title;

@@ -1,6 +1,6 @@
 import { accountEmail as email, genders, passwordSchema, username, type details } from "@/domain/account-fields";
 import { z } from "zod";
-import { preferences } from "@/domain/preferences";
+import { accountingSchema, calendarSchema, preferences } from "@/domain/preferences";
 
 const name = z.string().trim().min(1).max(100);
 export const password = passwordSchema;
@@ -80,7 +80,14 @@ export const mutation = z.discriminatedUnion("type", [
     details: z.strictObject({ age: z.int().min(1).max(120), gender: z.enum(genders) }).optional(),
     preferences: preferences.optional(),
   }),
-  z.strictObject({ type: z.literal("preferences"), preferences }),
+  z.strictObject({
+    type: z.literal("preferences"),
+    preferences,
+    expected: z.strictObject({
+      calendar: calendarSchema.nullable().optional(),
+      accounting: accountingSchema.nullable().optional(),
+    }).optional(),
+  }),
   z.strictObject({ type: z.literal("home"), version, home }),
   z.strictObject({ type: z.literal("review"), id: z.uuid(), approve: z.boolean() }),
   z.strictObject({ type: z.literal("addMember"), email, name, password }),

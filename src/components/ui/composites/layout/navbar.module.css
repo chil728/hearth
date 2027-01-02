@@ -104,7 +104,7 @@ h1.title {
 }
 
 .subtitle {
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-normal);
   line-height: 1.4;
   color: var(--color-text-muted);
@@ -168,7 +168,7 @@ h1.title {
 }
 
 .navBadge {
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;

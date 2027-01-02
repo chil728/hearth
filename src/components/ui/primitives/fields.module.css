@@ -99,6 +99,12 @@
   gap: 0;
 }
 
+:where(.choice[data-task]:has(:checked)) .choiceLabel {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-control-border);
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -195,32 +201,29 @@
 
 /* Tactile draggable Switch (borderless exact-integer centering on all 4 sides) */
 .toggleWrap {
-  --track-pad: 3px;
-  --track-w: 40px;
-  --track-h: 22px;
-  --thumb-size: 16px;
-  --thumb-travel: 18px;
+  --track-pad: var(--switch-inset);
+  --track-w: var(--switch-width);
+  --track-h: var(--switch-height);
+  --thumb-size: calc(var(--track-h) - 2 * var(--track-pad));
+  --thumb-travel: calc(var(--track-w) - var(--track-h));
   position: relative;
   display: inline-block;
   flex: none;
   width: var(--track-w);
   height: var(--track-h);
   border-radius: var(--radius-round);
-  background: var(--track-bg);
-  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--track-shadow);
+  background: var(--color-switch-off);
   touch-action: pan-y;
 }
 
 .choice[data-size="lg"] .toggleWrap {
-  --track-w: 44px;
-  --track-h: 24px;
-  --thumb-size: 18px;
-  --thumb-travel: 20px;
+  --track-w: var(--switch-width-lg);
+  --track-h: var(--switch-height-lg);
 }
 
 .toggleWrap[data-checked] {
   background: var(--color-action);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: inset 0 0 0 1px var(--color-action-edge);
 }
 
 .toggleWrap[data-disabled] {
@@ -250,8 +253,7 @@
   width: var(--thumb-size);
   height: var(--thumb-size);
   border-radius: var(--radius-round);
-  background: var(--color-light-control);
-  box-shadow: var(--shadow-thumb);
+  background: var(--color-switch-thumb);
   transform: translate3d(calc(var(--switch-progress, 0) * var(--thumb-travel)), 0, 0);
   transform-origin: center;
 }
@@ -273,11 +275,9 @@
   isolation: isolate;
   position: relative;
   max-width: 100%;
-  --inset: 2px;
+  --inset: var(--segment-inset);
   padding: var(--inset);
-  background: var(--track-bg);
-  border: 1px solid var(--track-border);
-  box-shadow: var(--track-shadow);
+  background: var(--color-segment-track);
   border-radius: var(--radius-round);
   font-size: var(--control-font);
   line-height: var(--leading-control);
@@ -294,8 +294,7 @@
   width: calc((100% - 2 * var(--inset)) / var(--count));
   transform: translate3d(calc(var(--selected, 0) * 100%), 0, 0);
   border-radius: var(--radius-round);
-  background: var(--color-popup);
-  box-shadow: var(--button-surface-shadow), 0 0 0 1px var(--color-line);
+  background: var(--color-segment-selected);
 }
 
 .segments[data-dragging] .segmentThumb {
@@ -310,7 +309,7 @@
   justify-content: center;
   gap: 6px;
   min-width: max(36px, calc(var(--control-height) + 2px));
-  height: calc(var(--control-height) - 2 * var(--inset) - 2px);
+  min-height: calc(var(--control-height) - 2 * var(--inset));
   padding: 0 var(--space-3);
   border-radius: var(--radius-round);
   cursor: pointer;
@@ -351,6 +350,13 @@
 }
 
 @media (pointer: coarse) {
+  .choice:has(.toggleWrap) {
+    min-height: var(--touch-size);
+    min-width: var(--touch-size);
+  }
+  .segments label:not([data-icon]) {
+    min-width: min(var(--touch-size), 100%);
+  }
   .segments label::before {
     content: "";
     position: absolute;
@@ -360,17 +366,17 @@
 }
 
 .segments label[data-active] {
-  color: var(--color-text);
+  color: var(--color-segment-text);
   font-weight: var(--weight-emphasis);
 }
 
 .segments label[data-active] svg {
-  color: var(--color-text);
+  color: inherit;
 }
 
 .segments label:has(:focus-visible) {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-gap);
 }
 
 .segments[data-full="true"] {
@@ -380,7 +386,10 @@
 
 .segments[data-full="true"] label {
   min-width: 0;
-  padding-inline: 6px;
+  padding-inline: var(--space-1);
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -436,6 +445,9 @@
   .choice input:not(.toggleInput):checked {
     background: Highlight;
   }
+  .toggleWrap {
+    border: 1px solid ButtonText;
+  }
   .toggleThumb {
     background: CanvasText;
   }
@@ -453,7 +465,7 @@
 }
 
 .field[data-layout="inline"] > label {
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   line-height: 1.4;

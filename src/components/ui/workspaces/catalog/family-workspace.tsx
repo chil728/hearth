@@ -663,15 +663,12 @@ export function FamilyWorkspace({
                         addQuickTask();
                       }}
                     >
-                      <div className={styles.hiddenLabel}>
                         <TextField
                           label="新增物品"
                           size="sm"
-                          placeholder="新增物品"
                           value={draftTask}
                           onChange={(event) => setDraftTask(event.target.value)}
                         />
-                      </div>
                       <Button type="submit" size="sm" icon="add" disabled={!draftTask.trim()}>
                         加入
                       </Button>
@@ -742,94 +739,61 @@ export function FamilyWorkspace({
                 setSettingsSaved(true);
               }}
             >
-              <div className={styles.settingsList}>
-                <div className={styles.settingsRow}>
-                  <span className={styles.settingsLabel}>空間名稱</span>
-                  <div className={styles.settingsControl}>
-                    <TextField
-                      label="空間名稱"
-                      size="sm"
-                      value={spaceName}
-                      onChange={(event) => {
-                        setSpaceName(event.target.value);
-                        setSettingsSaved(false);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.settingsRow}>
-                  <span className={styles.settingsLabel}>每週起始日</span>
-                  <div className={styles.settingsEnd}>
-                    <SegmentedControl
-                      label="每週起始日"
-                      size="sm"
-                      value={weekStart}
-                      onChange={(next) => {
-                        setWeekStart(next);
-                        setSettingsSaved(false);
-                      }}
-                      options={[
-                        { value: "sun", label: "週日" },
-                        { value: "mon", label: "週一" },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.settingsRow}>
-                  <span className={styles.settingsLabel}>預設提醒</span>
-                  <div className={styles.settingsControl}>
-                    <Select
-                      label="預設提醒"
-                      size="sm"
-                      value={reminder}
-                      onChange={(val) => {
-                        if (val) setReminder(val);
-                        setSettingsSaved(false);
-                      }}
-                      options={[
-                        { value: "15", label: "提前 15 分鐘" },
-                        { value: "30", label: "提前 30 分鐘" },
-                        { value: "60", label: "提前 1 小時" },
-                        { value: "off", label: "不提醒" },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.settingsRow}>
-                  <span className={styles.settingsLabel}>行程異動通知</span>
-                  <div className={styles.settingsEnd}>
-                    <Switch
-                      size="sm"
-                      label="行程異動通知"
-                      hideLabel
-                      checked={notifyPush}
-                      onChange={(event) => {
-                        setNotifyPush(event.target.checked);
-                        setSettingsSaved(false);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.settingsRow}>
-                  <span className={styles.settingsLabel}>每週摘要</span>
-                  <div className={styles.settingsEnd}>
-                    <Switch
-                      size="sm"
-                      label="每週摘要"
-                      hideLabel
-                      checked={notifyDigest}
-                      onChange={(event) => {
-                        setNotifyDigest(event.target.checked);
-                        setSettingsSaved(false);
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <Stack fullWidth>
+                <TextField
+                  label="空間名稱"
+                  value={spaceName}
+                  onChange={(event) => {
+                    setSpaceName(event.target.value);
+                    setSettingsSaved(false);
+                  }}
+                />
+                <Stack gap={8}>
+                  <Text small>每週起始日</Text>
+                  <SegmentedControl
+                    label="每週起始日"
+                    value={weekStart}
+                    onChange={(next) => {
+                      setWeekStart(next);
+                      setSettingsSaved(false);
+                    }}
+                    options={[
+                      { value: "sun", label: "週日" },
+                      { value: "mon", label: "週一" },
+                    ]}
+                  />
+                </Stack>
+                <Select
+                  label="預設提醒"
+                  value={reminder}
+                  onChange={(val) => {
+                    if (val) setReminder(val);
+                    setSettingsSaved(false);
+                  }}
+                  options={[
+                    { value: "15", label: "提前 15 分鐘" },
+                    { value: "30", label: "提前 30 分鐘" },
+                    { value: "60", label: "提前 1 小時" },
+                    { value: "off", label: "不提醒" },
+                  ]}
+                />
+                <Switch
+                  label="行程異動通知"
+                  checked={notifyPush}
+                  onChange={(event) => {
+                    setNotifyPush(event.target.checked);
+                    setSettingsSaved(false);
+                  }}
+                />
+                <Switch
+                  label="每週摘要"
+                  checked={notifyDigest}
+                  onChange={(event) => {
+                    setNotifyDigest(event.target.checked);
+                    setSettingsSaved(false);
+                  }}
+                />
+              </Stack>
 
               <div className={styles.settingsFoot}>
                 {settingsSaved && <Alert tone="success">已儲存</Alert>}

@@ -28,21 +28,24 @@ const sizes = [
 
 export function Catalog({
   category,
+  target,
   initialSize,
   initialTheme,
 }: {
   category?: string;
+  target?: string;
   initialSize: Size;
   initialTheme: Theme;
 }) {
   const [size, setSize] = useState<Size>(initialSize);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [sampleTheme, setSampleTheme] = useState<Theme>(initialTheme);
   const searchField = useRef<{ focus: () => void }>(null);
   const [search, setSearch] = useState("");
   const { notify, toast } = useToast();
   const groups = useMemo(
-    () => categories({ size, theme, setTheme, notify }),
-    [size, theme, notify],
+    () => categories({ size, theme: sampleTheme, setTheme: setSampleTheme, notify }),
+    [size, sampleTheme, notify],
   );
   const current = groups.find((group) => group.id === category) ?? groups[0];
   const items = groups.map((group) => ({
@@ -53,6 +56,7 @@ export function Catalog({
   }));
 
   const query = search.trim().toLowerCase();
+  const selected = !query && target ? current.examples.find((item) => item.slug === target) : undefined;
   const examples = query
     ? groups.flatMap((group) =>
         group.examples.filter((example) =>
@@ -61,7 +65,7 @@ export function Catalog({
           ),
         ),
       )
-    : current.examples;
+    : selected ? [selected] : current.examples;
   const adjustable = examples.some((example) => example.sample.includes("$size"));
 
   return (
@@ -105,22 +109,32 @@ export function Catalog({
             )
           }
         />
+        {selected && (
+          <Stack direction="row">
+            <Button href={current.href} variant="inline">查看全部{current.title}</Button>
+          </Stack>
+        )}
         {examples.length ? (
           <Grid gap={12}>
-            {examples.map(({ name, sample, ...example }) => (
+            {examples.map(({ name, sample, href, heavy, title, stretch, wide, children }, index) => (
               <Preview
-                key={`${name}-${example.title}`}
+                key={href}
                 name={name}
+                href={selected ? undefined : href}
+                defer={heavy && index > 0}
                 sample={sample.replaceAll("$size", size)}
-                {...example}
-              />
+                title={title}
+                stretch={stretch}
+                wide={!!selected || wide}
+              >
+                {children}
+              </Preview>
             ))}
           </Grid>
         ) : (
           <EmptyState
             icon="search"
             title="找不到符合的元件"
-            message="試試元件名稱或分類，例如「按鈕」或「表單」。"
             action={
               <Button variant="outline" onClick={() => {
                 setSearch("");

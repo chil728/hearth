@@ -1,81 +1,50 @@
-/* First Screen: 70% Asymmetric Editorial Waves Hero + 30% Interactive Workspace Peeking */
-.heroBand {
-  position: relative;
-  overflow: clip;
-  border-bottom: 1px solid var(--color-line);
+.heroBand,
+.footer {
+  container-type: inline-size;
 }
 
-.heroBackdrop {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: clamp(540px, 84dvh, 820px);
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.heroCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Fixed 70% Hero Stage Height */
-.heroStage {
-  position: relative;
-  z-index: 1;
+.heroStage,
+.workspaceStage,
+.sectionInner,
+.footerTop,
+.footerBottomInner {
   width: min(calc(100% - 2 * var(--page-gutter)), 1280px);
   margin-inline: auto;
-  height: clamp(440px, calc(70dvh - 56px), 620px);
-  display: flex;
+}
+
+.heroStage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--space-6);
   align-items: center;
-  padding-block: var(--space-8) var(--space-6);
+  padding-block: var(--space-16);
 }
 
 .heroBand[data-compact="true"] .heroStage {
-  height: 300px;
-  padding-block: var(--space-8);
+  padding-block: var(--space-6);
 }
 
-.heroBand[data-compact="true"] .heroBackdrop {
-  height: 100%;
-}
-
-.heroGrid {
-  width: 100%;
+.heroCopy,
+.sectionInner {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
-  align-items: end;
-  gap: var(--space-6) var(--space-12);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .heroTitle {
   margin: 0;
-  font-size: clamp(2.5rem, 5vw, 4.125rem);
+  font-size: clamp(var(--type-title), 5cqi, 3.5rem);
   font-weight: var(--weight-title);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  color: var(--color-text);
-}
-
-.heroTitleLine {
-  display: block;
-}
-
-.heroAside {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding-bottom: 6px;
+  line-height: var(--leading-title);
+  text-wrap: balance;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .heroLead {
   margin: 0;
   max-width: 28rem;
-  font-size: 1.0625rem;
-  line-height: 1.65;
   color: var(--color-text-muted);
-  text-wrap: pretty;
 }
 
 .heroActions {
@@ -83,30 +52,22 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
-/* Interactive Workspace Stage — starts right at the 70% fold line */
+.landscape {
+  width: min(100%, 24rem);
+  justify-self: center;
+}
+
 .workspaceStage {
-  position: relative;
-  z-index: 2;
-  width: min(calc(100% - 2 * var(--page-gutter)), 1280px);
-  margin-inline: auto;
-  padding-bottom: 84px;
-  scroll-margin-top: 72px;
+  padding-bottom: var(--space-8);
+  scroll-margin-top: var(--workspace-bar-height);
 }
 
-/* Reserved Intro Sections (Fixed Structural Height, Clean Negative Space) */
 .sectionBand {
-  width: 100%;
-  scroll-margin-top: 56px;
-}
-
-.sectionBand[data-empty="true"] {
-  height: 300px;
-}
-
-.sectionBand:not([data-empty="true"]) {
-  padding-block: 72px;
+  padding-block: var(--space-8);
+  scroll-margin-top: var(--workspace-bar-height);
 }
 
 .sectionBand[data-tone="subtle"] {
@@ -118,14 +79,6 @@
 .sectionBand[data-tone="accent"] {
   background: var(--color-action);
   color: var(--color-on-action);
-}
-
-.sectionInner {
-  width: min(calc(100% - 2 * var(--page-gutter)), 1280px);
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 
 .sectionTitle {
@@ -150,7 +103,6 @@
   color: var(--color-on-action-muted);
 }
 
-/* Dithered Accent Footer (inspired by @otatechie dithered-footer-accent) */
 .footer {
   background: var(--color-surface);
   border-top: 1px solid var(--color-line);
@@ -159,20 +111,16 @@
 }
 
 .footerTop {
-  width: min(calc(100% - 2 * var(--page-gutter)), 1280px);
-  margin-inline: auto;
-  padding-block: var(--space-16) 44px;
+  padding-block: var(--space-8);
   display: grid;
-  grid-template-columns: minmax(250px, 1.85fr) repeat(3, minmax(0, 1fr));
-  gap: var(--space-8) 40px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-6);
   align-items: start;
 }
 
 .footerBrandCol {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-width: 26rem;
+  display: grid;
+  gap: var(--space-2);
 }
 
 .footerBrandName {
@@ -196,31 +144,6 @@
   font-size: var(--type-small);
   line-height: 1.65;
   color: var(--color-text-muted);
-}
-
-.subscribeBlock {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-}
-
-.subscribeRow {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.subscribeField {
-  flex: 1;
-  min-width: 0;
-}
-
-.subscribeFeedback {
-  margin: 0;
-  font-size: var(--type-caption);
-  line-height: 1.4;
-  color: var(--color-accent-primary-text);
 }
 
 .footerCol {
@@ -258,29 +181,11 @@
   color: var(--color-text);
 }
 
-/* Tier 2: Fixed-Height Full-bleed Ordered Dot-Matrix Wordmark Band */
-.footerDitherBand {
-  position: relative;
-  width: 100%;
-  height: 204px;
-  overflow: hidden;
-  user-select: none;
-}
-
-.ditherCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Tier 3: Fixed Bottom Utility Bar */
 .footerBottom {
   border-top: 1px solid var(--color-line);
 }
 
 .footerBottomInner {
-  width: min(calc(100% - 2 * var(--page-gutter)), 1280px);
-  margin-inline: auto;
   min-height: 56px;
   padding-block: var(--space-3);
   display: flex;
@@ -288,7 +193,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-6);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   color: var(--color-text-muted);
 }
 
@@ -299,52 +204,17 @@
   gap: var(--space-2) 20px;
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 60rem) {
-  .heroGrid {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 20px;
-  }
+@container (width < 40rem) {
   .heroStage {
-    height: clamp(380px, calc(66dvh - 56px), 520px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-block: var(--space-6);
   }
-  .footerTop {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .landscape {
+    grid-row: 1;
+    width: min(70%, 14rem);
   }
   .footerBrandCol {
     grid-column: 1 / -1;
-    max-width: 28rem;
-  }
-}
-
-@media (max-width: 48rem) {
-  .heroStage {
-    height: clamp(360px, calc(64dvh - 56px), 480px);
-  }
-  .workspaceStage {
-    padding-bottom: 56px;
-  }
-  .sectionBand[data-empty="true"] {
-    height: 200px;
-  }
-  .footerDitherBand {
-    height: 136px;
-  }
-}
-
-@media (max-width: 32rem) {
-  .footerTop {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: 44px var(--space-8);
-    gap: 28px;
-  }
-  .subscribeRow {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .footerBottomInner {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }

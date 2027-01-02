@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { type CSSProperties, useState } from "react";
-import { EmptyState, Loading } from "../feedback/feedback";
+import { EmptyState } from "../feedback/feedback";
+import { Skeleton } from "../feedback/skeleton";
 import type { Size } from "../../primitives/base";
 import { type ChartKind, type ChartRow, seriesColor } from "./chart-plot";
 import styles from "./charts.module.css";
@@ -25,7 +26,7 @@ export type ComparisonProps = Omit<SeriesProps, "data"> & {
 
 const ChartPlot = dynamic(() => import("./chart-plot"), {
   ssr: false,
-  loading: () => <div className={styles.loading}><Loading label="正在載入圖表" /></div>,
+  loading: () => <Skeleton label="正在載入圖表" variant="chart" fill />,
 });
 
 function validNonNegative(value: number | null | undefined): value is number {

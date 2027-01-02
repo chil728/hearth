@@ -80,7 +80,6 @@ export type ButtonVariant =
   | "inline"
   | "field"
   | "ghost"
-  | "danger"
   | "light"
   | "contrast"
   | "entry";
@@ -88,6 +87,7 @@ export type ButtonVariant =
 export type ButtonShape = "default" | "pill";
 
 type ButtonProps = Omit<ComponentProps<"button">, "style" | "className" | "children"> & {
+  tone?: Tone;
   "data-circle"?: "";
   variant?: ButtonVariant;
   size?: Size;
@@ -101,6 +101,7 @@ type ButtonProps = Omit<ComponentProps<"button">, "style" | "className" | "child
 export function Button({
   type = "button",
   variant = "primary",
+  tone = variant === "primary" ? "info" : "neutral",
   size = "md",
   shape = "default",
   fullWidth,
@@ -145,6 +146,7 @@ export function Button({
         href={href}
         className={className}
         data-variant={variant}
+        data-tone={tone}
         data-size={size}
         data-shape={isEntry ? "pill" : shape}
         data-full={fullWidth}
@@ -162,6 +164,7 @@ export function Button({
       type={type}
       className={className}
       data-variant={variant}
+      data-tone={tone}
       data-size={size}
       data-shape={isEntry ? "pill" : shape}
       data-full={fullWidth}

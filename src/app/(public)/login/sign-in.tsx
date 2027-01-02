@@ -1,20 +1,33 @@
 "use client";
+
+import { LoginScreen, type Theme } from "@/components/ui";
 import { startGoogle } from "@/features/auth/google";
 import { rememberAppearance } from "@/features/workspace/appearance";
-import { LoginScreen, type Theme } from "@/components/ui";
 
-export function SignIn({ initialTheme,googleFailed }: { initialTheme: Theme;googleFailed:boolean }) {
+export function SignIn({ initialTheme, googleFailed, googleAvailable }: {
+  initialTheme: Theme;
+  googleFailed: boolean;
+  googleAvailable: boolean;
+}) {
   return (
     <LoginScreen
       initialTheme={initialTheme}
       onThemeChange={(theme) => rememberAppearance(theme)}
-      brand="Hearth"
-      title="登入"
       registrationHref="/register"
-      initialError={googleFailed ? "Google 登入未完成。首次使用請先以密碼登入，在安全性設定綁定 Google。" : undefined}
-      onGoogleSignIn={()=>startGoogle()}
+      redirectOnSuccess
+      initialError={googleFailed ? "Google 登入未完成。請先用密碼登入，再到「帳號與安全」確認綁定。" : undefined}
+      showGoogleSignIn={googleAvailable}
+      onGoogleSignIn={async () => {
+        try {
+          await startGoogle();
+        } catch (error) {
+          if (error instanceof TypeError || error instanceof SyntaxError) {
+            throw new Error("無法連線至 Google，請重試或用密碼登入。");
+          }
+          throw error;
+        }
+      }}
       showPasswordReset={false}
-      successMessage="已登入，正在開啟總覽。"
       onAuthenticate={async (credentials) => {
         let response: Response;
         try {
@@ -22,15 +35,16 @@ export function SignIn({ initialTheme,googleFailed }: { initialTheme: Theme;goog
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(credentials),
+            signal: AbortSignal.timeout(20000),
           });
         } catch {
-          throw new Error("無法連線，請稍後再試。");
+          throw new Error("無法確認登入結果，請檢查連線後再試。");
         }
-        if (!response.ok) {
-          const payload = await response.json().catch(() => null);
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !["/", "/setup"].includes(payload?.next)) {
           throw new Error(payload?.error || "登入服務暫時無法使用，請稍後再試。");
         }
-        window.location.replace((await response.json()).next);
+        window.location.replace(payload.next);
       }}
     />
   );

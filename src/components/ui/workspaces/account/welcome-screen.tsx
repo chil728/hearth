@@ -1,8 +1,8 @@
 "use client";
 
 import { Navbar, type NavbarItem } from "../../composites/layout/navbar";
-import { useId, useRef, useState } from "react";
-import { BrandMark, Button, Icon, IconButton } from "../../primitives/base";
+import { useId, useRef } from "react";
+import { Button } from "../../primitives/base";
 import { type Theme, ThemeSwitch } from "../../primitives/theme";
 import styles from "./welcome-screen.module.css";
 
@@ -160,48 +160,6 @@ function NightSky() {
   );
 }
 
-function LakeWordmark({ paused }: { paused: boolean }) {
-  const clip = useId();
-  const sun = useRef<SVGCircleElement>(null);
-  function move(x: number, y: number) {
-    if (paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    sun.current?.style.setProperty("transform", `translate(${x}px, ${y}px)`);
-  }
-  return (
-    <svg
-      className={styles.wordmark}
-      viewBox="0 0 1440 390"
-      aria-hidden="true"
-      onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-      onPointerMove={(event) => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        move(
-          (1440 * (event.clientX - bounds.left)) / bounds.width,
-          45 + (220 * (event.clientY - bounds.top)) / bounds.height,
-        );
-      }}
-      onPointerLeave={() => move(225, 95)}
-    >
-      <defs>
-        <clipPath id={clip}>
-          <text x="-25" y="366" textLength="1450" lengthAdjust="spacingAndGlyphs">
-            Hearth
-          </text>
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clip})`}>
-        <path fill="var(--distant)" d="M0 0H1440V390H0Z" />
-        <circle ref={sun} className={styles.traveler} r="72" />
-        <path fill="var(--hill)" d={`${peaks}V390H0Z`} />
-        <path fill="var(--wood)" d={`${hills}V390H0Z`} />
-        <path fill="var(--pine)" d={`${woods}V390H0Z`} />
-        <path fill="var(--lake)" d="M0 310H1440V390H0Z" />
-        <path className={styles.ripples} fill="var(--color-text)" d={ripples} />
-      </g>
-    </svg>
-  );
-}
-
 function Lakeside() {
   const id = useId();
   const waves = useRef<SVGGElement>(null);
@@ -214,6 +172,7 @@ function Lakeside() {
       </div>
       <svg
         aria-hidden="true"
+        className={styles.shore}
         onPointerDown={(event) => {
           const ring = waves.current?.children[index.current++ % 4];
           const matrix = event.currentTarget.getScreenCTM();
@@ -323,56 +282,56 @@ export function WelcomeScreen({
   memberLinks?: readonly NavbarItem[];
   embedded?: boolean;
 }) {
-  const footer = useRef<HTMLElement>(null);
-  const hero = useRef<HTMLElement>(null);
   const meteor = useRef<HTMLDivElement>(null);
   const kite = useRef<HTMLDivElement>(null);
-  const dusk = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
   const Hero = embedded ? "section" : "main";
+  const Heading = embedded ? "h2" : "h1";
+
   return (
-    <div
-      className={styles.page}
-      data-cycle={theme}
-      data-paused={paused || undefined}
-      data-embedded={embedded || undefined}
-    >
+    <div className={styles.page} data-embedded={embedded || undefined} data-theme-preview={embedded ? theme : undefined}>
+      <Navbar
+        variant="plain"
+        brand="Hearth"
+        brandHref={null}
+        items={memberLinks}
+        actions={
+          <ThemeSwitch value={theme} onChange={onThemeChange} sync={!embedded} label="切換主題" />
+        }
+      />
       <Hero
-        ref={hero}
         className={styles.hero}
         onPointerDown={(event) => {
-          if (
-            paused ||
-            !meteor.current ||
-            event.target !== event.currentTarget ||
-            matchMedia("(prefers-reduced-motion: reduce)").matches
-          )
-            return;
+          if (event.target !== event.currentTarget || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
           const bounds = event.currentTarget.getBoundingClientRect();
           const x = event.clientX - bounds.left;
           const y = event.clientY - bounds.top;
-          if (kite.current) {
-            const left = Math.min(bounds.width - 44, Math.max(44, x));
-            const top = Math.min(
-              bounds.height * (Math.abs(x / bounds.width - 0.5) < 0.26 ? 0.16 : 0.49),
-              Math.max(92, y),
+          const dark = theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
+          if (dark) {
+            const star = meteor.current;
+            if (!star) return;
+            for (const animation of star.getAnimations()) animation.cancel();
+            star.animate(
+              [
+                { transform: `translate(${x + 140}px,${y - 70}px) rotate(-27deg) scaleX(.1)`, opacity: 0 },
+                { transform: `translate(${x}px,${y}px) rotate(-27deg)`, opacity: 1, offset: 0.4 },
+                { transform: `translate(${x - 200}px,${y + 100}px) rotate(-27deg) scaleX(.1)`, opacity: 0 },
+              ],
+              { duration: 860, easing: "ease-out" },
             );
-            kite.current.style.left = `${(left / bounds.width) * 100}%`;
-            kite.current.style.top = `${(top / bounds.height) * 100}%`;
+          } else {
+            // Keep the kite clear of the central text and control.
+            const side = x < bounds.width / 2 ? -1 : 1;
+            kite.current?.animate(
+              [
+                { transform: "translate(0, 0)" },
+                { transform: `translate(${side * 12}px, -16px) rotate(${side * 9}deg)` },
+                { transform: "translate(0, 0)" },
+              ],
+              { duration: 900, easing: "ease-in-out" },
+            );
           }
-          const star = meteor.current;
-          for (const animation of star.getAnimations()) animation.cancel();
-          star.animate(
-            [
-              { transform: `translate(${x + 140}px,${y - 70}px) rotate(-27deg) scaleX(.1)`, opacity: 0 },
-              { transform: `translate(${x}px,${y}px) rotate(-27deg)`, opacity: 1, offset: 0.4 },
-              { transform: `translate(${x - 200}px,${y + 100}px) rotate(-27deg) scaleX(.1)`, opacity: 0 },
-            ],
-            { duration: 860, easing: "ease-out" },
-          );
         }}
       >
-        <div className={styles.dusk} ref={dusk} aria-hidden="true" />
         <NightSky />
         <div className={styles.day} aria-hidden="true">
           <svg aria-hidden="true" className={styles.cloud} viewBox="0 0 230 56">
@@ -398,127 +357,17 @@ export function WelcomeScreen({
             </svg>
           </div>
         </div>
-        <div className={styles.nav}>
-          <Navbar
-            variant="plain"
-            brand="Hearth"
-            brandHref={memberLinks ? "/welcome" : "/"}
-            items={memberLinks ?? [{ href: "/", label: "首頁" }, { href: "/login", label: "成員登入" }]}
-            current={memberLinks ? undefined : "/"}
-            actions={
-              <>
-                <div className={styles.motion}>
-                  <Button size="sm" variant="ghost" onClick={() => setPaused(!paused)}>
-                    {paused ? "播放動畫" : "暫停動畫"}
-                  </Button>
-                </div>
-                <ThemeSwitch
-                  value={theme}
-                  onChange={(next) => {
-                    const dark = (value: Theme) =>
-                      value === "system"
-                        ? matchMedia("(prefers-color-scheme: dark)").matches
-                        : value === "dark";
-                    if (
-                      !paused &&
-                      dark(theme) !== dark(next) &&
-                      !matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ) {
-                      dusk.current?.getAnimations().forEach((animation) => {
-                        animation.cancel();
-                      });
-                      dusk.current?.animate(
-                        [{ opacity: 0 }, { opacity: 0.42, offset: 0.43 }, { opacity: 0 }],
-                        { duration: 1800, easing: "ease-in-out" },
-                      );
-                    }
-                    onThemeChange(next);
-                  }}
-                  sync={!embedded}
-                  label="切換主題"
-                />
-              </>
-            }
-          />
-        </div>
-        <div className={styles.meteor} ref={meteor} />
+        <div className={styles.meteor} ref={meteor} aria-hidden="true" />
         <Lakeside />
         <div className={styles.copy}>
-          <h1>
-            把日子過
-            <span className={styles.together}>
-              在一起
-              <svg aria-hidden="true" viewBox="0 0 240 20">
-                <path
-                  pathLength="1"
-                  d="M5 15 Q94 -2 235 9"
-                  stroke="var(--color-accent-secondary)"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              </svg>
-            </span>
-          </h1>
-          <p className={styles.message}>
-            <span>記下自己的收支，安排每一天的行程。</span>
-            <span aria-hidden="true">歡迎回家，今天過得好嗎？</span>
-          </p>
+          <Heading className={styles.title}>一家人的日常</Heading>
           <div className={styles.action}>
-            <Button size="lg" href={memberLinks ? "/" : "/login"} shape="pill" fullWidth>
-              <span className={styles.glyphs} aria-hidden="true">
-                <span>
-                  <Icon name="home-outline" />
-                </span>
-                <span>
-                  <Icon name="login" />
-                </span>
-              </span>
-              {memberLinks ? "進入總覽" : "登入 Hearth"}
+            <Button size="lg" href={memberLinks ? "/" : "/login"} fullWidth>
+              {memberLinks ? "進入總覽" : "成員登入"}
             </Button>
           </div>
         </div>
-        <div className={styles.discover}>
-          <IconButton
-            size="lg"
-            variant="secondary"
-            icon="expand-more"
-            label="顯示頁尾"
-            onClick={() =>
-              footer.current?.scrollIntoView({
-                block: "end",
-                behavior:
-                  paused || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-              })
-            }
-          />
-        </div>
       </Hero>
-      <footer ref={footer} className={styles.footer}>
-        <div className={styles.reveal}>
-          <div className={styles.toolbar}>
-            <span className={styles.signature}>
-              <BrandMark size="sm" />© 2026 Hearth
-            </span>
-            <div className={styles.controls}>
-              <IconButton
-                icon="arrow-upward"
-                label="回到頁首"
-                onClick={() => {
-                  hero.current?.scrollIntoView({
-                    behavior:
-                      paused || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-                  });
-                  hero.current
-                    ?.querySelector<HTMLAnchorElement>(`.${styles.action} a`)
-                    ?.focus({ preventScroll: true });
-                }}
-              />
-            </div>
-          </div>
-          <LakeWordmark paused={paused} />
-        </div>
-      </footer>
     </div>
   );
 }

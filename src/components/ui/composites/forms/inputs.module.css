@@ -183,9 +183,6 @@
 
 .empty {
   color: var(--color-text-muted);
-}
-
-.empty {
   padding: 10px var(--space-3);
 }
 

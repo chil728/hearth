@@ -50,9 +50,6 @@
     width: 100%;
   }
 }
-.drop {
-  width: 100%;
-}
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -186,6 +183,7 @@
 }
 .drop {
   display: grid;
+  width: 100%;
   place-items: center;
   min-height: 120px;
   border: 1px dashed var(--color-control-border);
@@ -239,17 +237,13 @@
     width: 100%;
   }
   .grip {
-    min-height: 40px;
+    min-height: var(--touch-size);
   }
 }
+.editIcon { display: none; }
 @container (width < 580px) {
   .editLabel {
     display: none;
   }
-  .actions button:has(.editLabel) {
-    width: 34px;
-    gap: 0;
-    padding: 0;
-    border-radius: var(--radius-round);
-  }
+  .editIcon { display: block; }
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useId } from "react";
+import { useAppearance } from "../foundations/use-appearance";
 import { SegmentedControl } from "./fields";
 import styles from "./theme.module.css";
 
@@ -48,18 +49,7 @@ export function ThemeSwitch({
   preview?: boolean;
 }) {
   const name = useId();
-  useEffect(() => {
-    if (!sync) return;
-    const root = document.documentElement;
-    if (theme === "system") {
-      delete root.dataset.theme;
-    } else {
-      root.dataset.theme = theme;
-    }
-    return () => {
-      delete root.dataset.theme;
-    };
-  }, [sync, theme]);
+  useAppearance(sync ? theme : undefined);
 
   if (preview) {
     return (
@@ -87,7 +77,7 @@ export function ThemeSwitch({
   }
 
   return (
-    <div data-theme={sync ? theme : undefined}>
+    <div data-theme-preview={sync ? undefined : theme}>
       <SegmentedControl
         label={label}
         options={modes}

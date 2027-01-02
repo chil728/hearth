@@ -1,176 +1,125 @@
 .root {
-  min-height: 100dvh;
+  container: account / inline-size;
   display: flex;
   flex-direction: column;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   background: var(--color-bg);
   color: var(--color-text);
 }
 
 .root[data-embedded] {
-  min-height: 480px;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--color-line);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: 20px var(--page-gutter);
-}
-
-.brand {
-  --icon-size: 24px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-size);
-  padding-inline: var(--space-1);
-  margin-inline-start: -4px;
-  border-radius: var(--radius-control);
-  font-size: var(--type-section);
-  font-weight: var(--weight-emphasis);
-  line-height: 1.3;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.brand svg {
-  color: var(--color-accent-primary);
-  flex: none;
-}
-
-.brand:hover {
-  color: var(--color-accent-primary-text);
+  min-height: 30rem;
+  padding-top: 0;
 }
 
 .stage {
   flex: 1;
   display: grid;
-  grid-template-rows: 1fr auto 1.35fr;
-  justify-items: center;
-  padding-inline: var(--page-gutter);
-  padding-block: var(--space-6) var(--space-12);
+  grid-template-columns: minmax(0, 26rem);
+  align-content: safe center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--page-gutter) max(var(--space-8), env(safe-area-inset-bottom));
 }
 
-.root[data-embedded] .stage {
-  padding-block: var(--space-6) var(--space-8);
+.landscape {
+  justify-self: center;
+  width: min(60%, clamp(7rem, 45svh - 11rem, 15rem));
 }
 
-.panel {
-  grid-row: 2;
-  width: min(100%, 368px);
+.panel, .formBody, .fields, .actions, .notice {
   display: grid;
-  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.welcome {
-  grid-row: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 368px);
-  width: min(100%, 1040px);
+.heading {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: clamp(48px, 9vw, 132px);
-}
-
-.welcome .panel {
-  grid-row: auto;
-}
-
-@media (width < 800px) {
-  .welcome {
-    grid-template-columns: minmax(0, 1fr);
-    width: min(100%, 368px);
-    gap: var(--space-6);
-  }
-  .welcome > svg {
-    width: min(64%, 30vh);
-    justify-self: center;
-  }
-}
-
-@media (width < 800px) and (height < 610px) {
-  .welcome > svg {
-    display: none;
-  }
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .title {
   margin: 0;
+  width: fit-content;
   font-size: var(--type-title);
   line-height: var(--leading-title);
   font-weight: var(--weight-title);
-  letter-spacing: -0.015em;
+  letter-spacing: -.015em;
   text-wrap: balance;
-}
-
-.formBody {
-  width: 100%;
-  display: grid;
-  gap: var(--space-6);
+  scroll-margin-block-start: var(--space-8);
 }
 
 .fields {
-  width: 100%;
-  display: grid;
   gap: var(--space-4);
 }
 
 .actions {
-  width: 100%;
-  display: grid;
-  gap: var(--space-4);
-}
-
-.divider {
-  width: 100%;
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-  color: var(--color-text-muted);
-  font-size: var(--type-small);
-  line-height: 1.4;
 }
 
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--color-line);
-}
-
-.status {
-  width: 100%;
-  display: grid;
+.notice {
   gap: var(--space-2);
 }
 
-.statusLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
+@media (height < 44rem) {
+  .stage {
+    gap: var(--space-3);
+    padding-block: var(--space-2) max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  .panel {
+    gap: var(--space-4);
+  }
 }
 
-.registerPrompt {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: var(--type-small);
-  line-height: var(--leading-control);
-  color: var(--color-text-muted);
+@media (height < 34rem) {
+  .landscape {
+    display: none;
+  }
 }
 
-.registerPrompt a {
-  display: inline-flex;
-  align-items: center;
-  font-weight: var(--weight-medium);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-  white-space: nowrap;
+/* Keep the cabin beside a standalone heading when the form needs the height. */
+@media (34rem <= height < 54rem) {
+  @container account (20rem <= width < 48rem) {
+    .stage[data-custom-form] {
+      --cabin-width: min(24%, 5rem);
+      align-items: center;
+    }
+
+    .stage[data-custom-form] .panel {
+      display: contents;
+    }
+
+    .stage[data-custom-form] .landscape {
+      grid-area: 1 / 1;
+      justify-self: end;
+      width: var(--cabin-width);
+    }
+
+    .stage[data-custom-form] .heading {
+      grid-area: 1 / 1;
+      margin-inline-end: calc(var(--cabin-width) + var(--space-3));
+    }
+  }
+}
+
+@container account (width >= 48rem) {
+  .stage {
+    grid-template-columns: minmax(0, 34rem) minmax(20rem, 25rem);
+    gap: clamp(var(--space-12), 8cqw, 9rem);
+    align-items: center;
+    padding-block: var(--space-8) max(var(--space-16), env(safe-area-inset-bottom));
+  }
+
+  .landscape {
+    display: block;
+    width: 100%;
+  }
 }

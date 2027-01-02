@@ -100,14 +100,22 @@ async function apply(user: User, session: Session, change: Mutation) {
       const fields = Object.fromEntries(
         Object.entries(change.preferences).map(([key, value]) => [`preferences.${key}`, value]),
       );
-      check(
-        (
-          await users.updateOne(
-            { _id: owner, active: true, authVersion: user.authVersion },
-            { $set: fields },
-          )
-        ).matchedCount,
+      // Check the submitted baseline in the write itself, including first-time saves.
+      // Compare fields by name because BSON subdocuments are sensitive to key order.
+      const expected: Record<string, unknown> = {};
+      for (const key of ["calendar", "accounting"] as const) {
+        const before = change.expected?.[key];
+        if (!change.preferences[key] || before === undefined) continue;
+        if (before === null) expected[`preferences.${key}`] = { $exists: false };
+        else for (const [field, value] of Object.entries(before)) {
+          expected[`preferences.${key}.${field}`] = value;
+        }
+      }
+      const result = await users.updateOne(
+        { _id: owner, active: true, authVersion: user.authVersion, ...expected },
+        { $set: fields },
       );
+      if (!result.matchedCount) throw new ApiError(409, "偏好已更新，請核對最新設定再儲存。");
       break;
     }
     case "user": {

@@ -10,7 +10,7 @@ const swatches = [
   ["accent-primary", "品牌"],
   ["action", "主要操作"],
   ["on-action", "藍底前景"],
-  ["accent-secondary", "重點"],
+  ["on-accent", "橙底前景"],
   ["focus", "焦點"],
   ["bg", "背景"],
   ["surface", "表面"],
@@ -26,6 +26,13 @@ const swatches = [
   ["warning", "警告"],
   ["danger", "錯誤"],
   ["accent-primary-text", "連結文字"],
+  ["success-solid", "核准"],
+  ["warning-solid", "還原"],
+  ["danger-solid", "確認刪除"],
+  ["switch-off", "關閉"],
+  ["segment-track", "分段軌道"],
+  ["segment-selected", "已選取"],
+  ["skeleton", "載入骨架"],
 ];
 
 const typography = [
@@ -37,8 +44,22 @@ const typography = [
   ["mono", "2026-12-13", "程式碼", "14 / 22.4", "400"],
 ];
 
+const intents = [
+  ["info", "儲存"], ["success", "核准"], ["warning", "還原"],
+  ["danger", "刪除"], ["neutral", "次要操作"],
+] as const;
+
+function luminance(rgb: Uint8ClampedArray) {
+  const [r, g, b] = Array.from(rgb, (value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+
 function Palette() {
   const list = useRef<HTMLDivElement>(null);
+  const [ratios, setRatios] = useState<string[]>([]);
   const [codes, setCodes] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   useEffect(() => {
@@ -49,22 +70,34 @@ function Palette() {
         .createElement("canvas")
         .getContext("2d", { willReadFrequently: true });
       if (!canvas) return;
-      setCodes(
-        Array.from(root.querySelectorAll("i"), (node) => {
-          canvas.fillStyle = getComputedStyle(node).backgroundColor;
-          canvas.fillRect(0, 0, 1, 1);
-          const rgb = canvas.getImageData(0, 0, 1, 1).data.slice(0, 3);
-          return `#${Array.from(rgb, (x) => x.toString(16).padStart(2, "0"))
-            .join("")
-            .toUpperCase()}`;
-        }),
-      );
+      const sample = (color: string) => {
+        // Canvas premultiplies translucent pixels. Keep the CSS channels intact
+        // so copying a subtle divider does not alter its underlying color.
+        if (color.startsWith("rgba(")) {
+          const [r, g, b, a] = color.slice(5, -1).split(",").map(Number);
+          return new Uint8ClampedArray([r, g, b, Math.round(a * 255)]);
+        }
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        return canvas.getImageData(0, 0, 1, 1).data;
+      };
+      setRatios(Array.from(root.querySelectorAll("[data-tone]"), (item) => {
+        const style = getComputedStyle(item);
+        const a = luminance(sample(style.color));
+        const b = luminance(sample(style.backgroundColor));
+        return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2);
+      }));
+      setCodes(Array.from(root.querySelectorAll("i"), (node) => {
+        const rgba = sample(getComputedStyle(node).backgroundColor);
+        const channels = rgba[3] === 255 ? rgba.slice(0, 3) : rgba;
+        return `#${Array.from(channels, (x) => x.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+      }));
     };
     update();
     const media = matchMedia("(prefers-color-scheme: dark)");
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, {
-      subtree: true,
       attributes: true,
       attributeFilter: ["data-theme"],
     });
@@ -75,13 +108,22 @@ function Palette() {
     };
   }, []);
   return (
-    <Stack gap={8}>
-      <div ref={list} className={styles.palette}>
+    <div ref={list}>
+      <div className={styles.tones}>
+        {intents.map(([tone, label], index) => (
+          <div key={tone}>
+            <span data-tone={tone}>{label}</span>
+            <span>{ratios[index] ? `${ratios[index]}:1` : "—"}</span>
+          </div>
+        ))}
+      </div>
+      <div className={styles.palette}>
         {swatches.map(([token, label], index) => (
           <button
             type="button"
             key={token}
             aria-label={`複製${label}色碼 ${codes[index] ?? ""}`}
+            disabled={!codes[index]}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(codes[index]);
@@ -98,10 +140,7 @@ function Palette() {
         ))}
       </div>
       <span role="status">{status}</span>
-      <Text small muted>
-        主要操作使用深藍底與白字，對比為 5.93:1。
-      </Text>
-    </Stack>
+    </div>
   );
 }
 
@@ -154,7 +193,7 @@ const rules = {
     ["層級", "一般內容、通知、對話框、選單與提示依序疊放"],
   ],
   behavior: [
-    ["滑過與按壓", "140 ms，背景與文字變色，按下時縮小"],
+    ["滑過與按壓", "140 ms，按鈕依狀態變色，減少動態時停用位移"],
     ["切換與位移", "220 ms，切換把手、分段底色與抽屜同步位置"],
     ["拖曳", "把手即時跟隨指標，鍵盤微調採 140 ms 位移"],
     ["減少動態", "依裝置偏好關閉過場，保留選取和焦點標示"],

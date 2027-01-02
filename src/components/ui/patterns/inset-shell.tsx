@@ -29,6 +29,8 @@ import { SegmentedControl } from "../primitives/fields";
 import { Sidebar, type SidebarItem } from "../composites/layout/layout";
 import pickers from "../composites/forms/pickers.module.css";
 import { scrollFadeRef } from "../foundations/scroll-fade";
+import { useGuardedNavigation } from "./unsaved-changes";
+import { useAppearance } from "../foundations/use-appearance";
 import { type Theme, ThemeSwitch } from "../primitives/theme";
 import { Tooltip } from "../primitives/tooltip";
 import styles from "./inset-shell.module.css";
@@ -64,6 +66,7 @@ const sidebarModeOptions = [
 
 export type InsetShellProps = {
   sidebarWidth?: number;
+  focused?: boolean;
   onSidebarWidthChange?: (width: number) => void;
   brand?: string;
   spaceName?: string;
@@ -140,6 +143,7 @@ export function InsetSidebarTrigger() {
 
 export function InsetShell({
   sidebarWidth,
+  focused,
   onSidebarWidthChange,
   brand = "Hearth",
   spaceName,
@@ -183,13 +187,14 @@ export function InsetShell({
 }: InsetShellProps) {
   const nav = usePanelWidth("主導覽寬度", 224, 176, 360, sidebarWidth, onSidebarWidthChange);
   const router = useRouter();
+  const leave = useGuardedNavigation();
   const mainId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [isDesktop, setIsDesktop] = useState(true);
   const [uncontrolledMode, setUncontrolledMode] = useState<InsetSidebarMode>(
     defaultMode ?? (defaultOpen ? "expanded" : "hidden"),
   );
-  const mode = controlledMode ?? uncontrolledMode;
+  const mode = focused ? "hidden" : controlledMode ?? uncontrolledMode;
   const lastVisibleModeRef = useRef<"expanded" | "icon">(
     (controlledMode ?? defaultMode) === "icon" ? "icon" : "expanded",
   );
@@ -251,27 +256,7 @@ export function InsetShell({
     [controlledMode, onModeChange],
   );
 
-  useEffect(() => {
-    if (!shouldShowThemeSwitch || embedded) return;
-    const root = document.documentElement;
-    if (theme === "system") {
-      delete root.dataset.theme;
-    } else {
-      root.dataset.theme = theme;
-    }
-
-  }, [embedded, shouldShowThemeSwitch, theme]);
-
-  useEffect(() => {
-    if (embedded) return;
-    const root = document.documentElement;
-    if (scale === "md") {
-      delete root.dataset.scale;
-    } else {
-      root.dataset.scale = scale;
-    }
-
-  }, [embedded, scale]);
+  useAppearance(embedded || !shouldShowThemeSwitch ? undefined : theme, embedded ? undefined : scale);
 
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -303,11 +288,11 @@ export function InsetShell({
   }, [isDesktop, mode, setMode]);
 
   useEffect(() => {
-    if (embedded) return;
+    if (embedded || focused) return;
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         const target = e.target as HTMLElement | null;
-        if (!target?.closest("input, textarea, select, [contenteditable='true']")) {
+        if (!target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) {
           e.preventDefault();
           toggle();
         }
@@ -315,7 +300,7 @@ export function InsetShell({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [embedded, toggle]);
+  }, [embedded, focused, toggle]);
 
   const hasNavbar = Boolean(navbar);
   const unreadCount = notifications.filter((item) => item.unread).length;
@@ -434,7 +419,7 @@ export function InsetShell({
                               if (onProfileClick) {
                                 onProfileClick();
                               } else if (profileHref) {
-                                router.push(profileHref);
+                                leave(() => router.push(profileHref));
                               }
                             }}
                           >
@@ -504,7 +489,7 @@ export function InsetShell({
                                 if (onSettingsClick) {
                                   onSettingsClick();
                                 } else if (settingsHref) {
-                                  router.push(settingsHref);
+                                  leave(() => router.push(settingsHref));
                                 }
                               }}
                             >
@@ -517,7 +502,7 @@ export function InsetShell({
                               onClick={() => {
                                 close();
                                 if (inDrawer) setDrawerOpen(false);
-                                router.push(homeHref);
+                                leave(() => router.push(homeHref));
                               }}
                             >
                               <Icon name="home-outline" size="sm" />
@@ -529,8 +514,8 @@ export function InsetShell({
                               onClick={() => {
                                 close();
                                 if (inDrawer) setDrawerOpen(false);
-                                if (onLogout) onLogout();
-                                else router.push(loginHref);
+                                if (onLogout) leave(onLogout, true);
+                                else leave(() => router.push(loginHref));
                               }}
                             >
                               {!onLogout && <Icon name="login" size="sm" />}
@@ -603,6 +588,8 @@ export function InsetShell({
         ref={rootRef}
         className={styles.host}
         data-embedded={embedded || undefined}
+        data-theme-preview={embedded && shouldShowThemeSwitch ? theme : undefined}
+        data-scale-preview={embedded && shouldShowThemeSwitch ? scale : undefined}
       >
         <div
           className={styles.shell}
@@ -650,7 +637,7 @@ export function InsetShell({
 
           <Drawer
             title={brand}
-            open={!isDesktop && drawerOpen}
+            open={!focused && !isDesktop && drawerOpen}
             onClose={() => setDrawerOpen(false)}
             side="left"
           >

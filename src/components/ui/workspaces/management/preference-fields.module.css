@@ -1,26 +1,36 @@
 .fields,
-.rowList {
+.rowList,
+.row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
+}
+
+.fields,
+.rowList {
   container: preferences / inline-size;
 }
 
+.rowList {
+  gap: var(--space-4);
+}
+
 .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) min(54%, 22.5rem);
+  gap: var(--field-gap);
+}
+
+.row[data-inline] {
+  grid-template-columns: minmax(0, 1fr) min(58%, 12rem);
   align-items: center;
-  gap: var(--space-1) var(--space-4);
-  min-height: var(--touch-size);
+  column-gap: var(--space-3);
 }
 
 .rowLabel {
-  font-size: var(--type-detail);
-  font-weight: var(--weight-emphasis);
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
 }
 
 .hint,
-.budgetLabel,
 .weekDay,
 .previewHours {
   color: var(--color-text-muted);
@@ -28,39 +38,25 @@
 }
 
 .hint {
-  grid-column: 1;
+  grid-column: 1 / -1;
   text-wrap: pretty;
 }
 
-.row:has(.hint) .rowLabel {
-  align-self: end;
-}
-
 .rowControl {
-  grid-column: 2;
-  grid-row: 1 / -1;
   min-width: 0;
-  width: 100%;
-  justify-self: end;
-}
-
-.row:has(.hint) .rowControl {
-  grid-row: 1 / span 2;
-}
-
-.row[data-inline] .rowControl {
-  width: min(100%, 12rem);
 }
 
 .rowControl[data-shrink] {
-  display: flex;
-  justify-content: flex-end;
+  justify-self: end;
 }
 
-.timeGrid {
+.choices,
+.timeGrid,
+.budgetGrid {
   display: grid;
+  gap: var(--space-4);
+  align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
 }
 
 .weekPreview {
@@ -69,8 +65,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.previewMeta,
-.budgetPreview {
+.previewMeta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -128,73 +123,20 @@
   color: var(--color-on-action);
 }
 
-.budgetPreview {
-  align-items: baseline;
-  font-variant-numeric: tabular-nums;
-}
-
-.budgetBlock {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.budgetBlock[data-align="end"] {
-  text-align: end;
-}
-
-.budgetValue,
-.settlementValue {
-  font-size: var(--type-section);
-  font-weight: var(--weight-emphasis);
-  line-height: var(--leading-section);
-}
-
-.budgetValue[data-accent] {
-  color: var(--color-accent-primary-text);
-  font-size: clamp(var(--type-section), 6cqi, var(--type-title));
-}
-
-@container preferences (width < 30rem) {
-  .rowList {
-    gap: var(--space-4);
-  }
-
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .row[data-inline] {
-    grid-template-columns: minmax(0, 1fr) min(58%, 12rem);
-    gap: var(--space-1) var(--space-2);
-  }
-
-  .row .rowControl,
-  .row:has(.hint) .rowControl {
-    grid-column: auto;
-    grid-row: auto;
-  }
-
-  .row[data-inline] .rowControl {
-    grid-area: 1 / 2;
-  }
-
-  .row:has(.hint) .rowLabel {
-    align-self: center;
-  }
-
-  .hint {
-    grid-column: 1 / -1;
-  }
-}
-
-@container preferences (width < 17rem) {
-  .row[data-inline]:not(:has([data-shrink])) {
+@container preferences (width < 24rem) {
+  .budgetGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .row[data-inline] .rowControl:not([data-shrink]) {
-    grid-area: auto;
-    width: 100%;
+  .weekStrip {
+    padding-block: var(--space-2);
+  }
+}
+
+@container preferences (width < 16rem) {
+  .row[data-inline],
+  .timeGrid,
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

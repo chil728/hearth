@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "lint": "biome lint src && node scripts/check/project.mjs && node scripts/check/ui.mjs && npm run lint:css",
-    "lint:css": "stylelint --config config/stylelint.config.mjs \"src/components/ui/**/*.css\"",
+    "lint:css": "node scripts/check/styles.mjs",
     "test:ui": "playwright test --config config/playwright.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run build",

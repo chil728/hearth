@@ -3,49 +3,13 @@
 import { useEffect } from "react";
 import {
   CalendarWorkspace,
-  Grid,
+  CalendarPreferenceEditor,
   WorkspaceShell,
   PageStatus,
-  Popover,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-  Text,
 } from "@/components/ui";
 import { calendarCategories } from "@/features/workspace/defaults";
 import { navigation } from "@/features/workspace/navigation";
 import { useClock, useWorkspace } from "@/features/workspace/use-workspace";
-
-const startHourOptions = [
-  { value: "0", label: "00:00" },
-  { value: "5", label: "05:00" },
-  { value: "6", label: "06:00" },
-  { value: "7", label: "07:00" },
-  { value: "8", label: "08:00" },
-  { value: "9", label: "09:00" },
-  { value: "10", label: "10:00" },
-] as const;
-
-const endHourOptions = [
-  { value: "17", label: "17:00" },
-  { value: "18", label: "18:00" },
-  { value: "19", label: "19:00" },
-  { value: "20", label: "20:00" },
-  { value: "21", label: "21:00" },
-  { value: "22", label: "22:00" },
-  { value: "23", label: "23:00" },
-] as const;
-
-const weekStartOptions = [
-  { value: "sun", label: "週日" },
-  { value: "mon", label: "週一" },
-] as const;
-
-const densityOptions = [
-  { value: "compact", label: "精簡" },
-  { value: "comfortable", label: "標準" },
-] as const;
 
 export function CalendarView({ initialDate, create }: { initialDate?: string; create: boolean }) {
   const state = useWorkspace("calendar");
@@ -57,35 +21,9 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
       window.history.replaceState(null, "", url);
     }
   }, [create, state.data]);
-  if (state.error)
-    return <PageStatus title="無法載入行事曆" message="請檢查網路連線後再試一次。" />;
-  if (!state.data || !clock) return <PageStatus title="正在載入行事曆" />;
+  if (state.error) return <PageStatus title="無法載入行事曆" message="請檢查網路連線後再試一次。" />;
+  if (!state.data || !clock) return <PageStatus title="正在載入行事曆" skeleton="calendar" />;
   const { events, saveEvents, members, profile, calendar: preferences, savePrefs } = state;
-
-  function setPreferences(update: (prev: typeof preferences) => typeof preferences) {
-    return savePrefs({ calendar: update(preferences) });
-  }
-  function updateStartHour(next: string | null) {
-    if (!next) return;
-    const hour = Number(next);
-    if (Number.isNaN(hour)) return;
-    setPreferences((prev) => ({
-      ...prev,
-      startHour: hour,
-      endHour: prev.endHour <= hour ? Math.min(23, hour + 1) : prev.endHour,
-    }));
-  }
-
-  function updateEndHour(next: string | null) {
-    if (!next) return;
-    const hour = Number(next);
-    if (Number.isNaN(hour)) return;
-    setPreferences((prev) => ({
-      ...prev,
-      endHour: hour,
-      startHour: prev.startHour >= hour ? Math.max(0, hour - 1) : prev.startHour,
-    }));
-  }
 
   return (
     <>
@@ -97,78 +35,13 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
         title={state.preferences.language === "en" ? "Calendar" : "行事曆"}
         subtitle="只有你能查看行程"
         actions={
-          <Popover
-            label="行事曆偏好設定"
-            icon="settings-outline"
-            iconOnly
-            variant="ghost"
-            size="sm"
-            wide
-          >
-            <Stack gap={16}>
-              <Text>行事曆偏好設定</Text>
-
-              <Grid columns={2} gap={12}>
-                <Select
-                  label="開始時間"
-                  size="sm"
-                  value={String(preferences.startHour)}
-                  options={startHourOptions}
-                  onChange={updateStartHour}
-                />
-                <Select
-                  label="結束時間"
-                  size="sm"
-                  value={String(preferences.endHour)}
-                  options={endHourOptions}
-                  onChange={updateEndHour}
-                />
-              </Grid>
-
-              <Stack direction="row" justify="space-between" align="center" gap={12}>
-                <Text muted small>
-                  每週起始日
-                </Text>
-                <SegmentedControl
-                  label="每週起始日"
-                  size="sm"
-                  options={weekStartOptions}
-                  value={preferences.weekStart}
-                  onChange={(weekStart) => {
-                    setPreferences((prev) => ({ ...prev, weekStart }));
-                  }}
-                />
-              </Stack>
-
-              <Stack direction="row" justify="space-between" align="center" gap={12}>
-                <Text muted small>
-                  時間格密度
-                </Text>
-                <SegmentedControl
-                  label="時間格密度"
-                  size="sm"
-                  options={densityOptions}
-                  value={preferences.density}
-                  onChange={(density) => {
-                    setPreferences((prev) => ({ ...prev, density }));
-                  }}
-                />
-              </Stack>
-
-              <Switch
-                label="顯示週末"
-                size="sm"
-                checked={preferences.showWeekends}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  setPreferences((prev) => ({
-                    ...prev,
-                    showWeekends: checked,
-                  }));
-                }}
-              />
-            </Stack>
-          </Popover>
+          <CalendarPreferenceEditor
+            value={preferences}
+            today={clock.date}
+            language={state.preferences.language}
+            timeFormat={state.preferences.timeFormat}
+            onSave={(calendar) => savePrefs({ calendar }, { silent: true })}
+          />
         }
       >
         <CalendarWorkspace
@@ -186,6 +59,8 @@ export function CalendarView({ initialDate, create }: { initialDate?: string; cr
           currentParticipantId={profile.id}
           events={events}
           onEventsChange={saveEvents}
+          recordError={state.recordError}
+          recordUnconfirmed={state.recordUnconfirmed}
           preferences={preferences}
           onNotify={state.notify}
         />

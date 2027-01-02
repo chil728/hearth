@@ -188,14 +188,30 @@ export function Pagination({
 export function Disclosure({
   title,
   defaultOpen = false,
+  scrollOnOpen = false,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
+  scrollOnOpen?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  function toggle() {
+    setOpen(!open);
+    if (open || !scrollOnOpen) return;
+    // Measure after expansion, including when reduced motion skips the transition.
+    requestAnimationFrame(async () => {
+      const body = bodyRef.current;
+      if (!body) return;
+      await Promise.allSettled(body.getAnimations().map((animation) => animation.finished));
+      if (!body.inert && body.isConnected) body.parentElement?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   return (
     <div className={styles.disclosure} data-disclosure="" data-open={open || undefined}>
       <button
@@ -204,12 +220,12 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={id}
         data-no-press=""
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={toggle}
       >
         <span>{title}</span>
         <Icon name="expand-more" />
       </button>
-      <div id={id} className={styles.disclosureBody} inert={!open} aria-hidden={!open}>
+      <div ref={bodyRef} id={id} className={styles.disclosureBody} inert={!open} aria-hidden={!open}>
         <div className={styles.disclosureInner}>{children}</div>
       </div>
     </div>

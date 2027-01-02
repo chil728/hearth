@@ -51,6 +51,14 @@ for (const path of readdirSync("src", { recursive: true })) {
   if (file.endsWith(".css")) {
     const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, url] of css.matchAll(/url\(\s*["']?([^"'\s)]+)/g)) checkAsset(file, url);
+    if (internal && ["patterns", "workspaces"].includes(layer)) {
+      for (const [, selector] of css.matchAll(/([^{}]+)\{/g)) {
+        if (/\[data-(?:size|variant|circle|layout|stepper|hide-label)\b|\.react-aria-|(?:^|[\s>+~,(])(?:label|input|select|textarea|kbd)(?![\w-])|\[role=["']?(?:switch|radiogroup|radio|checkbox|combobox|searchbox)\b/i.test(selector)) {
+          console.error(file, "請透過共用元件的 props 調整欄位和控制項，不要改寫內部選擇器。", selector.trim());
+          process.exitCode = 1;
+        }
+      }
+    }
     continue;
   }
   if (!/\.(?:mjs|[jt]sx?)$/.test(file)) continue;
@@ -133,6 +141,12 @@ for (const path of readdirSync("src", { recursive: true })) {
 
   function visit(node) {
     if (ts.isStringLiteralLike(node)) checkAsset(file, node.text);
+    if (file !== ui + "foundations/use-appearance.ts" && ts.isPropertyAccessExpression(node)
+      && /^(?:theme|scale)$/.test(node.name.text) && node.expression.getText(source).endsWith("dataset")
+      && ((ts.isBinaryExpression(node.parent) && node.parent.left === node &&
+        node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) || ts.isDeleteExpression(node.parent))) {
+      report(node, "請由 useAppearance 統一更新主題與縮放。");
+    }
     if (internal) {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tag = node.tagName.getText(source);

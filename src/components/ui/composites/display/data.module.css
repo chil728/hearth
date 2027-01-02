@@ -44,7 +44,7 @@
   gap: var(--space-2);
   padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--color-line);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
 }
@@ -91,7 +91,7 @@
 }
 
 .table thead th {
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-line-strong);
@@ -110,7 +110,7 @@
 .wrap[data-variant="compact"] .table td {
   padding: 3px var(--space-2);
   height: 28px;
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
 }
 
 .wrap[data-variant="bordered"] .table thead th {

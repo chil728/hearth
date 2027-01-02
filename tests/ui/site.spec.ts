@@ -149,7 +149,7 @@ test("刪除確認可用鍵盤取消，還原焦點", async ({ page }) => {
 });
 
 test("帳本驗證金額和取消刪除時保留草稿", async ({ page }) => {
-  await open(page, "/ui?category=blocks");
+  await open(page, "/ui?category=blocks&example=HouseholdDashboard");
   const board = example(page, "HouseholdDashboard");
   await expectRoundIcon(board.getByRole("link", { name: "記帳偏好" }));
   await board.getByRole("button", { name: "記一筆" }).click();
@@ -168,40 +168,111 @@ test("帳本驗證金額和取消刪除時保留草稿", async ({ page }) => {
   await expect(remove).toBeFocused();
 });
 
-test("行事曆新增和取消", async ({ page }) => {
-  await open(page, "/ui?category=blocks");
+test("行事曆新增和取消", async ({ page, isMobile }) => {
+  await open(page, "/ui?category=blocks&example=CalendarWorkspace");
   const calendar = example(page, "CalendarWorkspace");
   await calendar.getByRole("button", { name: "新增行程", exact: true }).click();
   // The narrow layout renders the sheet in a portal under document.body.
   const create = page.getByRole("button", { name: "建立行程", exact: true });
   await expect(create).toBeVisible();
   await expect(page.getByRole("form", { name: "新增行程" })).toContainText("一般");
+  const details = page.getByRole("button", { name: "地點、提醒與備註" });
+  const place = page.getByRole("textbox", { name: "地點" });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await expect(place).toBeHidden();
+  if (isMobile) {
+    await expect(details).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 320, height: 640 });
+  }
+  await details.press("Enter");
+  await expect(place).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(place).toBeFocused();
+  await expect(page.getByRole("switch", { name: "提醒標記" })).toHaveAccessibleDescription("不會發通知");
+  await details.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "取消", exact: true })).toBeFocused();
   await create.click();
   const name = page.getByRole("form", { name: "新增行程", exact: true }).getByLabel("行程名稱");
   await expect(name).toBeFocused();
   await expect(name).toHaveAccessibleDescription("請輸入行程名稱。");
+  await name.fill("保留行程");
+  await page.keyboard.press("Escape");
+  const prompt = page.getByRole("dialog", { name: "離開行程編輯？" });
+  await prompt.getByRole("button", { name: "儲存草稿" }).click();
+  await expect(create).toBeHidden();
+  await calendar.getByRole("button", { name: "新增行程", exact: true }).click();
+  await expect(name).toHaveValue("保留行程");
+  await name.fill("");
   await page.keyboard.press("Escape");
   await expect(create).toBeHidden();
 });
 
-test("設定修改與捨棄", async ({ page }) => {
-  await open(page, "/ui?category=blocks");
+test("記帳提示跟隨欄位，變更結算日會更新本期日期", async ({ page, isMobile }) => {
+  await open(page, "/ui?category=blocks&example=SettingsWorkspace");
   const settings = example(page, "SettingsWorkspace");
-  const field = settings.getByLabel("顯示名稱", { exact: true });
+  if (isMobile) await settings.getByRole("button", { name: "個人資料", exact: true }).click();
+  const nav = isMobile ? page.getByRole("dialog", { name: "設定分類" }) : settings;
+  await nav.getByRole("button", { name: "記帳偏好" }).click();
+  await settings.getByRole("button", { name: "編輯記帳偏好" }).click();
+  const form = page.getByRole("dialog", { name: "編輯記帳偏好" });
+  const currency = form.getByRole("button", { name: /主要幣別/ });
+  await expect(currency).toHaveAccessibleDescription("切換幣別不會換算原有紀錄。");
+  const budget = form.getByRole("textbox", { name: "每月個人預算" });
+  await expect(budget).toHaveAccessibleDescription("設為 0 表示不限額。");
+  const day = form.getByRole("textbox", { name: "每月結算日" });
+  await expect(day).toHaveAccessibleDescription("本期至今 12/1 – 12/15");
+  await day.fill("18");
+  await day.press("Tab");
+  await expect(day).toHaveAccessibleDescription("本期至今 11/18 – 12/15");
+});
+
+test("設定修改與捨棄", async ({ page }) => {
+  await open(page, "/ui?category=blocks&example=SettingsWorkspace");
+  const settings = example(page, "SettingsWorkspace");
+  await settings.getByRole("button", { name: "編輯個人資料" }).click();
+  const edit = page.getByRole("dialog", { name: "編輯個人資料" });
+  const field = edit.getByLabel("顯示名稱", { exact: true });
   const value = await field.inputValue();
   await field.fill("");
-  await settings.getByRole("button", { name: "儲存變更" }).click();
+  await edit.getByRole("button", { name: "儲存變更" }).click();
   await expect(field).toBeFocused();
   await expect(field).toHaveAccessibleDescription("請輸入顯示名稱。");
   await field.fill("測試名稱");
-  await settings.getByRole("button", { name: "捨棄變更" }).click();
+  await edit.getByRole("button", { name: "取消" }).click();
+  const exit = page.getByRole("dialog", { name: "離開設定編輯？" });
+  await exit.getByRole("button", { name: "繼續編輯" }).click();
+  await expect(field).toHaveValue("測試名稱");
+  await expect(edit.getByRole("button", { name: "取消" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await exit.getByRole("button", { name: "儲存草稿" }).click();
+  await expect(edit).toBeHidden();
+  await expect(settings.getByText("測試名稱")).toHaveCount(0);
+  await settings.getByRole("button", { name: "繼續編輯草稿" }).click();
+  await expect(field).toHaveValue("測試名稱");
+  await edit.getByRole("button", { name: "取消" }).click();
+  await exit.getByRole("button", { name: "捨棄並離開" }).click();
+  await settings.getByRole("button", { name: "編輯個人資料" }).click();
   await expect(field).toHaveValue(value);
 });
 
+test("抽屜在退出後可接續草稿", async ({ page }) => {
+  await open(page, "/ui?category=feedback&example=Drawer");
+  const drawer = example(page, "Drawer");
+  await drawer.getByRole("button", { name: "右側" }).click();
+  const toggle = page.getByRole("switch", { name: "行前提醒" });
+  const enabled = await toggle.isChecked();
+  await toggle.press("Space");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await page.getByRole("button", { name: "儲存草稿" }).click();
+  await drawer.getByRole("button", { name: "右側" }).click();
+  await expect(toggle).toBeChecked({ checked: !enabled });
+});
+
 test("成員表單引導修正，取消移除後保留成員", async ({ page, isMobile }) => {
-  await open(page, "/ui?category=blocks");
+  await open(page, "/ui?category=blocks&example=SettingsWorkspace");
   const settings = example(page, "SettingsWorkspace");
-  if (isMobile) await settings.getByRole("button", { name: "個人資料" }).click();
+  if (isMobile) await settings.getByRole("button", { name: "個人資料", exact: true }).click();
   const nav = isMobile ? page.getByRole("dialog", { name: "設定分類" }) : settings;
   await nav.getByRole("button", { name: /^空間與成員/ }).click();
   await settings.getByRole("tab", { name: "成員管理" }).click();
@@ -210,6 +281,14 @@ test("成員表單引導修正，取消移除後保留成員", async ({ page, is
   await form.getByRole("button", { name: "新增成員" }).click();
   await expect(form.getByLabel("成員名稱")).toBeFocused();
   await form.getByRole("button", { name: "取消" }).click();
+  await settings.getByRole("button", { name: "新增成員" }).click();
+  await form.getByLabel("成員名稱").fill("成員草稿");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "儲存草稿" }).click();
+  await settings.getByRole("button", { name: "新增成員" }).click();
+  await expect(form.getByLabel("成員名稱")).toHaveValue("成員草稿");
+  await form.getByRole("button", { name: "取消" }).click();
+  await page.getByRole("button", { name: "捨棄並離開" }).click();
   const remove = settings.getByRole("button", { name: /^移除 / }).first();
   await remove.click();
   await page.getByRole("dialog", { name: "移除成員" }).getByRole("button", { name: "取消" }).click();
@@ -217,8 +296,8 @@ test("成員表單引導修正，取消移除後保留成員", async ({ page, is
 });
 
 test("主要工作區畫面", async ({ page }) => {
-  await open(page, "/ui?category=blocks");
-  for (const name of ["CalendarWorkspace", "SettingsWorkspace", "HouseholdDashboard"]) {
+  for (const name of ["CalendarWorkspace", "SettingsWorkspace", "HouseholdDashboard", "SystemOverview"]) {
+    await open(page, `/ui?category=blocks&example=${name}`);
     const workspace = example(page, name);
     await workspace.scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready);
@@ -242,7 +321,7 @@ test("平板寬度的側欄切換與鍵盤操作", async ({ page }) => {
 });
 
 test("行程刪除前確認，刪除後可復原", async ({ page }) => {
-  await open(page, "/ui?category=blocks");
+  await open(page, "/ui?category=blocks&example=CalendarWorkspace");
   const calendar = example(page, "CalendarWorkspace");
   const event = calendar.getByRole("button", { name: /河濱野餐/ }).first();
   await event.click();

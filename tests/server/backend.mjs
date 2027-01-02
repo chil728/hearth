@@ -221,6 +221,34 @@ try {
     },
   };
   await status(setPreferences(settings), 200);
+  // Calendar and accounting drafts share one save. If either baseline is stale,
+  // reject the whole change, including unrelated fields in the same request.
+  for (const expected of [
+    { calendar: null },
+    { accounting: { ...settings.accounting, currency: "TWD" } },
+    { calendar: { ...settings.calendar, showWeekends: true } },
+  ]) {
+    await status(change({
+      type: "preferences",
+      expected,
+      preferences: {
+        accounting: { ...settings.accounting, monthlyBudget: 16000 },
+        calendar: { ...settings.calendar, density: "comfortable" },
+      },
+    }), 409);
+  }
+  assert.deepEqual((await (await get(member)).json()).preferences.calendar, settings.calendar);
+  const responses = await Promise.all([8000, 9000].map((monthlyBudget) => change({
+    type: "preferences",
+    expected: { accounting: settings.accounting },
+    preferences: { accounting: { ...settings.accounting, monthlyBudget } },
+  })));
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  const current = (await (await get(member)).json()).preferences.accounting;
+  assert.ok([8000, 9000].includes(current.monthlyBudget));
+  await status(change({
+    type: "preferences", expected: { accounting: current }, preferences: { accounting: settings.accounting },
+  }), 200);
   await Promise.all([
     status(setPreferences({ scale: "lg" }), 200),
     status(setPreferences({ timeFormat: "12h" }), 200),

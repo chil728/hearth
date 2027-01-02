@@ -44,8 +44,11 @@ async function snapshot() {
 }
 export type SystemSnapshot = Awaited<ReturnType<typeof snapshot>>;
 
-export async function readSystem() {
-  await administrator();
+export async function readSystem(req: Request) {
+  const user = await administrator();
+  const expected = req.headers.get("x-hearth-user");
+  if (expected && expected !== user._id)
+    throw new ApiError(401, "登入帳號已變更，請重新登入。");
   return snapshot();
 }
 

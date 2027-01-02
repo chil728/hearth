@@ -1,6 +1,8 @@
 export { HearthLandscape } from "./primitives/hearth-landscape";
+export { clearWorkspaceDrafts } from "./patterns/unsaved-changes";
 export { FormActions, ConfirmDialog } from "./patterns/actions";
 export { WorkspaceShell } from "./patterns/workspace-shell";
+export { Skeleton, type SkeletonLayout } from "./composites/feedback/skeleton";
 export { PageStatus } from "./patterns/page-status";
 export { ModuleBoard, useBoardEditor, type BoardEditor } from "./patterns/module-board";
 export { Tooltip } from "./primitives/tooltip";
@@ -41,7 +43,7 @@ export { WheelPicker } from "./composites/forms/wheel-picker";
 export {
   AccountingPreferences,
   CalendarPreferences as CalendarPreferenceFields,
-  SetupBudgetPreview,
+  CalendarPreferenceEditor,
   SetupRow,
   SetupRowList,
   SetupTimePair,

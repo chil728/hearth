@@ -20,6 +20,7 @@ export default async function Page({
   const googleAvailable = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   return (
     <SetupFlow
+      key={who.user._id}
       initialTheme={readTheme((await cookies()).get("hearth-theme")?.value)}
       userId={who.user._id}
       email={who.user.profile.email}

@@ -1,6 +1,8 @@
 "use client";
 
 import { emailError, evaluatePassword, genders, passwordError } from "@/domain/account-fields";
+import { useDraftStore, useExitPrompt, useUnsavedChanges } from "../../patterns/unsaved-changes";
+import { useSettingsDraft } from "./settings-workspace-draft";
 import { ConfirmDialog, FormActions } from "../../patterns/actions";
 
 import { usePanelWidth } from "../../composites/layout/resize";
@@ -9,7 +11,7 @@ import {
   type CSSProperties,
   type FormEvent,
   type ReactNode,
-  useEffect,
+  type Ref,
   useId,
   useLayoutEffect,
   useRef,
@@ -36,15 +38,15 @@ import {
   useInsetSidebar,
 } from "../../patterns/inset-shell";
 import { Pagination, Tabs } from "../../composites/layout/navigation";
-import { Select } from "../../composites/forms/pickers";
+import { DropdownMenu, Select } from "../../composites/forms/pickers";
 import { SearchField } from "../../primitives/search";
 import { type Theme, ThemeSwitch } from "../../primitives/theme";
 import {
-  accountingPreferenceRows,
-  calendarPreferenceRows,
+  AccountingPreferences,
+  CalendarPreferences,
+  CURRENCY_OPTIONS,
   CURRENCY_PREFIX,
-  SetupBudgetPreview,
-  SetupWeekPreview,
+  SetupRow,
 } from "./preference-fields";
 import styles from "./settings-workspace.module.css";
 
@@ -103,7 +105,18 @@ export type SettingsDeviceSession = {
   current?: boolean;
 };
 
+type SaveResult = {
+  home?: boolean;
+  preferences?: boolean;
+  user?: boolean;
+  message?: string;
+};
+
+type ReportError = (message: string) => void;
+type AppearanceChange<T> = ((value: T) => void) | ((value: T) => Promise<boolean>);
+
 export type SettingsWorkspaceProps = {
+  firstSearchResultRef?: Ref<HTMLButtonElement>;
   today?: string;
   time?: string;
   tab?: string;
@@ -121,33 +134,33 @@ export type SettingsWorkspaceProps = {
   twoFactorEnabled?: boolean;
   timeFormat?: "24h" | "12h";
   theme?: Theme;
-  onThemeChange?: (theme: Theme) => void;
+  onThemeChange?: AppearanceChange<Theme>;
   scale?: InsetShellScale;
-  onScaleChange?: (scale: InsetShellScale) => void;
+  onScaleChange?: AppearanceChange<InsetShellScale>;
   language?: InsetShellLanguage;
-  onLanguageChange?: (language: InsetShellLanguage) => void;
+  onLanguageChange?: AppearanceChange<InsetShellLanguage>;
   sidebarMode?: InsetSidebarMode;
-  onSidebarModeChange?: (mode: InsetSidebarMode) => void;
+  onSidebarModeChange?: AppearanceChange<InsetSidebarMode>;
   query?: string;
   onQueryChange?: (query: string) => void;
   accountActions?: {
     preferences: object;
-    details?: {username:string;age:number;gender:string};
-    applications: {id:string;email:string}[];
-    review:(id:string,approve:boolean)=>Promise<boolean>;
-    googleLinked:boolean;
-    googleFailed:boolean;
-    linkGoogle:()=>Promise<void>;
+    details?: { username: string; age: number; gender: string };
+    applications: { id: string; email: string }[];
+    review: (id: string, approve: boolean, onError: ReportError) => Promise<boolean>;
+    googleLinked: boolean;
+    googleFailed: boolean;
+    linkGoogle: () => Promise<void>;
     save: (changes: {
       profile?: SettingsProfile;
       details?: { age: number; gender: (typeof genders)[number] };
       calendar?: SettingsCalendarPrefs;
       accounting?: SettingsAccountingPrefs;
       home?: SettingsHousehold;
-    }) => Promise<boolean>;
-    add: (name: string, email: string, password: string) => Promise<boolean>;
+    }) => Promise<SaveResult>;
+    add: (name: string, email: string, password: string, onError: ReportError) => Promise<boolean>;
     remove: (id: string) => Promise<boolean>;
-    password: (current: string, password: string) => Promise<boolean>;
+    password: (current: string, password: string, onError: ReportError) => Promise<boolean>;
     revoke: (id: string) => Promise<boolean>;
     timeFormat: (value: "12h" | "24h") => Promise<boolean>;
   };
@@ -201,7 +214,7 @@ const menuEnglish: Record<string, string> = {
 };
 const ALL_SECTIONS = NAV_GROUPS.flatMap((group) => group.items);
 const SESSIONS_PER_PAGE = 6;
-const regionalIds = new Set(["appearance-language", "appearance-time-format"]);
+
 
 function deviceIcon(device: string): IconName {
   if (/iPad|tablet/i.test(device)) return "tablet-android";
@@ -237,41 +250,181 @@ const SCALE_OPTIONS = [
   { value: "lg", label: "較大" },
 ] as const satisfies readonly { value: InsetShellScale; label: string }[];
 
-const SCALE_LABELS: Record<InsetShellScale, string> = {
-  sm: "較小",
-  md: "標準",
-  lg: "較大",
-};
-
 const LANGUAGE_OPTIONS = [
   { value: "zh-Hant", label: "繁體中文" },
   { value: "en", label: "English" },
 ] as const satisfies readonly { value: InsetShellLanguage; label: string }[];
 
 const SIDEBAR_MODE_OPTIONS = [
-  { value: "expanded", label: "展開", icon: "left-panel-open-outline" },
-  { value: "icon", label: "圖示", icon: "dock-to-left-outline" },
-  { value: "hidden", label: "隱藏", icon: "left-panel-close-outline" },
-] as const satisfies readonly {
-  value: InsetSidebarMode;
-  label: string;
-  icon: "left-panel-open-outline" | "dock-to-left-outline" | "left-panel-close-outline";
-}[];
+  { value: "expanded", label: "展開" },
+  { value: "icon", label: "圖示" },
+  { value: "hidden", label: "隱藏" },
+] as const;
 
 const TIME_FORMAT_OPTIONS = [
   { value: "24h", label: "24 小時制" },
   { value: "12h", label: "12 小時制" },
 ] as const;
 
-
-type SearchableRow = {
-  id: string;
+type Destination = {
   section: SettingsSectionId;
-  keywords: string;
-  node: ReactNode;
+  tab?: string;
+  field?: string;
 };
 
+type Match = Destination & { label: string };
+
+function findSettings(
+  query: string, admin: boolean, live: boolean, details: boolean, hasBudget: boolean,
+) {
+  const matches: Match[] = [];
+  if (!query) return matches;
+
+  function add(target: Destination, label: string, terms = "") {
+    if (`${label} ${terms}`.toLowerCase().includes(query)) matches.push({ ...target, label });
+  }
+
+  for (const group of NAV_GROUPS) {
+    for (const section of group.items) {
+      add({ section: section.id }, section.label, `${menuEnglish[section.id]} ${group.label} ${menuEnglish[group.id]}`);
+    }
+  }
+  add({ section: "profile", field: "avatar" }, "更換頭像", "avatar");
+  add({ section: "profile", field: "name" }, "顯示名稱", "姓名 name");
+  add({ section: "profile", field: "email" }, "電子郵件", "信箱 email");
+  if (details) {
+    add({ section: "profile", field: "username" }, "用戶名", "帳號 username");
+    add({ section: "profile", field: "age" }, "年齡", "歲 age");
+    add({ section: "profile", field: "gender" }, "性別", "gender");
+  }
+  add({ section: "profile", field: "phone" }, "聯絡電話", "手機 phone");
+  add({ section: "profile", field: "note" }, "個人備註", "分工 簡介 note");
+
+  add({ section: "security", tab: "" }, "登入方式", "sign in");
+  if (live) add({ section: "security", field: "google" }, "Google 登入", "綁定");
+  else add({ section: "security", field: "twoFactor" }, "兩步驟驗證", "2FA");
+  add({ section: "security", field: "password" }, "變更密碼", "登入密碼 password");
+  add({ section: "security", tab: "devices" }, "登入裝置", "登入紀錄 本機 登出 devices sessions");
+
+  add({ section: "appearance", tab: "" }, "主題與版面");
+  add({ section: "appearance", field: "theme" }, "外觀主題", "深色 淺色 跟隨系統 theme dark light");
+  add({ section: "appearance", field: "scale" }, "顯示大小", "字體大小 介面大小 較小 標準 較大 scale font size");
+  add({ section: "appearance", field: "sidebar" }, "桌面側邊欄", "側欄 展開 圖示 隱藏 sidebar");
+  add({ section: "appearance", tab: "region" }, "語言與時間");
+  add({ section: "appearance", tab: "region", field: "language" }, "導覽與日期語言", "繁體中文 english language");
+  add({ section: "appearance", tab: "region", field: "timeFormat" }, "時間格式", "24 小時制 12 小時制 time format");
+
+  add({ section: "calendar", field: "weekStart" }, "每週起始日", "週日 週一 week start");
+  add({ section: "calendar", field: "density" }, "時間格密度", "精簡 標準 高度 density");
+  add({ section: "calendar", field: "startHour" }, "開始時間", "顯示時間區間 hours");
+  add({ section: "calendar", field: "endHour" }, "結束時間", "顯示時間區間 hours");
+  add({ section: "calendar", field: "showWeekends" }, "顯示週末", "週六 週日 weekends");
+  if (!live) {
+    add({ section: "calendar", field: "channel" }, "通知管道", "推播 電子郵件 notification channel");
+    add({ section: "calendar", field: "advance" }, "預設提前提醒", "分鐘 reminder");
+    add({ section: "calendar", field: "instant" }, "行程異動通知", "提醒 alert");
+    add({ section: "calendar", field: "digest" }, "每週摘要", "digest");
+  }
+
+  add({ section: "accounting", field: "currency" }, "主要幣別", "貨幣 新台幣 美元 日圓 港幣 currency");
+  add({ section: "accounting", field: "monthlyBudget" }, "每月個人預算", "預算上限 支出 budget");
+  add({ section: "accounting", field: "settlementDay" }, "每月結算日", "記帳週期 本期至今 settlement");
+  if (!live) {
+    if (hasBudget) add({ section: "accounting", field: "threshold" }, "預算提醒門檻", "超支 警告 threshold");
+    add({ section: "accounting", field: "reminder" }, "結算日提醒", "月底 通知");
+  }
+
+  add({ section: "household", tab: "" }, "空間設定", admin ? "共享空間" : "個人空間");
+  add({ section: "household", field: "home" }, "空間名稱", "家庭名稱 household space name");
+  add({ section: "household", field: "timezone" }, "空間時區", "台北 地區 timezone");
+  add({ section: "household", field: "export" }, "匯出設定", "備份 JSON 下載 export");
+  add({ section: "household", tab: "members" }, admin ? "成員管理" : "成員名單", "members");
+  if (admin) add({ section: "household", tab: "members", field: "add" }, "新增成員", "加入 邀請");
+
+  // Exact names win over incidental keyword matches when Enter selects the first hit.
+  return matches.sort((a, b) => Number(b.label === query) - Number(a.label === query));
+}
+
+function ApplicationReview({
+  id, email, review, notify,
+}: {
+  id: string;
+  email: string;
+  review: NonNullable<SettingsWorkspaceProps["accountActions"]>["review"];
+  notify: Notify;
+}) {
+  const [pending, setPending] = useState<"approve" | "reject">();
+  const [confirm, setConfirm] = useState<"approve" | "reject">();
+  const [error, setError] = useState("");
+  async function act(approve: boolean) {
+    if (pending) return;
+    setPending(approve ? "approve" : "reject");
+    setError("");
+    try {
+      if (await review(id, approve, setError)) {
+        notify(approve ? `已核准 ${email} 加入` : `已拒絕 ${email} 的申請`, "success");
+      }
+    } finally {
+      setPending(undefined);
+      setConfirm(undefined);
+    }
+  }
+
+  return (
+    <li>
+      <div className={styles.actionRow}>
+        <span>{email}</span>
+        <div className={styles.actions}>
+          <Button variant="ghost" tone="danger" disabled={!!pending} aria-haspopup="dialog"
+            onClick={() => setConfirm("reject")}>拒絕</Button>
+          <Button tone="success" disabled={!!pending} aria-busy={pending === "approve"}
+            aria-haspopup="dialog" onClick={() => setConfirm("approve")}>{pending === "approve" ? "核准中…" : "核准加入"}</Button>
+        </div>
+      </div>
+      {error && <Alert tone="danger">{error}</Alert>}
+      <ConfirmDialog
+        title={confirm === "approve" ? "核准加入申請" : "拒絕加入申請"}
+        message={confirm === "approve" ? `允許 ${email} 以成員身分加入空間？` : `拒絕後會刪除 ${email} 的申請，對方可以重新申請。`}
+        tone={confirm === "approve" ? "success" : "danger"}
+        confirmLabel={confirm === "approve" ? "確認核准" : "確認拒絕"}
+        open={!!confirm}
+        onClose={() => setConfirm(undefined)}
+        onConfirm={() => act(confirm === "approve")}
+      />
+    </li>
+  );
+}
+
+const conflictLabels: Record<string, string> = {
+  name: "名稱", phone: "聯絡電話", note: "個人備註", src: "頭像", email: "電子郵件",
+  age: "年齡", gender: "性別", timezone: "空間時區", currency: "主要幣別",
+  monthlyBudget: "每月個人預算", settlementDay: "結算日", weekStart: "每週起始日",
+  showWeekends: "顯示週末", density: "時間格密度", startHour: "開始時間", endHour: "結束時間",
+};
+
+function settingValue(key: string, value: unknown) {
+  if (typeof value === "boolean") return value ? "開啟" : "關閉";
+  if (key === "src") return AVATAR_PRESETS.find((item) => item.src === value)?.label ?? "—";
+  if (key === "timezone") return TIMEZONE_OPTIONS.find((item) => item.value === value)?.label ?? String(value);
+  if (key === "monthlyBudget" && value === 0) return "不限額";
+  if (key === "startHour" || key === "endHour") return `${String(value).padStart(2, "0")}:00`;
+  if (key !== "weekStart" && key !== "density") return String(value || "—");
+  return [
+    { value: "sun", label: "週日" }, { value: "mon", label: "週一" },
+    { value: "comfortable", label: "標準" }, { value: "compact", label: "精簡" },
+  ].find((option) => option.value === value)?.label ?? String(value);
+}
+
+const editors = {
+  profile: { label: "個人資料", field: "name" },
+  household: { label: "空間設定", field: "home" },
+  calendar: { label: "行事曆偏好", field: "weekStart" },
+  accounting: { label: "記帳偏好", field: "currency" },
+};
+type Editor = keyof typeof editors;
+
 export function SettingsWorkspace({
+  firstSearchResultRef,
   today,
   time,
   tab: controlledTab,
@@ -307,11 +460,12 @@ export function SettingsWorkspace({
   onNotify,
   embedded = false,
 }: SettingsWorkspaceProps) {
-  const rail = usePanelWidth("設定分類寬度",204,176,320,settingsWidth,onSettingsWidthChange);
+  const rail = usePanelWidth("設定分類寬度", 204, 176, 320, settingsWidth, onSettingsWidthChange);
   const uid = useId();
   const insetSidebar = useInsetSidebar();
   const inShell = Boolean(insetSidebar);
-  const dialogLayout = insetSidebar?.isDesktop === false ? "stack" : "inline";
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const destination = useRef<Destination | null>(null);
   const { notify: localNotify, toast } = useToast();
   const notify = onNotify ?? localNotify;
 
@@ -342,92 +496,174 @@ export function SettingsWorkspace({
   }
   const trimmedQuery = query.trim().toLowerCase();
 
-  // Live appearance controls
-  const [uncontrolledTheme, setUncontrolledTheme] = useState<Theme>("system");
+
+  const [uncontrolledTheme, setTheme] = useState<Theme>("system");
   const theme = controlledTheme ?? uncontrolledTheme;
-  function handleThemeChange(next: Theme) {
-    if (controlledTheme === undefined) {
-      setUncontrolledTheme(next);
-    }
-    onThemeChange?.(next);
-  }
-
-  const [uncontrolledScale, setUncontrolledScale] = useState<InsetShellScale>("md");
+  const [uncontrolledScale, setScale] = useState<InsetShellScale>("md");
   const scale = controlledScale ?? uncontrolledScale;
-  function handleScaleChange(next: InsetShellScale) {
-    if (controlledScale === undefined) {
-      setUncontrolledScale(next);
-    }
-    onScaleChange?.(next);
-    if (!accountActions) notify(`顯示大小已切換為${SCALE_LABELS[next]}`);
-  }
-
-  useEffect(() => {
-    if (inShell || embedded) return;
-    const root = document.documentElement;
-    if (scale === "md") {
-      delete root.dataset.scale;
-    } else {
-      root.dataset.scale = scale;
-    }
-    return () => {
-      delete root.dataset.scale;
-    };
-  }, [embedded, inShell, scale]);
-
-  const [uncontrolledLanguage, setUncontrolledLanguage] = useState<InsetShellLanguage>("zh-Hant");
+  const [uncontrolledLanguage, setLanguage] = useState<InsetShellLanguage>("zh-Hant");
   const language = controlledLanguage ?? uncontrolledLanguage;
-  function handleLanguageChange(next: InsetShellLanguage) {
-    if (controlledLanguage === undefined) {
-      setUncontrolledLanguage(next);
-    }
-    onLanguageChange?.(next);
-  }
-
-  const [uncontrolledSidebarMode, setUncontrolledSidebarMode] =
-    useState<InsetSidebarMode>("expanded");
-  const sidebarMode = controlledSidebarMode ?? insetSidebar?.mode ?? uncontrolledSidebarMode;
-  function handleSidebarModeChange(next: InsetSidebarMode) {
-    if (controlledSidebarMode === undefined) {
-      setUncontrolledSidebarMode(next);
-    }
-    if (onSidebarModeChange) onSidebarModeChange(next);
-    else insetSidebar?.setMode(next);
-  }
-
-  const [localTimeFormat, setTimeFormat] = useState<"24h" | "12h">(initialTimeFormat);
+  const [uncontrolledMode, setMode] = useState<InsetSidebarMode>("expanded");
+  const sidebarMode = controlledSidebarMode ?? insetSidebar?.mode ?? uncontrolledMode;
+  const [localTimeFormat, setTimeFormat] = useState(initialTimeFormat);
   const timeFormat = accountActions ? initialTimeFormat : localTimeFormat;
 
-  // Saved snapshots & editable drafts
-  const [savedProfile, setSavedProfile] = useState<SettingsProfile>(initialProfile);
-  const [draftProfile, setDraftProfile] = useState<SettingsProfile>(initialProfile);
+  const [failedAppearance, setFailedAppearance] = useState<string[]>([]);
+  const appearanceRequests = useRef(new Map<string, symbol>());
+  const [applying, setApplying] = useState(0);
+  async function applyAppearance(label: string, action: () => ReturnType<AppearanceChange<unknown>>) {
+    const request = Symbol();
+    appearanceRequests.current.set(label, request);
+    setFailedAppearance((fields) => fields.filter((field) => field !== label));
+    setApplying((count) => count + 1);
+    let failed = false;
+    try {
+      failed = (await action()) === false;
+    } catch {
+      failed = true;
+    } finally {
+      // A later choice supersedes a failure for this field only.
+      if (appearanceRequests.current.get(label) === request) {
+        appearanceRequests.current.delete(label);
+        if (failed) setFailedAppearance((fields) => [...fields, label]);
+      }
+      setApplying((count) => count - 1);
+    }
+  }
+
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState("");
+  const [reviewChanges, setReviewChanges] = useState(false);
+  const [editing, setEditing] = useState<Editor>();
+  const editorRef = useRef<HTMLDivElement>(null);
   const [profileErrors, setProfileErrors] = useState<{ name?: string; email?: string }>({});
-
-  const initialDetails = accountActions?.details;
-  const [savedDetails, setSavedDetails] = useState(initialDetails);
-  const [draftDetails, setDraftDetails] = useState(initialDetails);
-
-  const [savedHousehold, setSavedHousehold] = useState<SettingsHousehold>(initialHousehold);
-  const [draftHousehold, setDraftHousehold] = useState<SettingsHousehold>(initialHousehold);
   const [householdError, setHouseholdError] = useState<string>();
-
   const [localMembers, setLocalMembers] = useState(initialMembers);
   const members = accountActions || onMembersChange ? initialMembers : localMembers;
   const setMembers = onMembersChange ?? setLocalMembers;
   const isAdmin = initialProfile.role === "管理員";
 
-  const [savedCalendar, setSavedCalendar] = useState<SettingsCalendarPrefs>(initialCalendarPrefs);
-  const [draftCalendar, setDraftCalendar] = useState<SettingsCalendarPrefs>(initialCalendarPrefs);
+  const sync = Boolean(accountActions) && !saving;
+  const profile = useSettingsDraft(initialProfile, sync, "profile");
+  const details = useSettingsDraft({
+    age: accountActions?.details?.age, gender: accountActions?.details?.gender,
+  }, sync, "details");
+  const household = useSettingsDraft(initialHousehold, sync, "household");
+  const calendar = useSettingsDraft(initialCalendarPrefs, sync, "calendar");
+  const accounting = useSettingsDraft(initialAccountingPrefs, sync, "accounting");
+  const { saved: savedProfile, draft: draftProfile } = profile;
+  const { saved: savedHousehold, draft: draftHousehold } = household;
+  const draftCalendar = calendar.draft;
+  const draftAccounting = accounting.draft;
+  const profileDirty = profile.dirty || details.dirty;
+  const drafts = [profile, details, household, calendar, accounting];
+  const anyDirty = drafts.some((item) => item.dirty);
+  const scopes = [
+    household.dirty && "空間",
+    calendar.dirty && "行事曆",
+    accounting.dirty && "記帳偏好",
+    profileDirty && "個人資料",
+  ].filter(Boolean).join("、");
+  const groups = { profile: [profile, details], household: [household], calendar: [calendar], accounting: [accounting] };
+  const changes = {
+    pending: saving,
+    save: () => drafts.every((draft) => draft.keep()),
+    discard: () => {
+      for (const draft of drafts) if (draft.resumed) draft.clear();
+    },
+  };
+  const exit = useExitPrompt("離開設定編輯？", changes);
+  useUnsavedChanges(!embedded && (anyDirty || saving), changes);
 
-  const [savedAccounting, setSavedAccounting] =
-    useState<SettingsAccountingPrefs>(initialAccountingPrefs);
-  const [draftAccounting, setDraftAccounting] =
-    useState<SettingsAccountingPrefs>(initialAccountingPrefs);
+  function finishEditing() {
+    for (const draft of drafts) draft.discard();
+    setEditing(undefined);
+    setProfileErrors({});
+    setHouseholdError(undefined);
+    setSaveError("");
+  }
+
+  function requestClose() {
+    if (savingRef.current) return;
+    if (anyDirty) exit.request(finishEditing);
+    else {
+      changes.discard();
+      finishEditing();
+    }
+  }
+
+  function edit(section: Editor, field: string = editors[section].field) {
+    destination.current = { section, field };
+    for (const item of groups[section]) item.resume();
+    setEditing(section);
+  }
+
+  function editButton(section: Editor) {
+    const parked = groups[section].some((item) => item.parked);
+    return (
+      <Button variant="secondary" icon="edit-outline" aria-haspopup="dialog" onClick={() => edit(section)}>
+        {parked ? "繼續編輯草稿" : `編輯${editors[section].label}`}
+      </Button>
+    );
+  }
+
+  const conflicts = drafts.flatMap((scope) => scope.conflicts.map(({ key, before, after }) => ({
+    label: key === "name" ? (scope === household ? "空間名稱" : "顯示名稱") : conflictLabels[key] ?? key,
+    before: settingValue(key, before),
+    after: settingValue(key, after),
+  })));
+  if (!anyDirty && saveError) setSaveError("");
+
+  function resolveConflicts(useLatest: boolean) {
+    for (const draft of drafts) draft.resolve(useLatest);
+    setReviewChanges(false);
+    setSaveError("");
+  }
+
+  function openSetting(target: Destination) {
+    destination.current = target;
+    if (target.field && target.section in editors &&
+        !["username", "add", "export"].includes(target.field) &&
+        !(target.field === "email" && accountActions)) {
+      edit(target.section as Editor, target.field);
+    }
+    if (trimmedQuery) updateQuery("");
+    if (target.section !== activeSection || tab !== (target.tab ?? "")) {
+      selectSection(target.section, target.tab);
+    }
+  }
+
+  // In the app a history change can render later than clearing search. Wait for
+  // both steps before focusing, including when the result lives in a second tab.
+  useLayoutEffect(() => {
+    const target = destination.current;
+    const host = editing ? editorRef.current : scrollRef.current;
+    if (!target || !host || trimmedQuery || (editing ? target.section !== editing :
+        target.section !== activeSection || (target.tab ?? "") !== tab)) return;
+    const region = target.field
+      ? host.querySelector<HTMLElement>(`[data-setting="${target.field}"]`)
+      : host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?? host.querySelector<HTMLElement>(activeSection === "profile" ? "[data-heading]" : "[data-setting]");
+    if (!region) return;
+    destination.current = null;
+    const input = region.querySelector<HTMLElement>(
+      'input:checked, input:not([type="hidden"], [type="radio"]), textarea',
+    );
+    const focus = input ?? region.querySelector<HTMLElement>("button:enabled") ?? region;
+    focus.focus({ preventScroll: true });
+    region.scrollIntoView({ block: "nearest" });
+  });
 
   // Security states
   const [twoFactor, setTwoFactor] = useState(initialTwoFactor);
   const [localSessions, setSessions] = useState<readonly SettingsDeviceSession[]>(initialSessions);
-  const sessions = accountActions ? initialSessions : localSessions;
+  const sessions = [...(accountActions ? initialSessions : localSessions)].sort(
+    (a, b) => Number(!!b.current) - Number(!!a.current),
+  );
+  const [revoke, setRevoke] = useState<SettingsDeviceSession | "others" | null>(null);
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState("");
   const [sessionPage, setSessionPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(sessions.length / SESSIONS_PER_PAGE));
   const currentPage = Math.min(sessionPage, pageCount);
@@ -446,241 +682,154 @@ export function SettingsWorkspace({
   const [navOpen, setNavOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [passwordPending, setPasswordPending] = useState(false);
-  const [passwordFailed, setPasswordFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [passwordFailed, setPasswordFailed] = useState("");
   const [addingMember, setAddingMember] = useState(false);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [addMemberName, setAddMemberName] = useState("");
   const [addMemberEmail, setAddMemberEmail] = useState("");
-  const [addMemberFailed, setAddMemberFailed] = useState(false);
+  const [addMemberFailed, setAddMemberFailed] = useState("");
   const [addMemberErrors, setAddMemberErrors] = useState<{ name?: string; email?: string }>({});
   const [removingMember, setRemovingMember] = useState<SettingsMember | null>(null);
 
-  // Sliding sub-nav indicator
-  const navRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [indicator, setIndicator] = useState<{ top: number; height: number } | null>(null);
-  const [animated, setAnimated] = useState(false);
-
-  useLayoutEffect(() => {
-    const list = navRef.current;
-    if (!list || trimmedQuery) {
-      setIndicator(null);
-      return;
-    }
-
-    const measure = () => {
-      const btn = list.querySelector<HTMLElement>(`[data-section="${activeSection}"]`);
-      if (!btn) {
-        setIndicator(null);
-        return;
-      }
-      const listRect = list.getBoundingClientRect();
-      const btnRect = btn.getBoundingClientRect();
-      const nextTop = Math.round(btnRect.top - listRect.top);
-      const nextHeight = Math.round(btnRect.height);
-      setIndicator((prev) => {
-        if (prev && (prev.top !== nextTop || prev.height !== nextHeight)) {
-          setAnimated(true);
-        }
-        return { top: nextTop, height: nextHeight };
-      });
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [activeSection, trimmedQuery]);
-
-  // Adopt changes from another tab without discarding an open draft.
-  useEffect(() => {
-    if (
-      accountActions &&
-      draftCalendar === savedCalendar &&
-      initialCalendarPrefs !== savedCalendar
-    ) {
-      setSavedCalendar(initialCalendarPrefs);
-      setDraftCalendar(initialCalendarPrefs);
-    }
-  }, [accountActions, initialCalendarPrefs, draftCalendar, savedCalendar]);
-  useEffect(() => {
-    if (
-      accountActions &&
-      draftAccounting === savedAccounting &&
-      initialAccountingPrefs !== savedAccounting
-    ) {
-      setSavedAccounting(initialAccountingPrefs);
-      setDraftAccounting(initialAccountingPrefs);
-    }
-  }, [accountActions, initialAccountingPrefs, draftAccounting, savedAccounting]);
-
-  // Dirty checks
-  const profileDirty =
-    draftProfile.name !== savedProfile.name ||
-    draftProfile.email !== savedProfile.email ||
-    draftProfile.phone !== savedProfile.phone ||
-    draftProfile.note !== savedProfile.note ||
-    (draftProfile.src ?? "") !== (savedProfile.src ?? "");
-
-  const detailsDirty =
-    Boolean(draftDetails && savedDetails) &&
-    (draftDetails?.age !== savedDetails?.age || draftDetails?.gender !== savedDetails?.gender);
-
-  const householdDirty =
-    draftHousehold.name !== savedHousehold.name ||
-    draftHousehold.timezone !== savedHousehold.timezone;
-
-  const calendarDirty =
-    draftCalendar.weekStart !== savedCalendar.weekStart ||
-    draftCalendar.showWeekends !== savedCalendar.showWeekends ||
-    draftCalendar.density !== savedCalendar.density ||
-    draftCalendar.startHour !== savedCalendar.startHour ||
-    draftCalendar.endHour !== savedCalendar.endHour ||
-    draftCalendar.notificationChannel !== savedCalendar.notificationChannel ||
-    draftCalendar.advanceMinutes !== savedCalendar.advanceMinutes ||
-    draftCalendar.instantChangeAlert !== savedCalendar.instantChangeAlert ||
-    draftCalendar.weeklyDigest !== savedCalendar.weeklyDigest;
-
-  const accountingDirty =
-    draftAccounting.currency !== savedAccounting.currency ||
-    draftAccounting.settlementDay !== savedAccounting.settlementDay ||
-    draftAccounting.monthlyBudget !== savedAccounting.monthlyBudget ||
-    draftAccounting.alertThreshold !== savedAccounting.alertThreshold ||
-    draftAccounting.monthEndReminder !== savedAccounting.monthEndReminder;
-
-  const anyDirty =
-    profileDirty || detailsDirty || householdDirty || calendarDirty || accountingDirty;
-
   async function saveAllChanges() {
-    let hasError = false;
-    const nextProfileErrors: { name?: string; email?: string } = {};
-
-    if (!draftProfile.name.trim()) {
-      nextProfileErrors.name = "請輸入顯示名稱。";
-      hasError = true;
+    if (!anyDirty || savingRef.current) return;
+    if (conflicts.length) {
+      setReviewChanges(true);
+      return;
     }
-    const emailIssue = emailError(draftProfile.email);
-    if (emailIssue) {
-      nextProfileErrors.email = emailIssue;
-      hasError = true;
-    }
-    setProfileErrors(nextProfileErrors);
-
-    if (householdDirty && !draftHousehold.name.trim()) {
-      setHouseholdError("請輸入空間名稱。");
-      hasError = true;
-    } else {
-      setHouseholdError(undefined);
-    }
-
-    if (hasError) {
-      if (trimmedQuery) updateQuery("");
-      selectSection(nextProfileErrors.name || nextProfileErrors.email ? "profile" : "household");
-      // Changing sections may mount the field in a new tab.
-      requestAnimationFrame(() => {
-        scrollRef.current?.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus();
-      });
-      notify("請先修正標示錯誤的欄位。", "warning");
+    const name = draftProfile.name.trim() ? undefined : "請輸入顯示名稱。";
+    const email = accountActions ? undefined : emailError(draftProfile.email);
+    const homeIssue = household.dirty && !draftHousehold.name.trim() ? "請輸入空間名稱。" : undefined;
+    setProfileErrors({ name, email });
+    setHouseholdError(homeIssue);
+    if (name || email || homeIssue) {
+      if (name || email) edit("profile", name ? "name" : "email");
+      else edit("household");
       return;
     }
 
-    const cleanProfile: SettingsProfile = {
+    const cleanProfile = {
       ...draftProfile,
       name: draftProfile.name.trim(),
       email: draftProfile.email.trim(),
       phone: draftProfile.phone.trim(),
       note: draftProfile.note.trim(),
     };
-    const cleanHousehold: SettingsHousehold = {
-      ...draftHousehold,
-      name: draftHousehold.name.trim(),
-    };
-
-    if (saving) return;
-    if (accountActions) {
-      setSaving(true);
-      try {
-        if (
-          !(await accountActions.save({
-            profile: profileDirty ? cleanProfile : undefined,
-            details:
-              detailsDirty && draftDetails
-                ? {
-                    age: draftDetails.age,
-                    gender: draftDetails.gender as (typeof genders)[number],
-                  }
-                : undefined,
-            home: householdDirty ? cleanHousehold : undefined,
-            calendar: calendarDirty ? draftCalendar : undefined,
-            accounting: accountingDirty ? draftAccounting : undefined,
-          }))
-        )
-          return;
-      } finally {
-        setSaving(false);
-      }
-    }
-
-    if (detailsDirty && draftDetails) {
-      setSavedDetails(draftDetails);
-    }
-
-    if (profileDirty) {
-      setSavedProfile(cleanProfile);
-      setDraftProfile((current) => (current === draftProfile ? cleanProfile : current));
-      if (!accountActions)
-        setMembers((prev) =>
-          prev.map((member) =>
-            member.id === cleanProfile.id
+    const cleanHousehold = { ...draftHousehold, name: draftHousehold.name.trim() };
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const result: SaveResult = accountActions
+        ? await accountActions.save({
+            profile: profile.dirty ? cleanProfile : undefined,
+            details: details.dirty && details.draft.age && details.draft.gender
               ? {
-                  ...member,
-                  name: cleanProfile.name,
-                  email: cleanProfile.email,
-                  src: cleanProfile.src,
-                  note: cleanProfile.note,
+                  age: details.draft.age,
+                  gender: details.draft.gender as (typeof genders)[number],
                 }
-              : member,
-          ),
-        );
-      onProfileSave?.(cleanProfile);
-    }
+              : undefined,
+            home: household.dirty ? cleanHousehold : undefined,
+            calendar: calendar.dirty ? draftCalendar : undefined,
+            accounting: accounting.dirty ? draftAccounting : undefined,
+          })
+        : { home: true, preferences: true, user: true };
 
-    if (householdDirty) {
-      setSavedHousehold(cleanHousehold);
-      setDraftHousehold((current) => (current === draftHousehold ? cleanHousehold : current));
-      onHouseholdSave?.(cleanHousehold);
-    }
+      if (result.home && household.dirty) {
+        household.commit(cleanHousehold);
+        onHouseholdSave?.(cleanHousehold);
+      }
+      if (result.preferences && calendar.dirty) {
+        calendar.commit();
+        onCalendarSave?.(draftCalendar);
+      }
+      if (result.preferences && accounting.dirty) {
+        accounting.commit();
+        onAccountingSave?.(draftAccounting);
+      }
+      if (result.user && details.dirty) details.commit();
+      if (result.user && profile.dirty) {
+        profile.commit(cleanProfile);
+        if (!accountActions) {
+          setMembers((prev) => prev.map((member) =>
+            member.id === cleanProfile.id ? { ...member, ...cleanProfile } : member,
+          ));
+        }
+        onProfileSave?.(cleanProfile);
+      }
 
-    if (calendarDirty) {
-      setSavedCalendar(draftCalendar);
-      onCalendarSave?.(draftCalendar);
+      const completed: string[] = [];
+      const failed: string[] = [];
+      if (household.dirty) (result.home ? completed : failed).push("空間");
+      if (calendar.dirty) (result.preferences ? completed : failed).push("行事曆");
+      if (accounting.dirty) (result.preferences ? completed : failed).push("記帳偏好");
+      if (profileDirty) (result.user ? completed : failed).push("個人資料");
+      if (!failed.length) {
+        setEditing(undefined);
+        notify("已儲存設定變更", "success");
+      } else {
+        const done = completed.length ? `${completed.join("、")}已儲存，` : "";
+        const status = result.message?.includes("無法確認") ? "尚未確認" : "未儲存";
+        setSaveError(`${done}${failed.join("、")}${status}。${result.message || "請再試一次。"}`);
+      }
+    } catch {
+      setSaveError("無法確認儲存結果。請先核對最新資料。");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-
-    if (accountingDirty) {
-      setSavedAccounting(draftAccounting);
-      onAccountingSave?.(draftAccounting);
-    }
-
-    notify("已儲存設定變更", "success");
   }
 
-  function discardAllChanges() {
-    setDraftProfile(savedProfile);
-    setDraftDetails(savedDetails);
-    setDraftHousehold(savedHousehold);
-    setDraftCalendar(savedCalendar);
-    setDraftAccounting(savedAccounting);
-    setProfileErrors({});
-    setHouseholdError(undefined);
-    notify("已捨棄未儲存的變更");
+  const memberStore = useDraftStore<{ name: string; email: string }>("member");
+  const memberDirty = !!(addMemberName || addMemberEmail || initialPassword);
+  const memberChanges = {
+    save: addMemberName || addMemberEmail
+      ? () => memberStore.save({ name: addMemberName, email: addMemberEmail })
+      : undefined,
+    discard: () => memberStore.clear(),
+    pending: addingMember,
+    notice: addMemberName || addMemberEmail
+      ? "草稿只在目前分頁保留成員名稱和電子郵件，初始密碼需重新輸入。"
+      : "初始密碼不會存入草稿，離開後須重新輸入。",
+  };
+  const memberExit = useExitPrompt("離開新增成員？", memberChanges);
+  useUnsavedChanges(addMemberOpen && (memberDirty || addingMember), memberChanges);
+
+  const passwordDirty = !!(currentPassword || newPassword || confirmPassword);
+  const passwordChanges = {
+    pending: passwordPending,
+    notice: "密碼不會存入草稿，離開後須重新輸入。",
+  };
+  const passwordExit = useExitPrompt("離開密碼變更？", passwordChanges);
+  useUnsavedChanges(passwordOpen && (passwordDirty || passwordPending), passwordChanges);
+
+  function requestPasswordClose() {
+    if (passwordDirty) passwordExit.request(closePassword);
+    else closePassword();
+  }
+
+  function openMember() {
+    const kept = memberStore.read();
+    setAddMemberName(kept?.name ?? "");
+    setAddMemberEmail(kept?.email ?? "");
+    setAddMemberOpen(true);
+  }
+
+  function requestMemberClose() {
+    if (memberDirty) memberExit.request(closeAddMember);
+    else {
+      memberStore.clear();
+      closeAddMember();
+    }
   }
 
   // Member actions
   function closeAddMember() {
+    setAddMemberName("");
+    setAddMemberEmail("");
     setInitialPassword("");
     setAddMemberOpen(false);
-    setAddMemberFailed(false);
+    setAddMemberFailed("");
     setAddMemberErrors({});
   }
 
@@ -688,7 +837,7 @@ export function SettingsWorkspace({
     event.preventDefault();
     if (!isAdmin || addingMember || (accountActions && !evaluatePassword(initialPassword).valid))
       return;
-    setAddMemberFailed(false);
+    setAddMemberFailed("");
     const trimmedName = addMemberName.trim();
     const trimmedEmail = addMemberEmail.trim();
     const nextErrors: { name?: string; email?: string } = {};
@@ -715,16 +864,14 @@ export function SettingsWorkspace({
     if (accountActions) {
       setAddingMember(true);
       try {
-        if (!(await accountActions.add(trimmedName, trimmedEmail, initialPassword))) {
-          setAddMemberFailed(true);
+        if (!(await accountActions.add(trimmedName, trimmedEmail, initialPassword, setAddMemberFailed))) {
           return;
         }
       } finally {
         setAddingMember(false);
       }
     } else setMembers((prev) => [...prev, created]);
-    setAddMemberName("");
-    setAddMemberEmail("");
+    memberStore.clear();
     closeAddMember();
     notify(`已新增成員 ${trimmedName}`, "success");
   }
@@ -757,7 +904,7 @@ export function SettingsWorkspace({
   // Password change
   function closePassword() {
     setPasswordOpen(false);
-    setPasswordFailed(false);
+    setPasswordFailed("");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -767,7 +914,7 @@ export function SettingsWorkspace({
   async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (passwordPending) return;
-    setPasswordFailed(false);
+    setPasswordFailed("");
     const nextErrors: { current?: string; next?: string; confirm?: string } = {};
     if (!currentPassword) {
       nextErrors.current = "請輸入目前密碼。";
@@ -786,8 +933,7 @@ export function SettingsWorkspace({
 
     setPasswordPending(true);
     try {
-      if (accountActions && !(await accountActions.password(currentPassword, newPassword))) {
-        setPasswordFailed(true);
+      if (accountActions && !(await accountActions.password(currentPassword, newPassword, setPasswordFailed))) {
         return;
       }
       closePassword();
@@ -797,20 +943,27 @@ export function SettingsWorkspace({
     }
   }
 
-  // Session & export actions
-  async function signOutSession(session: SettingsDeviceSession) {
-    if (accountActions && !(await accountActions.revoke(session.id))) return;
-    setSessions((prev) => prev.filter((item) => item.id !== session.id));
-    notify(`已登出 ${session.device}`, "success");
+  async function linkGoogle() {
+    if (linking || !accountActions) return;
+    setLinking(true);
+    setLinkError("");
+    try {
+      await accountActions.linkGoogle();
+    } catch (error) {
+      setLinking(false);
+      setLinkError(error instanceof Error && !(error instanceof TypeError)
+        ? error.message : "無法連線至 Google，請再試一次。");
+    }
   }
 
-  async function signOutOtherSessions() {
-    if (accountActions && !(await accountActions.revoke("others"))) return;
-    const others = sessions.filter((item) => !item.current);
-    if (others.length === 0) return;
-    setSessions((prev) => prev.filter((item) => item.current));
-    setSessionPage(1);
-    notify("已登出其他裝置", "success");
+  async function signOut() {
+    if (!revoke) return;
+    const id = revoke === "others" ? revoke : revoke.id;
+    if (accountActions && !(await accountActions.revoke(id))) return;
+    setSessions((prev) => prev.filter((item) => id === "others" ? item.current : item.id !== id));
+    if (id === "others") setSessionPage(1);
+    notify(revoke === "others" ? "已登出其他裝置" : `已登出 ${revoke.device}`, "success");
+    setRevoke(null);
   }
 
   function exportSettingsJson() {
@@ -820,8 +973,8 @@ export function SettingsWorkspace({
       household: savedHousehold,
       profile: savedProfile,
       members,
-      calendar: savedCalendar,
-      accounting: savedAccounting,
+      calendar: calendar.saved,
+      accounting: accounting.saved,
       appearance: { theme, scale, language, sidebarMode, timeFormat },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -831,763 +984,65 @@ export function SettingsWorkspace({
     link.download = "hearth-settings.json";
     link.click();
     URL.revokeObjectURL(url);
-    notify("已匯出設定備份", "success");
+    notify("已匯出設定", "success");
   }
 
-  // Reusable setting rows (also indexed for instant cross-section search)
-  const accountIdentityRows: SearchableRow[] = [
-    ...(draftDetails
-      ? [
-          {
-            id: "profile-username",
-            section: "profile" as const,
-            keywords: "用戶名 帳號 名稱 登入 username handle",
-            node: (
-              <div key="profile-username" className={styles.row}>
-                <div className={styles.rowInfo}>
-                  <strong className={styles.rowLabel}>用戶名</strong>
-                  <Text muted small>
-                    建立後無法變更。
-                  </Text>
-                </div>
-                <div className={styles.rowControl}>
-                  <span className={styles.readOnlyValue}>{draftDetails.username}</span>
-                </div>
-              </div>
-            ),
-          },
-        ]
-      : []),
-    {
-      id: "profile-email",
-      section: "profile",
-      keywords: "電子郵件 信箱 email 聯絡",
-      node: (
-        <div key="profile-email" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>電子郵件</strong>
-          </div>
-          <div className={styles.rowControl}>
-            {accountActions ? (
-              <span className={styles.readOnlyValue}>{draftProfile.email}</span>
-            ) : (
-              <TextField
-                id={`${uid}-profile-email`}
-                label="電子郵件"
-                maxLength={254}
-                type="email"
-                size="md"
-                value={draftProfile.email}
-                error={profileErrors.email}
-                onChange={(event) => {
-                  setDraftProfile((prev) => ({ ...prev, email: event.target.value }));
-                  if (profileErrors.email)
-                    setProfileErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-              />
-            )}
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const profileDetailRows: SearchableRow[] = [
-    {
-      id: "profile-name",
-      section: "profile",
-      keywords: "顯示名稱 姓名 個人資料 profile name",
-      node: (
-        <div key="profile-name" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>顯示名稱</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <TextField
-              id={`${uid}-profile-name`}
-              label="顯示名稱"
-              maxLength={100}
-              size="md"
-              value={draftProfile.name}
-              error={profileErrors.name}
-              onChange={(event) => {
-                setDraftProfile((prev) => ({ ...prev, name: event.target.value }));
-                if (profileErrors.name) setProfileErrors((prev) => ({ ...prev, name: undefined }));
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    ...(draftDetails
-      ? [
-          {
-            id: "profile-age",
-            section: "profile" as const,
-            keywords: "年齡 歲 age",
-            node: (
-              <div key="profile-age" className={styles.row}>
-                <div className={styles.rowInfo}>
-                  <strong className={styles.rowLabel}>年齡</strong>
-                </div>
-                <div className={styles.rowEnd}>
-                  <NumberField
-                    hideLabel
-                    fullWidth
-                    label="年齡"
-                    size="md"
-                    min={1}
-                    max={120}
-                    step={1}
-                    value={draftDetails.age}
-                    onChange={(val) => {
-                      if (Number.isFinite(val)) {
-                        setDraftDetails((prev) =>
-                          prev ? { ...prev, age: Math.max(1, Math.min(120, Math.round(val))) } : prev,
-                        );
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            ),
-          },
-          {
-            id: "profile-gender",
-            section: "profile" as const,
-            keywords: "性別 gender",
-            node: (
-              <div key="profile-gender" className={styles.row}>
-                <div className={styles.rowInfo}>
-                  <strong className={styles.rowLabel}>性別</strong>
-                </div>
-                <div className={styles.rowControl}>
-                  <Select
-                    label="性別"
-                    size="md"
-                    value={draftDetails.gender}
-                    options={genders.map((value) => ({ label: value, value }))}
-                    onChange={(val) => {
-                      if (val) {
-                        setDraftDetails((prev) => (prev ? { ...prev, gender: val } : prev));
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            ),
-          },
-        ]
-      : []),
-    {
-      id: "profile-phone",
-      section: "profile",
-      keywords: "聯絡電話 手機 電話 phone",
-      node: (
-        <div key="profile-phone" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>聯絡電話</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <TextField
-              id={`${uid}-profile-phone`}
-              label="聯絡電話"
-              maxLength={50}
-              type="tel"
-              size="md"
-              placeholder="0912-345-678"
-              value={draftProfile.phone}
-              onChange={(event) =>
-                setDraftProfile((prev) => ({ ...prev, phone: event.target.value }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "profile-note",
-      section: "profile",
-      keywords: "個人備註 分工 簡介 note",
-      node: (
-        <div key="profile-note" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>個人備註</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <TextArea
-              id={`${uid}-profile-note`}
-              label="個人備註"
-              maxLength={2000}
-              size="md"
-              rows={2}
-              value={draftProfile.note}
-              onChange={(event) =>
-                setDraftProfile((prev) => ({ ...prev, note: event.target.value }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const profileRows: SearchableRow[] = accountActions
-    ? [...accountIdentityRows, ...profileDetailRows]
-    : [profileDetailRows[0], accountIdentityRows[accountIdentityRows.length - 1], ...profileDetailRows.slice(1)];
-
-  const appearanceRows: SearchableRow[] = [
-    {
-      id: "appearance-theme",
-      section: "appearance",
-      keywords: "外觀 主題 深色 淺色 跟隨系統 theme dark light",
-      node: (
-        <div key="appearance-theme" className={styles.themeRow}>
-          <ThemeSwitch
-            preview
-            label="外觀主題"
-            value={theme}
-            onChange={handleThemeChange}
-            sync={!inShell && !embedded}
-          />
-        </div>
-      ),
-    },
-    {
-      id: "appearance-scale",
-      section: "appearance",
-      keywords: "顯示大小 字體大小 介面大小 較小 標準 較大 scale font size",
-      node: (
-        <div key="appearance-scale" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>顯示大小</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="顯示大小"
-              size="md"
-              options={SCALE_OPTIONS}
-              value={scale}
-              onChange={handleScaleChange}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "appearance-language",
-      section: "appearance",
-      keywords: "語言 導覽與日期語言 繁體中文 english language",
-      node: (
-        <div key="appearance-language" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>導覽與日期語言</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="導覽與日期語言"
-              size="md"
-              options={LANGUAGE_OPTIONS}
-              value={language}
-              onChange={handleLanguageChange}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "appearance-sidebar",
-      section: "appearance",
-      keywords: "側邊欄 側欄 展開 圖示 隱藏 sidebar",
-      node: (
-        <div key="appearance-sidebar" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>桌面側邊欄</strong>
-            <span className={styles.shortcutHint}>
-              <Text muted small>按 Ctrl + B 切換。</Text>
-            </span>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="側邊欄顯示模式"
-              size="md"
-              options={SIDEBAR_MODE_OPTIONS}
-              value={sidebarMode}
-              onChange={handleSidebarModeChange}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "appearance-time-format",
-      section: "appearance",
-      keywords: "時間格式 24 小時制 12 小時制 time format",
-      node: (
-        <div key="appearance-time-format" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>時間格式</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <SegmentedControl
-              fullWidth
-              label="時間格式"
-              size="md"
-              options={TIME_FORMAT_OPTIONS}
-              value={timeFormat}
-              onChange={async (next) => {
-                if (accountActions) {
-                  await accountActions.timeFormat(next);
-                  return;
-                }
-                setTimeFormat(next);
-                notify(`已切換為${next === "24h" ? " 24 小時制" : " 12 小時制"}`);
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const regionalRows = appearanceRows.filter((row) => regionalIds.has(row.id));
-  const layoutRows = appearanceRows.filter((row) => !regionalIds.has(row.id));
-
-  const householdRows: SearchableRow[] = [
-    {
-      id: "household-name",
-      section: "household",
-      keywords: "空間名稱 家庭名稱 共享空間 household space name",
-      node: (
-        <div key="household-name" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>空間名稱</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <TextField
-              id={`${uid}-space-name`}
-              label="空間名稱"
-              maxLength={100}
-              size="md"
-              value={draftHousehold.name}
-              error={householdError}
-              onChange={(event) => {
-                setDraftHousehold((prev) => ({ ...prev, name: event.target.value }));
-                if (householdError) setHouseholdError(undefined);
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "household-timezone",
-      section: "household",
-      keywords: "時區 台北 地區 timezone",
-      node: (
-        <div key="household-timezone" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>空間時區</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <Select
-              label="空間時區"
-              size="md"
-              value={draftHousehold.timezone}
-              options={TIMEZONE_OPTIONS}
-              onChange={(val) => {
-                if (val) setDraftHousehold((prev) => ({ ...prev, timezone: val }));
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const calendarOptions: SearchableRow[] = [
-    ...calendarPreferenceRows({
-      value: draftCalendar,
-      onChange: (changes) => setDraftCalendar((prev) => ({ ...prev, ...changes })),
-    }).map((row) => ({ ...row, section: "calendar" as const })),
-    {
-      id: "calendar-channel",
-      section: "calendar",
-      keywords: "通知管道 推播 電子郵件 提醒 notification channel",
-      node: (
-        <div key="calendar-channel" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>通知管道</strong>
-          </div>
-          <div className={styles.rowControl}>
-            <Select
-              label="通知管道"
-              size="md"
-              value={draftCalendar.notificationChannel}
-              options={CHANNEL_OPTIONS}
-              onChange={(val) => {
-                if (val) {
-                  setDraftCalendar((prev) => ({
-                    ...prev,
-                    notificationChannel: val as SettingsCalendarPrefs["notificationChannel"],
-                  }));
-                }
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-advance",
-      section: "calendar",
-      keywords: "預設提前提醒 分鐘 行前通知 reminder advance",
-      node: (
-        <div key="calendar-advance" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>預設提前提醒</strong>
-            <Text muted small>
-              {draftCalendar.advanceMinutes === 0
-                ? "目前關閉新行程的預設提醒。"
-                : `活動開始前 ${draftCalendar.advanceMinutes} 分鐘發送提醒。`}
-            </Text>
-          </div>
-          <div className={styles.sliderRowControl}>
-            <div className={styles.sliderWrap}>
-              <Slider
-                label="預設提前提醒（分鐘）"
-                size="md"
-                min={0}
-                max={60}
-                step={5}
-                value={draftCalendar.advanceMinutes}
-                onChange={(advanceMinutes) =>
-                  setDraftCalendar((prev) => ({ ...prev, advanceMinutes }))
-                }
-              />
-            </div>
-            <span className={styles.sliderReadout} aria-hidden="true">
-              {draftCalendar.advanceMinutes === 0 ? "關閉" : `${draftCalendar.advanceMinutes} 分鐘`}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-instant-alert",
-      section: "calendar",
-      keywords: "行程異動通知 新增 修改 提醒 alert",
-      node: (
-        <div key="calendar-instant-alert" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>行程異動通知</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <Switch
-              size="md"
-              label="行程異動通知"
-              hideLabel
-              checked={draftCalendar.instantChangeAlert}
-              onChange={(event) =>
-                setDraftCalendar((prev) => ({
-                  ...prev,
-                  instantChangeAlert: event.target.checked,
-                }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "calendar-weekly-digest",
-      section: "calendar",
-      keywords: "每週摘要 週日 傍晚 行程彙整 digest",
-      node: (
-        <div key="calendar-weekly-digest" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>每週日傍晚寄送下週摘要</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <Switch
-              size="md"
-              label="每週日傍晚寄送下週摘要"
-              hideLabel
-              checked={draftCalendar.weeklyDigest}
-              onChange={(event) =>
-                setDraftCalendar((prev) => ({ ...prev, weeklyDigest: event.target.checked }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const currencyPrefix = CURRENCY_PREFIX[draftAccounting.currency];
-  const thresholdAmount = Math.round(
-    (draftAccounting.monthlyBudget * draftAccounting.alertThreshold) / 100,
-  );
-  const formattedThresholdAmount = `${currencyPrefix}${thresholdAmount.toLocaleString("zh-TW")}`;
-
-  const accountingOptions: SearchableRow[] = [
-    ...accountingPreferenceRows({
-      value: draftAccounting,
-      onChange: (changes) => setDraftAccounting((prev) => ({ ...prev, ...changes })),
-    }).map((row) => ({ ...row, section: "accounting" as const })),
-    {
-      id: "accounting-threshold",
-      section: "accounting",
-      keywords: "預算提醒門檻 超支 警告 百分比 threshold",
-      node: (
-        <div key="accounting-threshold" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>預算提醒門檻</strong>
-            <Text muted small>
-              <span className={styles.tabularNote}>
-                {draftAccounting.monthlyBudget
-                  ? `累計支出達 ${formattedThresholdAmount}（${draftAccounting.alertThreshold}%）時通知。`
-                  : "設定個人預算後啟用。"}
-              </span>
-            </Text>
-          </div>
-          <div className={styles.sliderRowControl}>
-            <div className={styles.sliderWrap}>
-              <Slider
-                label="預算提醒門檻（%）"
-                size="md"
-                min={50}
-                max={100}
-                step={5}
-                value={draftAccounting.alertThreshold}
-                onChange={(alertThreshold) =>
-                  setDraftAccounting((prev) => ({ ...prev, alertThreshold }))
-                }
-              />
-            </div>
-            <span className={styles.sliderReadout} aria-hidden="true">
-              {draftAccounting.alertThreshold}%
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "accounting-reminder",
-      section: "accounting",
-      keywords: "月底結算提醒 記帳 通知 settlement reminder",
-      node: (
-        <div key="accounting-reminder" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>結算日提醒</strong>
-          </div>
-          <div className={styles.rowEnd}>
-            <Switch
-              size="md"
-              label="結算日提醒"
-              hideLabel
-              checked={draftAccounting.monthEndReminder}
-              onChange={(event) =>
-                setDraftAccounting((prev) => ({
-                  ...prev,
-                  monthEndReminder: event.target.checked,
-                }))
-              }
-            />
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  const securityOptions: SearchableRow[] = [
-    ...(accountActions ? [{
-      id: "security-google",
-      section: "security" as const,
-      keywords: "Google 登入 綁定",
-      node: (
-        <div key="security-google" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <div className={styles.cardTitleRow}>
-              <strong className={styles.rowLabel}>Google 登入</strong>
-              <Badge size="sm" tone={accountActions.googleLinked ? "success" : "neutral"}>
-                {accountActions.googleLinked ? "已綁定" : "未綁定"}
-              </Badge>
-            </div>
-            <Text muted small>
-              {accountActions.googleLinked
-                ? `已與 ${savedProfile.email} 綁定，可直接以 Google 登入。`
-                : accountActions.googleFailed
-                  ? "綁定失敗，請確認 Google 帳號與登入信箱相同。"
-                  : "請選擇與登入信箱相同的 Google 帳號。"}
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            {!accountActions.googleLinked && (
-              <Button
-                variant="outline"
-                size="md"
-                onClick={() => accountActions.linkGoogle().catch((error) => notify(error.message, "danger"))}
-              >
-                <GoogleMark />
-                綁定 Google
-              </Button>
-            )}
-          </div>
-        </div>
-      ),
-    }] : []),
-    {
-      id: "security-password",
-      section: "security",
-      keywords: "帳號 安全 登入 變更密碼 password",
-      node: (
-        <div key="security-password" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>登入密碼</strong>
-            <Text muted small>
-              至少 8 位，需含大寫英文字母與數字，僅限英數與半形符號。
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            <Button variant="outline" size="md" icon="key" aria-haspopup="dialog" onClick={() => setPasswordOpen(true)}>
-              變更密碼
-            </Button>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "security-two-factor",
-      section: "security",
-      keywords: "兩步驟驗證 2FA 安全 登入 驗證 security",
-      node: (
-        <div key="security-two-factor" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>兩步驟驗證</strong>
-            <Text muted small>
-              {twoFactor ? "在新裝置登入時會要求額外驗證碼。" : "目前僅使用電子郵件與密碼登入。"}
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            <Switch
-              size="sm"
-              label="兩步驟驗證"
-              hideLabel
-              checked={twoFactor}
-              onChange={(event) => {
-                const next = event.target.checked;
-                setTwoFactor(next);
-                notify(next ? "已啟用兩步驟驗證" : "已停用兩步驟驗證", next ? "success" : "info");
-              }}
-            />
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: "security-export",
-      section: "security",
-      keywords: "匯出資料 備份 JSON 下載 export",
-      node: (
-        <div key="security-export" className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong className={styles.rowLabel}>匯出設定備份</strong>
-            <Text muted small>
-              下載個人偏好與成員資料，不含收支或行程。
-            </Text>
-          </div>
-          <div className={styles.rowEnd}>
-            <Button size="md" variant="outline" icon="download" onClick={exportSettingsJson}>
-              匯出 JSON
-            </Button>
-          </div>
-        </div>
-      ),
-    },
-  ];
-
-  // Delivery services and two-factor authentication are only examples in the UI catalog.
-  const visible = (rows: SearchableRow[], hidden: string[]) =>
-    accountActions ? rows.filter((row) => !hidden.includes(row.id)) : rows;
-  const securityRows = visible(securityOptions, ["security-two-factor"]);
-  const calendarRows = visible(calendarOptions, [
-    "calendar-channel",
-    "calendar-advance",
-    "calendar-instant-alert",
-    "calendar-weekly-digest",
-  ]);
-  const accountingRows = visible(accountingOptions, [
-    "accounting-threshold",
-    "accounting-reminder",
-  ]);
-  const allSearchableRows = [
-    ...profileRows,
-    ...appearanceRows,
-    ...householdRows,
-    ...calendarRows,
-    ...accountingRows,
-    ...securityRows,
-  ];
-
-  const groupedSearchResults = trimmedQuery
-    ? ALL_SECTIONS.map((sec) => ({
-        section: sec,
-        rows: allSearchableRows.filter(
-          (row) => row.section === sec.id && row.keywords.toLowerCase().includes(trimmedQuery),
-        ),
-      })).filter((group) => group.rows.length > 0)
-    : [];
-
-  const locale = language === "en" ? "en-US" : "zh-TW";
-  const localTime = today && time ? new Date(`${today}T${time}:00Z`) : null;
-
-  const otherSessionsCount = sessions.filter((item) => !item.current).length;
-  const StageEl = embedded ? "div" : "main";
-  const SectionHeadingTag = embedded || insetSidebar?.hasNavbar ? "h2" : "h1";
-  const SubHeadingTag = embedded || insetSidebar?.hasNavbar ? "h3" : "h2";
-
-  const navGroups = (
-    <>
-      {NAV_GROUPS.map((group) => (
-        <div key={group.id} className={styles.subNavGroup}>
-          <span className={styles.subNavGroupLabel}>
-            {language === "en" ? menuEnglish[group.id] : group.label}
-          </span>
-          <div className={styles.subNavItems}>
-            {group.items.map((item) => {
-              const isCurrent = !trimmedQuery && activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={styles.subNavBtn}
-                  data-section={item.id}
-                  aria-current={isCurrent ? "page" : undefined}
-                  data-no-press=""
-                  onClick={() => {
-                    if (trimmedQuery) updateQuery("");
-                    selectSection(item.id);
-                    setNavOpen(false);
-                  }}
-                >
-                  <Icon name={item.icon} />
-                  <span>{language === "en" ? menuEnglish[item.id] : item.label}</span>
-                  {item.id === "household" && members.length > 1 && (
-                    <span className={styles.subNavCount}>{members.length}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </>
+  const matches = findSettings(
+    trimmedQuery, isAdmin, !!accountActions, !!accountActions?.details, draftAccounting.monthlyBudget > 0,
   );
   const selected = ALL_SECTIONS.find((item) => item.id === activeSection) ?? ALL_SECTIONS[0];
+  const locale = language === "en" ? "en-US" : "zh-TW";
+  const localTime = today && time ? new Date(`${today}T${time}:00Z`) : null;
+  const otherSessionsCount = sessions.filter((item) => !item.current).length;
+  const StageEl = embedded ? "div" : "main";
+  const Heading = embedded || insetSidebar?.hasNavbar ? "h2" : "h1";
+  const Subheading = embedded || insetSidebar?.hasNavbar ? "h3" : "h2";
+  const navGroups = (
+    <div className={styles.navList}>
+      {NAV_GROUPS.map((group) => (
+        <div key={group.id} className={styles.navGroup}>
+          <span className={styles.navLabel}>
+            {language === "en" ? menuEnglish[group.id] : group.label}
+          </span>
+          {group.items.map((item) => {
+            const current = !trimmedQuery && activeSection === item.id;
+            return (
+              <Button
+                key={item.id}
+                variant={current ? "secondary" : "ghost"}
+                fullWidth
+                data-section={item.id}
+                aria-current={current ? "page" : undefined}
+                onClick={() => {
+                  if (trimmedQuery) updateQuery("");
+                  selectSection(item.id);
+                  setNavOpen(false);
+                }}
+              >
+                <span className={styles.navItem}>
+                  <Icon name={item.icon} />
+                  {language === "en" ? menuEnglish[item.id] : item.label}
+                  {item.id === "household" && members.length > 1 && (
+                    <span className={styles.navCount}>{members.length}</span>
+                  )}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+
+  const search = controlledQuery === undefined && (
+    <SearchField
+      label="搜尋設定"
+      size="sm"
+      value={query}
+      onChange={updateQuery}
+      onSubmit={() => matches[0] && openSetting(matches[0])}
+    />
+  );
 
   function pages(items: { id: string; label: string; content: ReactNode }[]) {
     return (
@@ -1601,427 +1056,832 @@ export function SettingsWorkspace({
     );
   }
 
+  function searchResults() {
+    return matches.length === 0 ? (
+      <EmptyState
+        icon="search"
+        title="找不到符合的設定"
+        message="試試較短的關鍵字，例如「密碼」。"
+        action={<Button variant="outline" onClick={() => updateQuery("")}>清除搜尋</Button>}
+      />
+    ) : (
+      <ul className={styles.results}>
+        {matches.map((match, index) => {
+          const section = ALL_SECTIONS.find((item) => item.id === match.section);
+          return (
+            <li key={`${match.section}-${match.label}`}>
+              <Button
+                ref={index === 0 ? firstSearchResultRef : undefined}
+                variant="ghost"
+                fullWidth
+                onClick={() => openSetting(match)}
+              >
+                <span className={styles.resultItem}>
+                  <span>{match.label}</span>
+                  {match.label !== section?.label && <Text muted small>{section?.label}</Text>}
+                </span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  function personalInfo() {
+    const name = savedProfile.name.trim() || "未命名成員";
+    const login = accountActions?.details;
+    return (
+      <>
+        <div className={styles.identity}>
+          <div className={styles.person}>
+            <Avatar name={name} src={savedProfile.src} size="lg" />
+            <div className={styles.personCopy}>
+              <Heading className={styles.title} data-heading="" tabIndex={-1}>{name}</Heading>
+              <Text muted small>{savedProfile.role}</Text>
+            </div>
+          </div>
+          {editButton("profile")}
+        </div>
+        <dl className={styles.summary}>
+          {login && (
+            <div data-setting="username" tabIndex={-1}>
+              <dt>用戶名</dt>
+              <dd>{login.username}</dd>
+            </div>
+          )}
+          <div data-setting="email" tabIndex={-1}>
+            <dt>電子郵件</dt>
+            <dd>{savedProfile.email}</dd>
+          </div>
+          <div>
+            <dt>聯絡電話</dt>
+            <dd>{savedProfile.phone || "—"}</dd>
+          </div>
+          {login && (
+            <>
+              <div className={styles.detail}><dt>年齡</dt><dd>{details.saved.age} 歲</dd></div>
+              <div className={styles.detail}><dt>性別</dt><dd>{details.saved.gender}</dd></div>
+            </>
+          )}
+          <div className={styles.note}>
+            <dt>個人備註</dt>
+            <dd>{savedProfile.note || "—"}</dd>
+          </div>
+        </dl>
+      </>
+    );
+  }
+
+  function profileFields() {
+    const name = draftProfile.name.trim() || "未命名成員";
+    const login = accountActions?.details;
+    return (
+      <>
+        <div className={styles.person}>
+          <Avatar name={name} src={draftProfile.src} size="lg" />
+          <div data-setting="avatar">
+            <Popover label="更換頭像" icon="edit-outline" variant="secondary" wide>
+              {({ close }) => (
+                <fieldset className={styles.avatarPicker} aria-label="選擇頭像樣式">
+                  {AVATAR_PRESETS.map((preset) => (
+                    <Button
+                      key={preset.id}
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      aria-label={preset.label}
+                      aria-pressed={(draftProfile.src ?? "") === (preset.src ?? "")}
+                      onClick={() => {
+                        profile.change({ src: preset.src });
+                        close();
+                      }}
+                    >
+                      <Avatar name={name} src={preset.src} size="lg" />
+                    </Button>
+                  ))}
+                </fieldset>
+              )}
+            </Popover>
+          </div>
+        </div>
+        <div className={styles.profileFields}>
+          <div data-setting="name">
+            <TextField
+              id={`${uid}-profile-name`}
+              label="顯示名稱"
+              maxLength={100}
+              value={draftProfile.name}
+              error={profileErrors.name}
+              onChange={(event) => {
+                profile.change({ name: event.target.value });
+                if (profileErrors.name) setProfileErrors((prev) => ({ ...prev, name: undefined }));
+              }}
+            />
+          </div>
+          <div data-setting="phone">
+            <TextField
+              id={`${uid}-profile-phone`}
+              label="聯絡電話"
+              maxLength={50}
+              type="tel"
+              autoComplete="tel"
+              value={draftProfile.phone}
+              onChange={(event) => profile.change({ phone: event.target.value })}
+            />
+          </div>
+          {!accountActions && (
+            <div data-setting="email">
+              <TextField
+                id={`${uid}-profile-email`}
+                label="電子郵件"
+                maxLength={254}
+                type="email"
+                value={draftProfile.email}
+                error={profileErrors.email}
+                onChange={(event) => {
+                  profile.change({ email: event.target.value });
+                  if (profileErrors.email) setProfileErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+              />
+            </div>
+          )}
+          {login && (
+            <>
+              <div data-setting="age">
+                <NumberField
+                  fullWidth
+                  label="年齡"
+                  min={1}
+                  max={120}
+                  step={1}
+                  value={details.draft.age}
+                  onChange={(age) => {
+                    if (Number.isFinite(age)) details.change({ age: Math.max(1, Math.min(120, Math.round(age))) });
+                  }}
+                />
+              </div>
+              <div data-setting="gender">
+                <Select
+                  label="性別"
+                  value={details.draft.gender}
+                  options={genders.map((value) => ({ label: value, value }))}
+                  onChange={(gender) => gender && details.change({ gender })}
+                />
+              </div>
+            </>
+          )}
+          <div data-setting="note">
+            <TextArea
+              id={`${uid}-profile-note`}
+              label="個人備註"
+              maxLength={2000}
+              rows={3}
+              value={draftProfile.note}
+              onChange={(event) => profile.change({ note: event.target.value })}
+            />
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  function appearance() {
+    return (
+      <>
+        {accountActions && failedAppearance.length > 0 && (
+          <Alert tone="danger">{failedAppearance.join("、")}未儲存，已恢復先前的選項。請再試一次。</Alert>
+        )}
+        {pages([
+          {
+            id: "",
+            label: "主題與版面",
+            content: (
+              <div className={styles.page}>
+                <div data-setting="theme">
+                  <ThemeSwitch
+                    preview
+                    sync={false}
+                    label="外觀主題"
+                    value={theme}
+                    onChange={(next) => {
+                      if (controlledTheme === undefined) setTheme(next);
+                      applyAppearance("外觀主題", () => onThemeChange?.(next));
+                    }}
+                  />
+                </div>
+                <div className={styles.pair}>
+                  <div data-setting="scale">
+                    <SetupRow label="顯示大小">
+                      <SegmentedControl
+                        fullWidth
+                        label="顯示大小"
+                        options={SCALE_OPTIONS}
+                        value={scale}
+                        onChange={(next) => {
+                          if (controlledScale === undefined) setScale(next);
+                          applyAppearance("顯示大小", () => onScaleChange?.(next));
+                        }}
+                      />
+                    </SetupRow>
+                  </div>
+                  <div data-setting="sidebar">
+                    <SetupRow label="桌面側邊欄">
+                      <SegmentedControl
+                        fullWidth
+                        label="桌面側邊欄"
+                        options={SIDEBAR_MODE_OPTIONS}
+                        value={sidebarMode}
+                        onChange={(next) => {
+                          if (controlledSidebarMode === undefined) setMode(next);
+                          if (onSidebarModeChange) applyAppearance("桌面側邊欄", () => onSidebarModeChange(next));
+                          else insetSidebar?.setMode(next);
+                        }}
+                      />
+                    </SetupRow>
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: "region",
+            label: "語言與時間",
+            content: (
+              <div className={styles.page}>
+                {localTime && (
+                  <div className={styles.dateExample}>
+                    <strong>
+                      {localTime.toLocaleDateString(locale, {
+                        weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
+                      })}
+                    </strong>
+                    <time>
+                      {localTime.toLocaleTimeString(locale, {
+                        hour: "numeric", minute: "2-digit", timeZone: "UTC",
+                        hourCycle: timeFormat === "12h" ? "h12" : "h23",
+                      })}
+                    </time>
+                  </div>
+                )}
+                <div className={styles.pair}>
+                  <div data-setting="language">
+                    <SetupRow label="導覽與日期語言">
+                      <SegmentedControl
+                        fullWidth
+                        label="導覽與日期語言"
+                        options={LANGUAGE_OPTIONS}
+                        value={language}
+                        onChange={(next) => {
+                          if (controlledLanguage === undefined) setLanguage(next);
+                          applyAppearance("導覽與日期語言", () => onLanguageChange?.(next));
+                        }}
+                      />
+                    </SetupRow>
+                  </div>
+                  <div data-setting="timeFormat">
+                    <SetupRow label="時間格式">
+                      <SegmentedControl
+                        fullWidth
+                        label="時間格式"
+                        options={TIME_FORMAT_OPTIONS}
+                        value={timeFormat}
+                        onChange={(next) => {
+                          if (accountActions) applyAppearance("時間格式", () => accountActions.timeFormat(next));
+                          else setTimeFormat(next);
+                        }}
+                      />
+                    </SetupRow>
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+        ])}
+      </>
+    );
+  }
+
+  function calendarSettings() {
+    return (
+      <>
+        <CalendarPreferences
+          today={today}
+          language={language}
+          timeFormat={timeFormat}
+          value={draftCalendar}
+          onChange={calendar.change}
+        />
+        {!accountActions && (
+          <div className={styles.fields}>
+            <div data-setting="channel">
+              <Select
+                label="通知管道"
+                value={draftCalendar.notificationChannel}
+                options={CHANNEL_OPTIONS}
+                onChange={(next) => {
+                  const notificationChannel = CHANNEL_OPTIONS.find((item) => item.value === next)?.value;
+                  if (notificationChannel) calendar.change({ notificationChannel });
+                }}
+              />
+            </div>
+            <div data-setting="advance">
+              <Slider
+                label="預設提前提醒（分鐘）"
+                min={0}
+                max={60}
+                step={5}
+                value={draftCalendar.advanceMinutes}
+                onChange={(advanceMinutes) => calendar.change({ advanceMinutes })}
+              />
+            </div>
+            <div data-setting="instant">
+              <Switch
+                label="行程異動通知"
+                checked={draftCalendar.instantChangeAlert}
+                onChange={(event) => calendar.change({ instantChangeAlert: event.target.checked })}
+              />
+            </div>
+            <div data-setting="digest">
+              <Switch
+                label="每週日傍晚寄送下週摘要"
+                checked={draftCalendar.weeklyDigest}
+                onChange={(event) => calendar.change({ weeklyDigest: event.target.checked })}
+              />
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  function accountingSettings() {
+    const { currency, monthlyBudget, alertThreshold, monthEndReminder } = draftAccounting;
+    const thresholdAmount = Math.round(monthlyBudget * alertThreshold / 100).toLocaleString("zh-TW");
+    return (
+      <>
+        <AccountingPreferences value={draftAccounting} today={today} onChange={accounting.change} />
+        {!accountActions && (
+          <div className={styles.fields}>
+            {monthlyBudget > 0 && (
+              <div data-setting="threshold">
+                <Slider
+                  label="預算提醒門檻（%）"
+                  min={50}
+                  max={100}
+                  step={5}
+                  value={alertThreshold}
+                  onChange={(next) => accounting.change({ alertThreshold: next })}
+                />
+                <Text small muted>累計支出達 {CURRENCY_PREFIX[currency]}{thresholdAmount} 時提醒。</Text>
+              </div>
+            )}
+            <div data-setting="reminder">
+              <Switch
+                label="結算日提醒"
+                checked={monthEndReminder}
+                onChange={(event) => accounting.change({ monthEndReminder: event.target.checked })}
+              />
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  function security() {
+    const googleError = linkError || (accountActions?.googleFailed && "綁定失敗，請確認 Google 帳號與登入信箱相同。");
+    return pages([
+      {
+        id: "",
+        label: "登入方式",
+        content: (
+          <div className={styles.page}>
+            {accountActions && (
+              <div data-setting="google" tabIndex={-1} className={styles.actionRow}>
+                <div className={styles.copy}>
+                  <div className={styles.inline}>
+                    <strong>Google 登入</strong>
+                    <Badge tone={accountActions.googleLinked ? "success" : "neutral"}>
+                      {accountActions.googleLinked ? "已綁定" : "未綁定"}
+                    </Badge>
+                  </div>
+                  {accountActions.googleLinked ? (
+                    <Text muted small>{savedProfile.email}</Text>
+                  ) : anyDirty || saving ? (
+                    <Text muted small>請先儲存或捨棄變更，再綁定 Google。</Text>
+                  ) : googleError ? (
+                    <Alert tone="danger">{googleError}</Alert>
+                  ) : (
+                    <Text muted small>請使用 {savedProfile.email} 的 Google 帳號。</Text>
+                  )}
+                </div>
+                {!accountActions.googleLinked && (
+                  <Button variant="secondary" disabled={linking || anyDirty || saving} aria-busy={linking} onClick={linkGoogle}>
+                    <GoogleMark />
+                    {linking ? "連線中…" : "綁定 Google"}
+                  </Button>
+                )}
+              </div>
+            )}
+            <div data-setting="password" className={styles.actionRow}>
+              <div className={styles.copy}>
+                <strong>登入密碼</strong>
+                <Text muted small>更新密碼會登出其他裝置。</Text>
+              </div>
+              <Button variant="secondary" icon="key" aria-haspopup="dialog" onClick={() => setPasswordOpen(true)}>
+                變更密碼
+              </Button>
+            </div>
+            {!accountActions && (
+              <div data-setting="twoFactor">
+                <Switch label="兩步驟驗證" checked={twoFactor}
+                  onChange={(event) => setTwoFactor(event.target.checked)} />
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: "devices",
+        label: "登入裝置",
+        content: (
+          <section className={styles.page} aria-labelledby={`${uid}-devices`}>
+            <div className={styles.groupHeader}>
+              <Subheading id={`${uid}-devices`} className={styles.groupTitle}>登入紀錄</Subheading>
+              {otherSessionsCount > 0 && (
+                <Button variant="secondary" tone="warning" aria-haspopup="dialog" onClick={() => setRevoke("others")}>
+                  登出其他裝置
+                </Button>
+              )}
+            </div>
+            {!sessions.length && <EmptyState message="目前沒有登入紀錄。" />}
+            <ul className={styles.entities}>
+              {sessions.slice(firstSession, firstSession + SESSIONS_PER_PAGE).map((session) => (
+                <li key={session.id} className={styles.entity}>
+                  <Icon name={deviceIcon(session.device)} size="lg" />
+                  <div className={styles.entityInfo}>
+                    <div className={styles.inline}>
+                      <strong>{session.device}</strong>
+                      {session.current && <Badge tone="success">本機</Badge>}
+                    </div>
+                    <Text muted small>{session.location} {session.lastActive}</Text>
+                  </div>
+                  {!session.current && (
+                    <Button
+                      variant="ghost"
+                      tone="warning"
+                      aria-label={`登出 ${session.device}`}
+                      aria-haspopup="dialog"
+                      onClick={() => setRevoke(session)}
+                    >登出</Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {pageCount > 1 && (
+              <Pagination page={currentPage} pages={pageCount} onChange={setSessionPage} />
+            )}
+          </section>
+        ),
+      },
+    ]);
+  }
+
+  function householdFields() {
+    return (
+      <>
+        <div className={styles.copy}>
+          <Subheading className={styles.groupTitle}>{isAdmin ? "共享空間" : "個人空間"}</Subheading>
+          <Text muted small>
+            {isAdmin ? "所有管理員共用名稱與時區，成員可另設個人空間。" : "名稱和時區只套用到你的帳號。"}
+          </Text>
+        </div>
+        <div className={styles.pair}>
+          <div data-setting="home">
+            <TextField
+              id={`${uid}-space-name`}
+              label="空間名稱"
+              maxLength={100}
+              value={draftHousehold.name}
+              error={householdError}
+              onChange={(event) => {
+                household.change({ name: event.target.value });
+                setHouseholdError(undefined);
+              }}
+            />
+          </div>
+          <div data-setting="timezone">
+            <Select
+              label="空間時區"
+              value={draftHousehold.timezone}
+              options={TIMEZONE_OPTIONS}
+              onChange={(timezone) => timezone && household.change({ timezone })}
+            />
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  function householdSettings() {
+    return pages([
+      {
+        id: "",
+        label: "空間設定",
+        content: (
+          <div className={styles.page}>
+            <div className={styles.groupHeader}>
+              <Subheading className={styles.groupTitle}>{isAdmin ? "共享空間" : "個人空間"}</Subheading>
+              {editButton("household")}
+            </div>
+            <dl className={styles.summary}>
+              <div><dt>空間名稱</dt><dd>{savedHousehold.name}</dd></div>
+              <div><dt>空間時區</dt><dd>{settingValue("timezone", savedHousehold.timezone)}</dd></div>
+            </dl>
+            <div data-setting="export" className={styles.actionRow}>
+              <div className={styles.copy}>
+                <strong>匯出設定</strong>
+                <Text muted small>
+                  匯出已儲存的個人資料、偏好、空間設定與可見的成員名單，不含行程和收支。
+                </Text>
+              </div>
+              <Button variant="secondary" icon="download" disabled={saving || applying > 0} onClick={exportSettingsJson}>
+                匯出 JSON
+              </Button>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: "members",
+        label: isAdmin ? "成員管理" : "成員名單",
+        content: (
+          <div className={styles.page}>
+            {isAdmin && accountActions && accountActions.applications.length > 0 && (
+              <section className={styles.group} aria-labelledby={`${uid}-applications`}>
+                <Subheading id={`${uid}-applications`} className={styles.groupTitle}>待審核</Subheading>
+                <ul className={styles.entities}>
+                  {accountActions.applications.map((row) => (
+                    <ApplicationReview key={row.id} {...row} review={accountActions.review} notify={notify} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section className={styles.group} aria-labelledby={`${uid}-members`}>
+              <div className={styles.groupHeader}>
+                <Subheading id={`${uid}-members`} className={styles.groupTitle}>{members.length} 位成員</Subheading>
+                {isAdmin && (
+                  <div data-setting="add">
+                    <Button icon="add" aria-haspopup="dialog" onClick={openMember}>
+                      新增成員
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {!members.length && <EmptyState message="目前沒有成員。" />}
+              <ul className={styles.entities}>
+                {members.map((member) => {
+                  const isSelf = member.id === savedProfile.id;
+                  return (
+                    <li key={member.id} className={styles.entity}>
+                      <Avatar name={member.name} src={member.src} size="lg" />
+                      <div className={styles.entityInfo}>
+                        <div className={styles.inline}>
+                          <strong>{member.name}</strong>
+                          <Text small muted>{member.role}</Text>
+                          {isSelf && <Badge tone="info">目前帳號</Badge>}
+                        </div>
+                        {member.email && <Text muted small>{member.email}</Text>}
+                        {member.note && <Text small>{member.note}</Text>}
+                      </div>
+                      {isAdmin && !isSelf && member.role !== "管理員" && (
+                        <IconButton
+                          icon="delete-outline"
+                          tone="danger"
+                          label={`移除 ${member.name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setRemovingMember(member)}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
+        ),
+      },
+    ]);
+  }
+
+  function content() {
+    if (trimmedQuery) return searchResults();
+    switch (activeSection) {
+      case "profile": return personalInfo();
+      case "appearance": return appearance();
+      case "calendar": return (
+        <dl className={styles.summary}>
+          <div><dt>每週起始日</dt><dd>{settingValue("weekStart", calendar.saved.weekStart)}</dd></div>
+          <div><dt>顯示週末</dt><dd>{settingValue("showWeekends", calendar.saved.showWeekends)}</dd></div>
+          <div><dt>時間格密度</dt><dd>{settingValue("density", calendar.saved.density)}</dd></div>
+          <div>
+            <dt>顯示時間區間</dt>
+            <dd>{settingValue("startHour", calendar.saved.startHour)} – {settingValue("endHour", calendar.saved.endHour)}</dd>
+          </div>
+        </dl>
+      );
+      case "accounting": {
+        const { currency, monthlyBudget, settlementDay } = accounting.saved;
+        return (
+          <dl className={styles.summary}>
+            <div><dt>主要幣別</dt><dd>{CURRENCY_OPTIONS.find((option) => option.value === currency)?.label}</dd></div>
+            <div><dt>每月結算日</dt><dd>每月 {settlementDay} 日</dd></div>
+            <div><dt>每月個人預算</dt><dd>{monthlyBudget ? CURRENCY_PREFIX[currency] + monthlyBudget.toLocaleString("zh-TW") : "不限額"}</dd></div>
+          </dl>
+        );
+      }
+      case "security": return security();
+      case "household": return householdSettings();
+    }
+  }
+
+  const mobileTitle = trimmedQuery ? "搜尋結果" : language === "en" ? menuEnglish[activeSection] : selected.label;
+  const compact = !trimmedQuery && (activeSection === "profile" || activeSection === "accounting" || activeSection === "calendar");
+  const fields = { profile: profileFields, household: householdFields, calendar: calendarSettings, accounting: accountingSettings };
   return (
     <div
       className={styles.workspace}
       data-in-shell={inShell || undefined}
       data-embedded={embedded || undefined}
+      data-scale-preview={embedded ? scale : undefined}
+      data-theme-preview={!inShell ? theme : undefined}
     >
-      <StageEl id={embedded ? undefined : insetSidebar?.mainId} tabIndex={embedded ? undefined : -1} className={styles.panel} style={{ "--settings-width": `${rail.width}px` } as CSSProperties} aria-label="設定工作區">
-        <aside className={styles.subNavRail} aria-label="設定分類">
+      <StageEl
+        id={embedded ? undefined : insetSidebar?.mainId}
+        tabIndex={embedded ? undefined : -1}
+        className={styles.panel}
+        style={{ "--settings-width": `${rail.width}px` } as CSSProperties}
+        aria-label="設定工作區"
+      >
+        <aside className={styles.rail} aria-label="設定分類">
           {rail.handle}
           <div className={styles.railScroll}>
-            {controlledQuery === undefined && (
-              <div className={styles.subNavSearch}>
-                <SearchField label="搜尋設定" size="sm" value={query} onChange={updateQuery} />
-              </div>
-            )}
-
-            <div
-              ref={navRef}
-              className={styles.subNavList}
-              data-measured={indicator ? "true" : undefined}
-              data-animated={animated ? "true" : undefined}
-            >
-              {indicator && !trimmedQuery && (
-                <span
-                  className={styles.subNavIndicator}
-                  aria-hidden="true"
-                  style={
-                    {
-                      "--settings-nav-y": `${indicator.top}px`,
-                      "--settings-nav-h": `${indicator.height}px`,
-                    } as CSSProperties
-                  }
-                />
-              )}
-
-              {navGroups}
-            </div>
+            {search}
+            {navGroups}
           </div>
         </aside>
-
         <nav className={styles.mobileNav} aria-label="設定分類">
-          <button
-            type="button"
+          <Button
+            icon={search ? undefined : selected.icon}
+            variant="ghost"
+            trailingIcon="unfold-more"
             aria-haspopup="dialog"
             aria-expanded={navOpen}
             onClick={() => setNavOpen(true)}
-            className={styles.categoryTrigger}
           >
-            <Icon name={trimmedQuery ? "search" : selected.icon} />
-            {trimmedQuery ? "搜尋結果" : language === "en" ? menuEnglish[activeSection] : selected.label}
-            <Icon name="unfold-more" />
-          </button>
+            {mobileTitle}
+          </Button>
+          {search && <div className={styles.mobileSearch}>{search}</div>}
         </nav>
 
-        <div className={styles.contentCol} data-search={!!trimmedQuery || undefined}>
+        <div className={styles.body} data-compact={compact || undefined}>
           <div ref={scrollRef} className={styles.scrollArea}>
-            <div className={styles.contentInner} key={activeSection} data-animated={animated || undefined}>
-              {!trimmedQuery && (
+            <div className={styles.content} key={activeSection}>
+              {trimmedQuery ? (
+                <Heading data-heading="" tabIndex={-1} className={styles.title}>
+                  搜尋「{query.trim()}」
+                </Heading>
+              ) : activeSection !== "profile" && (
                 <div className={styles.sectionHeader}>
-                  <div className={styles.sectionHeading}>
-                    <SectionHeadingTag className={styles.sectionTitle}>
-                      {activeSection === "calendar" && !accountActions ? "行事曆與提醒" : selected.label}
-                    </SectionHeadingTag>
-                  </div>
-                  {activeSection === "appearance" && accountActions && <Text muted small>變更會自動儲存</Text>}
+                  <Heading data-heading="" tabIndex={-1} className={styles.sectionTitle}>
+                    {selected.label}
+                  </Heading>
+                  {(activeSection === "calendar" || activeSection === "accounting") && editButton(activeSection)}
+                  {activeSection === "appearance" && accountActions && (
+                    <div role="status">
+                      <Text muted small>{applying ? "正在儲存外觀…" : "外觀變更會自動儲存。"}</Text>
+                    </div>
+                  )}
                 </div>
               )}
-              {trimmedQuery ? (
-                <>
-                  <div className={styles.sectionHeader}>
-                    <div className={styles.sectionHeading}>
-                      <SectionHeadingTag className={styles.sectionTitle}>
-                        搜尋「{query.trim()}」
-                      </SectionHeadingTag>
-                    </div>
-                    {groupedSearchResults.length > 0 && (
-                      <Button variant="ghost" size="sm" onClick={() => updateQuery("")}>
-                        清除搜尋
-                      </Button>
-                    )}
-                  </div>
-
-                  {groupedSearchResults.length === 0 ? (
-                    <EmptyState
-                      icon="search"
-                      title="找不到符合的設定項目"
-                      message="試試較短的關鍵字，例如「密碼」。"
-                      action={
-                        <Button variant="outline" size="sm" onClick={() => updateQuery("")}>
-                          清除搜尋
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    groupedSearchResults.map((group) => (
-                      <section key={group.section.id} className={styles.searchGroup}>
-                        <div className={styles.searchGroupHeader}>
-                          <SubHeadingTag className={styles.groupTitle}>
-                            {group.section.label}
-                          </SubHeadingTag>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              updateQuery("");
-                              selectSection(group.section.id, regionalIds.has(group.rows[0].id) ? "region" : "");
-                            }}
-                          >
-                            前往分類
-                          </Button>
-                        </div>
-                        <div className={styles.rowList}>{group.rows.map((row) => row.node)}</div>
-                      </section>
-                    ))
-                  )}
-                </>
-              ) : activeSection === "profile" ? (
-                <>
-                  <div className={styles.cardContentRow}>
-                    <div className={styles.cardIdentity}>
-                      <Avatar name={draftProfile.name || "成"} src={draftProfile.src} size="lg" />
-                      <div className={styles.cardMeta}>
-                        <div className={styles.cardTitleRow}>
-                          <strong className={styles.cardTitle}>
-                            {draftProfile.name || "未命名成員"}
-                          </strong>
-                          <Badge size="sm" tone={draftProfile.role === "管理員" ? "info" : "neutral"}>
-                            {draftProfile.role}
-                          </Badge>
-                        </div>
-                        {accountActions?.details && accountActions.details.username !== draftProfile.name && (
-                          <Text muted small>
-                            {accountActions.details.username}
-                          </Text>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className={styles.rowEnd}>
-                      <Popover label="更換頭像" icon="edit-outline" variant="outline">
-                        {({ close }) => (
-                          <fieldset className={styles.avatarPicker} aria-label="選擇頭像樣式">
-                            {AVATAR_PRESETS.map((preset) => {
-                              const selected = (draftProfile.src ?? "") === (preset.src ?? "");
-                              return (
-                                <button
-                                  key={preset.id}
-                                  type="button"
-                                  className={styles.avatarChoice}
-                                  aria-label={preset.label}
-                                  aria-pressed={selected}
-                                  onClick={() => {
-                                    setDraftProfile((prev) => ({ ...prev, src: preset.src }));
-                                    close();
-                                  }}
-                                >
-                                  <Avatar name={draftProfile.name || "成"} src={preset.src} size="lg" />
-                                </button>
-                              );
-                            })}
-                          </fieldset>
-                        )}
-                      </Popover>
-                    </div>
-                  </div>
-
-                  {accountActions ? (
-                    <>
-                      <section className={styles.profileSection} aria-labelledby={`${uid}-account-id-heading`}>
-                        <SubHeadingTag id={`${uid}-account-id-heading`} className={styles.profileSectionTitle}>
-                          帳號識別
-                        </SubHeadingTag>
-                        <div className={styles.rowList}>{accountIdentityRows.map((row) => row.node)}</div>
-                      </section>
-                      <section className={styles.profileSection} aria-labelledby={`${uid}-personal-heading`}>
-                        <SubHeadingTag id={`${uid}-personal-heading`} className={styles.profileSectionTitle}>
-                          個人資料
-                        </SubHeadingTag>
-                        <div className={styles.rowList}>{profileDetailRows.map((row) => row.node)}</div>
-                      </section>
-                    </>
-                  ) : (
-                    <div className={styles.rowList}>{profileRows.map((row) => row.node)}</div>
-                  )}
-                </>
-              ) : activeSection === "appearance" ? (
-                pages([
-                  {
-                    id: "",
-                    label: "主題與版面",
-                    content: <div className={styles.rowList}>{layoutRows.map((row) => row.node)}</div>,
-                  },
-                  {
-                    id: "region",
-                    label: "語言與時間",
-                    content: (
-                      <div className={styles.rowList}>
-                        {localTime && (
-                          <div className={styles.dateExample}>
-                            <strong>
-                              {localTime.toLocaleDateString(locale, {
-                                weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
-                              })}
-                            </strong>
-                            <time>
-                              {localTime.toLocaleTimeString(locale, {
-                                hour: "numeric", minute: "2-digit", timeZone: "UTC",
-                                hourCycle: timeFormat === "12h" ? "h12" : "h23",
-                              })}
-                            </time>
-                          </div>
-                        )}
-                        {regionalRows.map((row) => row.node)}
-                      </div>
-                    ),
-                  },
-                ])
-              ) : activeSection === "household" ? (
-                pages([
-                  {
-                    id: "",
-                    label: "空間設定",
-                    content: <div className={styles.rowList}>{householdRows.map((row) => row.node)}</div>,
-                  },
-                  {
-                    id: "members",
-                    label: "成員管理",
-                    content: (
-                      <section className={styles.groupBlock} aria-labelledby={`${uid}-members-heading`}>
-                        <div className={styles.groupHeader}>
-                          <div className={styles.groupTitleWrap}>
-                            <SubHeadingTag id={`${uid}-members-heading`} className={styles.groupTitle}>
-                              成員
-                            </SubHeadingTag>
-                            <span className={styles.groupMeta}>{members.length} 位</span>
-                          </div>
-                          {isAdmin && (
-                            <Button size="sm" icon="add" onClick={() => setAddMemberOpen(true)}>
-                              新增成員
-                            </Button>
-                          )}
-                        </div>
-
-                        {isAdmin && accountActions?.applications.map(row=><div key={row.id} className={styles.row}>
-                          <div className={styles.rowInfo}><strong className={styles.rowLabel}>待審核</strong><Text>{row.email}</Text></div>
-                          <div className={styles.rowEnd}>
-                            <Button size="sm" variant="outline" onClick={()=>accountActions.review(row.id,false)}>拒絕</Button>
-                            <Button size="sm" onClick={()=>accountActions.review(row.id,true)}>核准</Button>
-                          </div>
-                        </div>)}
-                        <ul className={styles.entityList}>
-                          {members.map((member) => {
-                            const isSelf = member.id === savedProfile.id;
-                            return (
-                              <li key={member.id} className={styles.entityRow}>
-                                <div className={styles.entityMain}>
-                                  <Avatar name={member.name} src={member.src} size="lg" />
-                                  <div className={styles.entityCopy}>
-                                    <div className={styles.entityTitleRow}>
-                                      <span className={styles.entityTitle}>{member.name}</span>
-                                      <Text small muted>
-                                        {member.role}
-                                      </Text>
-                                      {isSelf && (
-                                        <Badge size="sm" tone="info">
-                                          目前帳號
-                                        </Badge>
-                                      )}
-                                    </div>
-                                    <Text muted small>
-                                      {[member.email, member.note].filter(Boolean).join("，")}
-                                    </Text>
-                                  </div>
-                                </div>
-
-                                {isAdmin && !isSelf && (
-                                  <IconButton
-                                    size="sm"
-                                    icon="delete-outline"
-                                    label={`移除 ${member.name}`}
-                                    onClick={() => setRemovingMember(member)}
-                                  />
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </section>
-                    ),
-                  },
-                ])
-              ) : activeSection === "calendar" ? (
-                <>
-                  {today && <SetupWeekPreview today={today} {...draftCalendar} language={language} timeFormat={timeFormat} />}
-                  <div className={styles.rowList}>{calendarRows.map((row) => row.node)}</div>
-                </>
-              ) : activeSection === "accounting" ? (
-                <>
-                  <SetupBudgetPreview {...draftAccounting} />
-                  <div className={styles.rowList}>{accountingRows.map((row) => row.node)}</div>
-                </>
-              ) : (
-                pages([
-                  {
-                    id: "",
-                    label: "登入與備份",
-                    content: <div className={styles.rowList}>{securityRows.map((row) => row.node)}</div>,
-                  },
-                  {
-                    id: "devices",
-                    label: "登入裝置",
-                    content: (
-                      <section className={styles.groupBlock} aria-labelledby={`${uid}-devices-heading`}>
-                        <div className={styles.groupHeader}>
-                          <div className={styles.groupTitleWrap}>
-                            <SubHeadingTag id={`${uid}-devices-heading`} className={styles.groupTitle}>
-                              登入紀錄
-                            </SubHeadingTag>
-                            <span className={styles.groupMeta}>{sessions.length} 筆</span>
-                          </div>
-                          {otherSessionsCount > 0 && (
-                            <Button size="sm" variant="outline" onClick={signOutOtherSessions}>
-                              登出其他裝置
-                            </Button>
-                          )}
-                        </div>
-
-                        <ul className={styles.entityList}>
-                          {sessions.slice(firstSession, firstSession + SESSIONS_PER_PAGE).map((session) => (
-                            <li key={session.id} className={styles.entityRow}>
-                              <Icon name={deviceIcon(session.device)} size="lg" />
-                              <div className={styles.entityCopy}>
-                                <div className={styles.entityTitleRow}>
-                                  <span className={styles.entityTitle}>{session.device}</span>
-                                  {session.current && (
-                                    <Badge size="sm" tone="success">
-                                      目前裝置
-                                    </Badge>
-                                  )}
-                                </div>
-                                <Text muted small>
-                                  <span className={styles.tabularNote}>
-                                    {session.location} {session.lastActive}
-                                  </span>
-                                </Text>
-                              </div>
-
-                              {!session.current && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => signOutSession(session)}
-                                >
-                                  登出
-                                </Button>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                        {pageCount > 1 && (
-                          <Pagination page={currentPage} pages={pageCount} onChange={setSessionPage} />
-                        )}
-                      </section>
-                    ),
-                  },
-                ])
-              )}
+              {content()}
             </div>
           </div>
 
-          {anyDirty && (
+        </div>
+      </StageEl>
+
+      {editing && (
+        <Dialog
+          title={`編輯${editors[editing].label}`}
+          open
+          pending={saving}
+          onClose={requestClose}
+          footer={
             <section className={styles.saveBar} aria-label="未儲存變更操作列">
-              <div className={styles.saveBarInner}>
-                <div className={styles.saveBarStatus}>
-                  <Badge size="sm" tone="warning">
-                    尚未儲存
-                  </Badge>
-                </div>
-                <div className={styles.saveBarActions}>
+              {saveError && <div className={styles.saveError} role="alert">{saveError}</div>}
+              {!saveError && !!conflicts.length && (
+                <span className={styles.saveScope} data-conflict>其他分頁也修改了相同欄位。</span>
+              )}
+              {!saveError && !conflicts.length && scopes.includes("、") && (
+                <span className={styles.saveScope}>將一併儲存{scopes}</span>
+              )}
+              <div className={styles.saveInner}>
+                <DropdownMenu
+                  size="sm"
+                  label="其他設定"
+                  items={Object.entries(editors).filter(([id]) => id !== editing)
+                    .map(([value, { label }]) => ({ value, label, disabled: saving }))}
+                  onAction={(value) => edit(value as Editor)}
+                />
+                <div className={styles.saveActions}>
                   <FormActions
-                    size="sm"
                     pending={saving}
-                    cancelLabel="捨棄變更"
-                    onCancel={discardAllChanges}
-                    onConfirm={saveAllChanges}
-                    submitLabel="儲存變更"
+                    disabled={!anyDirty}
+                    tone={conflicts.length ? "warning" : "info"}
+                    onCancel={requestClose}
+                    form={`${uid}-settings`}
+                    submitLabel={conflicts.length ? "核對變更" : "儲存變更"}
                   />
                 </div>
               </div>
             </section>
-          )}
-        </div>
-      </StageEl>
+          }
+        >
+          <Form id={`${uid}-settings`} label={`編輯${editors[editing].label}`} onSubmit={(event) => {
+            event.preventDefault();
+            saveAllChanges();
+          }}>
+            <div className={styles.content} ref={editorRef} key={editing} inert={saving}>
+              {groups[editing].some((item) => item.resumed) && <Text small muted>已載入設定草稿</Text>}
+              {fields[editing]()}
+            </div>
+          </Form>
+        </Dialog>
+      )}
+      {exit.dialog}
+      {memberExit.dialog}
+      {passwordExit.dialog}
 
       <Drawer title="設定分類" side="left" open={navOpen} onClose={() => setNavOpen(false)}>
-        <div className={styles.subNavList}>{navGroups}</div>
+        {navGroups}
       </Drawer>
 
-      <Dialog title="變更登入密碼" open={passwordOpen} pending={passwordPending} onClose={closePassword}>
-        <div className={styles.dialogIdentity} data-inline={dialogLayout === "inline"}>
-          <Avatar name={savedProfile.name} src={savedProfile.src} size="lg" />
-          <div className={styles.cardMeta}>
-            <strong className={styles.cardTitle}>{savedProfile.name}</strong>
-            <Text muted small>{savedProfile.email}</Text>
+      <Dialog
+        title="核對變更"
+        open={reviewChanges && !!conflicts.length}
+        onClose={() => setReviewChanges(false)}
+      >
+        <div className={styles.group}>
+          <Text>其他分頁也修改了這些欄位。選擇要保留的值，再儲存變更。</Text>
+          {conflicts.map(({ label, before, after }) => (
+            <div key={label} className={styles.copy}>
+              <strong>{label}</strong>
+              <Text muted small>最新值　{before}</Text>
+              <Text>我的修改　{after}</Text>
+            </div>
+          ))}
+          <div className={styles.actions}>
+            <Button variant="ghost" onClick={() => resolveConflicts(true)}>採用最新值</Button>
+            <Button tone="warning" onClick={() => resolveConflicts(false)}>保留我的修改</Button>
           </div>
         </div>
+      </Dialog>
+
+      <ConfirmDialog
+        title={revoke === "others" ? "登出其他裝置" : "登出裝置"}
+        message={revoke === "others"
+          ? `將登出其他 ${otherSessionsCount} 個登入階段，本機會保持登入。`
+          : `將登出「${revoke?.device}」上的這次登入，本機和其他裝置不受影響。`}
+        tone="warning"
+        confirmLabel="確認登出"
+        open={!!revoke}
+        onClose={() => setRevoke(null)}
+        onConfirm={signOut}
+      />
+
+      <Dialog title="變更登入密碼" open={passwordOpen} pending={passwordPending} onClose={requestPasswordClose}>
         <Form label="變更登入密碼" onSubmit={handlePasswordSubmit}>
-          <div className={styles.dialogBody}>
+          <div className={styles.fields}>
+            <div className={styles.person}>
+              <Avatar name={savedProfile.name} src={savedProfile.src} size="lg" />
+              <div className={styles.personCopy}>
+                <strong>{savedProfile.name}</strong>
+                <Text muted small>{savedProfile.email}</Text>
+              </div>
+            </div>
             <TextField
               id={`${uid}-current-pw`}
               label="目前密碼"
               type="password"
-              layout={dialogLayout}
-              size="lg"
               revealable
               autoComplete="current-password"
               value={currentPassword}
               error={passwordErrors.current}
               onChange={(event) => {
                 setCurrentPassword(event.target.value);
-                setPasswordFailed(false);
+                setPasswordFailed("");
                 if (passwordErrors.current || passwordErrors.next) {
                   setPasswordErrors((prev) => ({ ...prev, current: undefined, next: undefined }));
                 }
@@ -2031,8 +1891,6 @@ export function SettingsWorkspace({
               id={`${uid}-new-pw`}
               label="新密碼"
               type="password"
-              layout={dialogLayout}
-              size="lg"
               revealable
               aria-describedby={`${uid}-password-rules`}
               autoComplete="new-password"
@@ -2050,8 +1908,6 @@ export function SettingsWorkspace({
               id={`${uid}-confirm-pw`}
               label="確認新密碼"
               type="password"
-              layout={dialogLayout}
-              size="lg"
               revealable
               autoComplete="new-password"
               value={confirmPassword}
@@ -2072,10 +1928,7 @@ export function SettingsWorkspace({
                 }
               }}
             />
-            <div
-              data-inline={dialogLayout === "inline"}
-              className={styles.passwordStrengthWrap}
-            >
+            <div>
               <PasswordStrength
                 id={`${uid}-password-rules`}
                 value={newPassword}
@@ -2083,10 +1936,10 @@ export function SettingsWorkspace({
               />
             </div>
             {passwordFailed && (
-              <Alert tone="danger">無法更新密碼。請確認目前密碼後再試一次。</Alert>
+              <Alert tone="danger">{passwordFailed}</Alert>
             )}
             <FormActions
-              onCancel={closePassword}
+              onCancel={requestPasswordClose}
               pending={passwordPending}
               pendingLabel="更新中…"
               submitLabel="更新密碼"
@@ -2099,16 +1952,15 @@ export function SettingsWorkspace({
         title="新增成員"
         open={addMemberOpen}
         pending={addingMember}
-        onClose={closeAddMember}
+        onClose={requestMemberClose}
       >
         <Form label="新增成員" onSubmit={handleAddMemberSubmit}>
-          <div className={styles.dialogBody}>
+          <div className={styles.fields}>
+            {addMemberOpen && memberStore.read() && <Text small muted>已載入成員草稿</Text>}
             <TextField
               id={`${uid}-addMember-name`}
               label="成員名稱"
               maxLength={100}
-              layout={dialogLayout}
-              size="lg"
               value={addMemberName}
               error={addMemberErrors.name}
               onChange={(event) => {
@@ -2122,8 +1974,6 @@ export function SettingsWorkspace({
               label="電子郵件"
               maxLength={254}
               type="email"
-              layout={dialogLayout}
-              size="lg"
               value={addMemberEmail}
               error={addMemberErrors.email}
               onChange={(event) => {
@@ -2139,8 +1989,6 @@ export function SettingsWorkspace({
                   label="初始密碼"
                   type="password"
                   autoComplete="new-password"
-                  layout={dialogLayout}
-                  size="lg"
                   revealable
                   value={initialPassword}
                   valid={evaluatePassword(initialPassword).valid}
@@ -2152,19 +2000,16 @@ export function SettingsWorkspace({
                   }
                   onChange={(event) => setInitialPassword(event.target.value)}
                 />
-                <div
-                  data-inline={dialogLayout === "inline"}
-                  className={styles.passwordStrengthWrap}
-                >
+                <div>
                   <PasswordStrength id={`${uid}-initial-rules`} value={initialPassword} compact />
                 </div>
               </>
             )}
             {addMemberFailed && (
-              <Alert tone="danger">無法確認是否已新增成員。請檢查連線與成員名單後再試。</Alert>
+              <Alert tone="danger">{addMemberFailed}</Alert>
             )}
             <FormActions
-              onCancel={closeAddMember}
+              onCancel={requestMemberClose}
               disabled={Boolean(accountActions && !evaluatePassword(initialPassword).valid)}
               pending={addingMember}
               pendingLabel="新增中…"
@@ -2176,7 +2021,7 @@ export function SettingsWorkspace({
 
       <ConfirmDialog
         title="移除成員"
-        message={`確定要將「${removingMember?.name}」移出「${savedHousehold.name}」嗎？對方將無法登入，所有裝置也會登出。`}
+        message={`移除「${removingMember?.name}」後，對方將無法登入，所有裝置也會登出。`}
         confirmLabel="確認移除"
         open={Boolean(removingMember)}
         onClose={() => setRemovingMember(null)}

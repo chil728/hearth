@@ -3,8 +3,7 @@
   position: relative;
   color: var(--color-text-muted);
   width: 100%;
-  border-radius: var(--radius-round);
-  padding-inline: 14px 7px;
+  padding-inline-end: var(--space-2);
 }
 
 .searchInput {
@@ -21,35 +20,16 @@
 }
 
 .keys {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
   flex: none;
-  pointer-events: none;
-}
-
-.keys kbd {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: var(--button-surface-bg);
-  border: 1px solid var(--color-line-strong);
-  box-shadow: var(--button-surface-shadow);
-  border-radius: var(--radius-round);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta);
-  font-weight: var(--weight-medium);
-  line-height: 1;
-  height: 22px;
-  min-width: 22px;
-  padding: 0 7px;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-1);
+  white-space: nowrap;
   color: var(--color-text-muted);
-}
-
-.keys kbd svg {
-  width: 13px;
-  height: 13px;
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  pointer-events: none;
 }
 
 @media (pointer: coarse), (max-width: 768px) {

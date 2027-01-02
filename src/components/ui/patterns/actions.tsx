@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, type Size, Text } from "../primitives/base";
-import { Dialog } from "../composites/feedback/feedback";
+import { Button, type Size, type Tone, Text } from "../primitives/base";
+import { Alert, Dialog } from "../composites/feedback/feedback";
 import { Stack } from "../composites/layout/layout";
 import styles from "./actions.module.css";
 
@@ -13,21 +13,22 @@ type ActionProps = {
   pendingLabel?: string;
   disabled?: boolean;
   pending?: boolean;
+  tone?: Tone;
   size?: Size;
   onDelete?: () => void;
 } & (
-  | { form?: string; onConfirm?: never; destructive?: never }
-  | { form?: never; onConfirm: () => void; destructive?: boolean }
+  | { form?: string; onConfirm?: never }
+  | { form?: never; onConfirm: () => void }
 );
 
 export function FormActions({
   onCancel, cancelLabel = "取消", submitLabel, pendingLabel = "儲存中…",
-  pending, disabled, size = "md", form, onConfirm, onDelete, destructive,
+  pending, disabled, size = "md", form, onConfirm, onDelete, tone = "info",
 }: ActionProps) {
   return (
     <div className={styles.actions}>
       {onDelete && (
-        <Button size={size} variant="danger" disabled={pending} aria-haspopup="dialog" onClick={onDelete}>
+        <Button size={size} variant="secondary" tone="danger" disabled={pending} aria-haspopup="dialog" onClick={onDelete}>
           刪除
         </Button>
       )}
@@ -37,7 +38,7 @@ export function FormActions({
         </Button>
         <Button
           size={size}
-          variant={destructive ? "danger" : "primary"}
+          tone={tone}
           type={onConfirm ? "button" : "submit"}
           form={form}
           disabled={pending || disabled}
@@ -52,16 +53,20 @@ export function FormActions({
 }
 
 export function ConfirmDialog({
-  title, message, confirmLabel, open, onClose, onConfirm,
+  title, message, confirmLabel, open, onClose, onConfirm, onSaveDraft, tone = "danger",
 }: {
   title: string;
   message: string;
   confirmLabel: string;
+  tone?: Tone;
   open: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
+  onSaveDraft?: () => boolean;
 }) {
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!open && failed) setFailed(false);
   async function confirm() {
     if (pending) return;
     setPending(true);
@@ -73,16 +78,25 @@ export function ConfirmDialog({
   }
   return (
     <Dialog title={title} open={open} onClose={onClose} pending={pending}>
-      <Stack gap={24}>
+      <Stack fullWidth gap={24}>
         <Text>{message}</Text>
-        <FormActions
-          destructive
-          submitLabel={confirmLabel}
-          pending={pending}
-          pendingLabel="處理中…"
-          onCancel={onClose}
-          onConfirm={confirm}
-        />
+        {failed && <Alert tone="danger">無法儲存草稿，請返回編輯並保留內容。</Alert>}
+        {onSaveDraft ? (
+          <div className={styles.choices}>
+            <Button variant="ghost" onClick={onClose}>繼續編輯</Button>
+            <Button variant="secondary" tone={tone} onClick={confirm}>{confirmLabel}</Button>
+            <Button onClick={() => setFailed(!onSaveDraft())}>儲存草稿</Button>
+          </div>
+        ) : (
+          <FormActions
+            tone={tone}
+            submitLabel={confirmLabel}
+            pending={pending}
+            pendingLabel="處理中…"
+            onCancel={onClose}
+            onConfirm={confirm}
+          />
+        )}
       </Stack>
     </Dialog>
   );

@@ -186,7 +186,7 @@
 }
 
 .tickNum {
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
   line-height: 1;

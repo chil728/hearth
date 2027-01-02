@@ -72,7 +72,7 @@ input.control {
   padding-block: var(--field-padding-y, 6px);
 }
 
-.control:is(:focus-within, [aria-expanded="true"]) {
+.control:is(:focus-within, [aria-expanded="true"]):where(:not(:focus-visible, :has(:focus-visible))) {
   border-color: var(--color-action-edge);
 }
 
@@ -113,7 +113,7 @@ input.control {
   input.control,
   textarea.control,
   .innerInput {
-    font-size: max(1rem, var(--control-font, 1rem));
+    font-size: var(--field-font, 1rem);
   }
 }
 

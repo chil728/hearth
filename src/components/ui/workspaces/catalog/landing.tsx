@@ -1,10 +1,9 @@
 "use client";
 
 import NextLink from "next/link";
-import { type ReactNode, useId, useState } from "react";
+import type { ReactNode } from "react";
 import { BrandMark, Button } from "../../primitives/base";
-import { TextField } from "../../primitives/fields";
-import { DitherWordmarkCanvas, SilkBeamsCanvas } from "./landing-canvas";
+import { HearthLandscape } from "../../primitives/hearth-landscape";
 import styles from "./landing.module.css";
 
 export type FooterLink = {
@@ -27,56 +26,29 @@ export function LandingHero({
   compact = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
   primaryAction: { label: string; href: string };
   secondaryAction?: { label: string; href: string };
   workspaceId?: string;
   workspace?: ReactNode;
   compact?: boolean;
 }) {
-  const lines = title.split("\n");
-
   return (
-    <section
-      className={styles.heroBand}
-      data-compact={compact || undefined}
-      aria-label="Hearth"
-    >
-      <div className={styles.heroBackdrop} aria-hidden="true">
-        <SilkBeamsCanvas />
-      </div>
-
+    <section className={styles.heroBand} data-compact={compact || undefined} aria-label={title}>
       <div className={styles.heroStage}>
-        <div className={styles.heroGrid}>
-          <h1 className={styles.heroTitle}>
-            {lines.map((line, index) => (
-              <span key={line} className={styles.heroTitleLine}>
-                {line}
-                {index < lines.length - 1 ? " " : ""}
-              </span>
-            ))}
-          </h1>
-
-          <div className={styles.heroAside}>
-            <p className={styles.heroLead}>{description}</p>
-            <div className={styles.heroActions}>
-              <Button
-                href={primaryAction.href}
-                variant="light"
-                size="lg"
-                shape="pill"
-                trailingIcon="arrow-forward"
-              >
-                {primaryAction.label}
+        <div className={styles.heroCopy}>
+          <h2 className={styles.heroTitle}>{title}</h2>
+          {description && <p className={styles.heroLead}>{description}</p>}
+          <div className={styles.heroActions}>
+            <Button href={primaryAction.href} size="lg">{primaryAction.label}</Button>
+            {secondaryAction && (
+              <Button href={secondaryAction.href} variant="ghost" size="lg">
+                {secondaryAction.label}
               </Button>
-              {secondaryAction && (
-                <Button href={secondaryAction.href} variant="outline" size="lg" shape="pill">
-                  {secondaryAction.label}
-                </Button>
-              )}
-            </div>
+            )}
           </div>
         </div>
+        <div className={styles.landscape} aria-hidden="true"><HearthLandscape /></div>
       </div>
 
       {workspace && (
@@ -103,23 +75,20 @@ export function LandingSection({
   tone?: "default" | "subtle" | "accent";
   children?: ReactNode;
 }) {
-  const isEmpty = !title && !description && !children;
+  if (!title && !description && !children) return null;
 
   return (
     <section
       id={id}
       className={styles.sectionBand}
       data-tone={tone}
-      data-empty={isEmpty || undefined}
       aria-label={title ? undefined : label}
     >
-      {!isEmpty && (
-        <div className={styles.sectionInner}>
-          {title && <h2 className={styles.sectionTitle}>{title}</h2>}
-          {description && <p className={styles.sectionDesc}>{description}</p>}
-          {children}
-        </div>
-      )}
+      <div className={styles.sectionInner}>
+        {title && <h2 className={styles.sectionTitle}>{title}</h2>}
+        {description && <p className={styles.sectionDesc}>{description}</p>}
+        {children}
+      </div>
     </section>
   );
 }
@@ -127,41 +96,18 @@ export function LandingSection({
 export function SiteFooter({
   id = "footer",
   brand = "Hearth",
-  wordmark,
   tagline,
   columns,
   copyright,
   legalLinks = [],
-  subscribeLabel = "接收最新消息",
-  subscribePlaceholder = "name@example.com",
-  subscribeButtonLabel = "訂閱",
 }: {
   id?: string;
   brand?: string;
-  wordmark?: string;
-  tagline: string;
+  tagline?: string;
   columns: readonly FooterColumn[];
   copyright: string;
   legalLinks?: readonly FooterLink[];
-  subscribeLabel?: string;
-  subscribePlaceholder?: string;
-  subscribeButtonLabel?: string;
 }) {
-  const inputId = useId();
-  const [email, setEmail] = useState("");
-  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
-
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = email.trim();
-    if (!trimmed.includes("@") || !trimmed.includes(".")) {
-      setFeedback({ text: "請輸入有效的電子郵件地址。", error: true });
-      return;
-    }
-    setFeedback({ text: `已登記 ${trimmed}。`, error: false });
-    setEmail("");
-  };
-
   const scrollToTop = () => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
@@ -175,34 +121,7 @@ export function SiteFooter({
             <BrandMark />
             <span>{brand}</span>
           </div>
-          <p className={styles.footerTagline}>{tagline}</p>
-
-          <form className={styles.subscribeBlock} onSubmit={handleSubmit} noValidate>
-            <div className={styles.subscribeRow}>
-              <div className={styles.subscribeField}>
-                <TextField
-                  id={inputId}
-                  label={subscribeLabel}
-                  type="email"
-                  placeholder={subscribePlaceholder}
-                  value={email}
-                  error={feedback?.error ? feedback.text : undefined}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    if (feedback) setFeedback(null);
-                  }}
-                />
-              </div>
-              <Button type="submit" variant="contrast" size="md">
-                {subscribeButtonLabel}
-              </Button>
-            </div>
-            {feedback && !feedback.error && (
-              <p className={styles.subscribeFeedback} role="status">
-                {feedback.text}
-              </p>
-            )}
-          </form>
+          {tagline && <p className={styles.footerTagline}>{tagline}</p>}
         </div>
 
         {columns.map((column) => (
@@ -219,10 +138,6 @@ export function SiteFooter({
             </ul>
           </div>
         ))}
-      </div>
-
-      <div className={styles.footerDitherBand}>
-        <DitherWordmarkCanvas wordmark={wordmark ?? brand} />
       </div>
 
       <div className={styles.footerBottom}>

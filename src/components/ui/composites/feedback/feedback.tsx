@@ -31,10 +31,11 @@ type OverlayProps = {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
 };
 type Side = "left" | "right" | "bottom";
 
-export function Drawer({ side = "right", ...props }: OverlayProps & { side?: Side }) {
+export function Drawer({ side = "right", ...props }: OverlayProps & { side?: Side; width?: number }) {
   return <Overlay {...props} placement={side} />;
 }
 
@@ -49,7 +50,9 @@ function Overlay({
   children,
   placement,
   pending,
-}: OverlayProps & { placement: "center" | Side }) {
+  footer,
+  width,
+}: OverlayProps & { placement: "center" | Side; width?: number }) {
   const id = useId();
   const isDrawer = placement !== "center";
   const panelRef = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ function Overlay({
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (pending || !isDrawer || event.button !== 0) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("button, a, input, textarea, select, [role='slider'], [role='option']")) {
+    if (target?.closest("button, a, input, textarea, select, [role='slider'], [role='option'], [role='separator']")) {
       return;
     }
     dragRef.current = {
@@ -152,7 +155,7 @@ function Overlay({
 
     setDragging(false);
     setDragOffset(0);
-    if (shouldClose) {
+    if (event.type !== "pointercancel" && !pending && shouldClose) {
       onClose();
     }
   }
@@ -187,7 +190,11 @@ function Overlay({
         className={styles.dialog}
         data-placement={placement}
         data-dragging={dragging || undefined}
-        style={dragOffset !== 0 ? { transform: dragTransform } : undefined}
+        data-footer={!!footer || undefined}
+        style={{
+          transform: dragOffset ? dragTransform : undefined,
+          width: width ? `min(${width}px, 100%)` : undefined,
+        }}
       >
         <div
           ref={panelRef}
@@ -203,7 +210,8 @@ function Overlay({
               <h2 id={id}>{title}</h2>
               <IconButton icon="close" label="關閉" disabled={pending} onClick={onClose} />
             </div>
-            {children}
+            {footer ? <div className={styles.scrollBody}>{children}</div> : children}
+            {footer}
           </AriaDialog>
         </div>
       </Modal>

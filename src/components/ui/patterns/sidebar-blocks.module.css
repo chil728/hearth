@@ -70,7 +70,7 @@
 
 .groupLabel {
   padding: 2px var(--space-2) var(--space-1);
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
 }
@@ -90,7 +90,7 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   text-align: start;
 }
@@ -130,7 +130,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-compact);
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-medium);
   line-height: 1;
@@ -202,7 +202,7 @@
   border-radius: var(--radius-compact);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   text-align: start;
 }
 
@@ -218,7 +218,7 @@
 }
 
 .subMeta {
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
@@ -263,7 +263,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   color: var(--color-text-muted);
   white-space: nowrap;
   min-width: 0;
@@ -386,7 +386,7 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
 }
 
@@ -449,7 +449,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
 }
 
 .tooltipLinks {
@@ -468,7 +468,7 @@
   border-radius: var(--radius-compact);
   background: transparent;
   color: var(--color-text);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   text-align: start;
 }
 
@@ -504,53 +504,6 @@
 }
 
 /* 3. SettingsBlock (full-width open split rows with clean horizontal dividers) */
-.settingsGrid {
-  width: 100%;
-  display: grid;
-}
-
-.settingsRow {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 248px);
-  align-items: center;
-  gap: var(--space-4);
-  padding-block: 14px;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.settingsRow:first-child {
-  padding-top: 2px;
-}
-
-.settingsInfo {
-  display: grid;
-  gap: 2px;
-}
-
-.settingsInfo strong {
-  font-size: var(--type-small);
-  font-weight: var(--weight-medium);
-}
-
-.inlineControl {
-  width: 100%;
-}
-
-.inlineControl :where(label, :global(.react-aria-Label)) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.inlineEnd {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
-}
-
 .authMetaRow {
   width: 100%;
   display: flex;
@@ -602,13 +555,6 @@
   }
   .sidebarInner {
     width: 100%;
-  }
-  .settingsRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-  .inlineEnd {
-    justify-content: flex-start;
   }
 }
 

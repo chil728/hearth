@@ -1,4 +1,7 @@
 .lake {
+  --lake-day: url("/ui/lake-day.webp");
+  --lake-night: url("/ui/lake-night.webp");
+  --lake-image: var(--lake-day);
   container-type: size;
   width: 100%;
   height: 100%;
@@ -19,19 +22,31 @@
   left: 50%;
   top: 63%;
   transform: translate(-50%, -63%);
-  background-image: url("/ui/lake-day.webp");
+  background-image: var(--lake-image);
   background-size: 100% 100%;
   touch-action: pan-y pinch-zoom;
 }
 
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .art {
-    background-image: url("/ui/lake-night.webp");
+:global(:where(:root[data-theme="dark"])) .lake,
+:global([data-theme-preview="dark"]) .lake {
+  --lake-image: var(--lake-night);
+}
+
+@media (prefers-color-scheme: light) {
+  :global([data-theme-preview="system"]) .lake {
+    --lake-image: var(--lake-day);
   }
 }
 
-:global(:root[data-theme="dark"]) .art {
-  background-image: url("/ui/lake-night.webp");
+@media (prefers-color-scheme: dark) {
+  :global(:where(:root:not([data-theme]))) .lake,
+  :global([data-theme-preview="system"]) .lake {
+    --lake-image: var(--lake-night);
+  }
+}
+
+:global([data-theme-preview="light"]) .lake {
+  --lake-image: var(--lake-day);
 }
 
 .cabin {

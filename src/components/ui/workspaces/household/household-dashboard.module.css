@@ -3,147 +3,255 @@
   font-variant-numeric: tabular-nums;
 }
 
-.quickAdd {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--page-gutter) var(--page-gutter) 0;
-}
-
-.money,
-.planner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.money {
-  gap: var(--space-6);
-}
+.ledgerActions,
+.ledgerSwitch,
 .toolbar,
-.actions,
+.ledgerToolbar,
+.ledgerTitle,
+.period,
+.budget,
+.scopeActions,
 .members,
 .agenda li,
 .event {
   display: flex;
-  gap: var(--space-3);
   align-items: center;
   min-width: 0;
+  gap: var(--space-3);
 }
-.toolbar {
-  justify-content: space-between;
+
+.ledgerSwitch,
+.toolbar,
+.ledgerToolbar,
+.period,
+.ledgerTitle,
+.budget,
+.scopeActions {
   flex-wrap: wrap;
+}
+
+.scope {
+  padding: var(--space-6) var(--page-gutter) 0;
+}
+
+.ledgerSwitch {
+  gap: var(--space-2);
+  flex: 1 1 14rem;
+}
+
+.ledgerActions {
+  margin-inline-start: auto;
   gap: var(--space-2);
 }
-.actions {
+
+.money,
+.planner,
+.ledger,
+.trend,
+.breakdown,
+.entryFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-6);
+}
+
+.money {
+  gap: var(--space-6);
+}
+
+.toolbar,
+.budget {
+  justify-content: space-between;
   gap: var(--space-2);
 }
-/* Keep PageHeader and Calendar at the dashboard heading size in either CSS load order. */
-div.root h2 {
+
+.ledgerTitle {
+  gap: var(--space-2);
+}
+
+.ledgerToolbar {
+  gap: var(--space-3) var(--space-6);
+}
+
+.period {
+  flex: 1 1 10rem;
+  gap: var(--space-1) var(--space-3);
+}
+
+.ledgerFilter {
+  width: 9.25rem;
+  max-width: 100%;
+}
+
+.heading {
   margin: 0;
-  font-size: var(--type-subheading);
+  font-size: var(--type-section);
   line-height: var(--leading-section);
   font-weight: var(--weight-emphasis);
+  text-wrap: balance;
 }
+
 .metrics {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;
-  gap: var(--space-4);
-  margin: 0;
-  padding-block: var(--space-2) var(--space-6);
+  align-items: baseline;
+  gap: var(--space-6);
+  padding-block-end: var(--space-6);
   border-bottom: 1px solid var(--color-line);
+  margin: 0;
 }
-.metrics > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: start;
-  gap: var(--space-2);
-  min-width: 0;
-}
+
 .metrics dt {
-  color: var(--color-text-muted);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--type-small);
   font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
 }
+
 .metrics dd {
   margin: 0;
-  font-size: clamp(1.125rem, 3.5cqi, 1.5rem);
+  line-height: var(--leading-section);
   font-weight: var(--weight-emphasis);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  max-width: 100%;
   overflow-wrap: anywhere;
 }
-.metrics > :first-child dd {
-  font-size: clamp(1.375rem, 4.8cqi, 2rem);
-  font-weight: var(--weight-title);
+
+.metrics > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
 }
+
+.balance dd {
+  font-size: clamp(var(--type-title), 4cqi, calc(1.25 * var(--type-title)));
+  letter-spacing: -0.02em;
+}
+
+.currency {
+  font-size: 0.6em;
+  margin-inline-end: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.total dd {
+  font-size: var(--type-title);
+}
+
+.budget,
 .count,
 .range,
-.storage,
-.copy > span,
-.records time,
+.eventDetails,
+.record time,
 .category,
 .members > span:last-child {
   color: var(--color-text-muted);
   font-size: var(--type-small);
   font-weight: var(--weight-normal);
 }
+
+.budget strong {
+  color: var(--color-text);
+}
+
+.budget:where([data-over]) strong {
+  color: var(--color-warning);
+}
+
 .income,
-.expense {
-  inline-size: 8px;
-  block-size: 8px;
+.expense,
+.marker {
+  display: inline-block;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
   border-radius: 50%;
   background: var(--chart-1);
 }
+
 .expense {
   background: var(--chart-2);
 }
-.range {
-  margin-inline-start: var(--space-1);
+
+.marker {
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
 }
-.ledger,
-.trend,
-.breakdown {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  scroll-margin-top: 12px;
-}
+
 .ledger {
   gap: var(--space-3);
 }
+
+.categories,
 .agenda,
 .records {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.records li {
+
+.records {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(4rem, 0.5fr) minmax(6rem, auto) auto;
-  gap: var(--space-3);
-  align-items: center;
-  min-height: 48px;
-  border-radius: var(--radius-control);
-  font-size: var(--type-small);
+  grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr) minmax(4rem, 0.5fr) minmax(6rem, auto) auto;
+  column-gap: var(--space-3);
 }
 
-.records time {
-  min-width: 48px;
+.records li,
+.record {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
 }
-.records strong {
-  text-align: end;
+
+.record {
+  width: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-2);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  line-height: var(--leading-body);
+}
+
+.itemTitle,
+.category,
+.record strong {
+  overflow-wrap: anywhere;
+}
+
+.record strong {
   font-weight: var(--weight-emphasis);
+  text-align: end;
 }
-.records strong[data-kind="income"] {
+
+.record strong[data-kind="income"] {
   color: var(--color-success);
 }
+
+.edit {
+  display: flex;
+  color: var(--color-text-muted);
+}
+
+.record:is(:hover, :focus-visible) .edit {
+  color: var(--color-accent-primary-text);
+}
+
+.scopeActions {
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .agenda li {
   gap: var(--space-1);
 }
+
 .event,
 .members {
   border-radius: var(--radius-control);
@@ -151,128 +259,205 @@ div.root h2 {
   text-decoration: none;
   padding-block: var(--space-2);
 }
+
 .event {
   flex: 1;
+  align-items: baseline;
 }
+
 .event time {
   font-size: var(--type-small);
   color: var(--color-accent-primary-text);
-  min-width: 44px;
+  flex: 0 0 3rem;
 }
+
 .copy {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-.copy > *,
-.records b {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+
+.eventDetails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
 }
+
 .copy b,
-.records b,
+.itemTitle,
 .members {
   font-weight: var(--weight-medium);
 }
+
 .members {
   font-size: var(--type-small);
 }
+
 .members > span:last-child {
   margin-inline-start: auto;
 }
-.records li:hover,
+
+.record:hover,
 .event:hover,
 .members:hover {
-  background: var(--color-bg);
+  background: var(--color-surface-subtle);
 }
+
 .planner > .toolbar:first-child {
-  min-height: 36px;
+  min-height: var(--control-md);
 }
+
 .emptyWrap {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   align-items: center;
-  justify-content: center;
-  flex: 1;
+  justify-items: center;
   min-height: var(--module-height, 232px);
 }
-.storage {
-  font-size: var(--type-caption);
-  margin: 0;
-}
+
 .week {
   display: none;
 }
-@container module (width < 38rem) {
-  .range {
-    display: none;
-  }
-  .records li {
-    gap: var(--space-2);
-  }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-@container module (width < 31rem) {
+
+@container module (width < 35rem) {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-block: 0 var(--space-4);
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
-  .metrics > :first-child {
+
+  .balance {
     grid-column: 1 / -1;
   }
-  .metrics > :first-child dd {
-    font-size: 1.75rem;
+
+  .total dd {
+    font-size: var(--type-subheading);
   }
-  .metrics > div {
-    gap: var(--space-1);
+
+  .records {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .records li {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 2px var(--space-2);
-    padding-block: var(--space-2);
+
+  .record {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+    grid-template-areas:
+      "item amount edit"
+      "date kind edit";
+    gap: 0 var(--space-2);
+    padding: var(--space-2) 0;
   }
-  .records time {
-    grid-row: 2;
+
+  .itemTitle { grid-area: item; }
+  .record time { grid-area: date; }
+  .record strong { grid-area: amount; }
+  .category { grid-area: kind; text-align: end; }
+  .edit { grid-area: edit; }
+}
+
+@container module (width < 27rem) {
+  .money {
+    gap: var(--space-4);
   }
-  .category {
-    grid-row: 2;
-    grid-column: 2;
-    text-align: end;
+
+  .ledgerToolbar {
+    align-items: start;
+    column-gap: var(--space-2);
   }
-  .records :where(li) > button {
-    grid-column: 3;
-    grid-row: 1 / span 2;
+
+  .period {
+    flex-basis: 8rem;
   }
-  .ledger > .toolbar > .actions:last-child {
-    flex-wrap: wrap;
-    flex: 1;
-    justify-content: space-between;
-    min-width: 14rem;
+
+  .ledgerSwitch {
+    flex-basis: 100%;
   }
+
   .emptyWrap {
     min-height: var(--module-height, 0px);
   }
 }
-@container module (width < 25rem) {
-  .ledger > .toolbar > .actions:last-child {
-    flex-basis: 100%;
-  }
-}
+
 @container module (width < 19rem) {
-  .money > .toolbar,
-  .money > .toolbar > .actions {
-    gap: 2px;
+  .ledgerTitle {
+    width: 100%;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .ledgerFilter {
+    width: 100%;
   }
 }
+
+@container module (width < 15rem) {
+  .agenda li,
+  .event {
+    flex-direction: column;
+    align-items: start;
+  }
+  .event time {
+    flex-basis: auto;
+  }
+  .event {
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .agenda {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .metrics,
+  .record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record {
+    grid-template-areas: "item" "amount" "date" "kind";
+  }
+  .edit {
+    display: none;
+  }
+  .record strong,
+  .category {
+    text-align: start;
+  }
+}
+
+@container module (13rem <= width < 16rem) {
+  .ledgerToolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: end;
+    row-gap: var(--space-1);
+  }
+
+  .ledgerSwitch {
+    grid-column: 1 / -1;
+  }
+
+  .period {
+    grid-row: span 2;
+    justify-self: stretch;
+  }
+}
+
 @container board (width < 720px) {
   .month {
     display: none;
   }
+
   .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--space-1);
     margin-bottom: var(--space-1);
   }
 }
@@ -320,21 +505,53 @@ div.root h2 {
     gap: 2px;
   }
 }
+@container module (width < 9.5rem) {
+  .week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .trend {
-  --plot-height: clamp(128px, calc(var(--module-height, 304px) - 88px), 1112px);
+  --plot-height: clamp(128px, calc(var(--module-height, 288px) - 88px), 1112px);
 }
-.breakdown {
-  --plot-height: clamp(128px, calc(var(--module-height, 400px) - 224px), 640px);
+.categories {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  font-size: var(--type-small);
 }
-.records strong {
+.categories li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  text-align: end;
   overflow-wrap: anywhere;
 }
+.categories strong {
+  font-weight: var(--weight-medium);
+}
+.meter {
+  background: var(--color-surface-subtle);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+}
+.share {
+  display: block;
+  height: 100%;
+  background: var(--chart-2);
+}
 
-@container module (width < 275px) {
-  .money > .toolbar > .actions:last-child {
-    margin-inline-start: auto;
+@container module (width < 35rem) {
+  .trend {
+    --plot-height: clamp(128px, calc(var(--module-height, 224px) - 88px), 1112px);
+    gap: var(--space-2);
   }
-  .money > .toolbar > .actions:last-child a {
-    display: none;
+}
+
+@container dashboard (width < 35rem) {
+  .scope {
+    padding-top: var(--space-4);
   }
 }

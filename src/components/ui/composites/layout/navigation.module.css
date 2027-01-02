@@ -88,8 +88,10 @@
   background: var(--color-action);
 }
 
-.panel {
-  outline: none;
+.panel:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-width));
+  border-radius: var(--radius-inner);
 }
 
 .pagination {
@@ -108,7 +110,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: var(--control-md);
   padding: var(--space-1) 2px;
   gap: var(--space-3);
   border: 0;
@@ -155,7 +157,17 @@
 }
 
 .disclosure[data-open] .disclosureInner {
-  padding-top: 6px;
+  padding-top: var(--field-gap);
+}
+
+.disclosure[data-open] .disclosureInner:focus-within {
+  overflow: visible;
+}
+
+@media (pointer: coarse) {
+  .disclosureTrigger {
+    min-height: var(--touch-size);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

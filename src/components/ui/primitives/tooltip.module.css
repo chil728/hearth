@@ -20,7 +20,7 @@
   background: var(--color-text);
   color: var(--color-bg);
   padding: var(--space-1) var(--space-2);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   line-height: 1.4;
   font-weight: var(--weight-medium);
   border-radius: var(--radius-compact);

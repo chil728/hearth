@@ -1,0 +1,98 @@
+.skeleton {
+  width: 100%;
+  min-width: 0;
+  animation: reserve 160ms step-end;
+}
+
+.workspace {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+}
+.nav {
+  padding: var(--space-4);
+}
+.main {
+  background: var(--color-surface);
+}
+.bar {
+  height: var(--workspace-bar-height);
+  border-bottom: 1px solid var(--color-line);
+}
+.sections {
+  padding: var(--page-gutter);
+  display: grid;
+  gap: var(--space-8);
+}
+@media (max-width: 48rem) {
+  .workspace { display: block; }
+  .nav { display: none; }
+  .main { min-height: 100svh; }
+}
+
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shape {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@keyframes reserve {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.shape span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-lg);
+}
+
+.shape span::before, .shape span::after {
+  content: "";
+  width: 42%;
+  height: 1em;
+  border-radius: var(--radius-inner);
+  background: var(--color-skeleton);
+}
+
+.shape span::after { width: 18%; }
+.shape span:nth-child(even)::before { width: 30%; }
+.shape[data-layout="calendar"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.shape[data-layout="chart"] span, .shape[data-layout="calendar"] span {
+  background: var(--color-skeleton);
+  border-radius: var(--radius-control);
+  min-height: clamp(3rem, 9vh, 6rem);
+}
+
+.shape[data-layout="chart"] span { min-height: clamp(10rem, 25vh, 16rem); }
+.shape[data-layout="profile"] span:first-child { justify-content: start; gap: var(--space-4); }
+.shape[data-layout="profile"] span:first-child::before {
+  border-radius: 50%;
+  width: var(--space-16);
+  height: var(--space-16);
+}
+.shape[data-layout="summary"] span:first-child::before { height: 2rem; }
+
+.skeleton[data-fill],
+.skeleton[data-fill] .shape[data-layout="chart"] {
+  height: 100%;
+}
+.skeleton[data-fill] .shape[data-layout="chart"] span { min-height: 0; }
+
+@media (forced-colors: active) {
+  .shape, .workspace { display: none; }
+  .label { position: static; clip-path: none; white-space: normal; }
+}

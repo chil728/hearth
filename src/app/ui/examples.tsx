@@ -53,10 +53,10 @@ import {
   Calendar,
   RangeCalendar,
   CalendarBlock,
+  CalendarPreferenceEditor,
   CalendarWorkspace,
   DashboardBlock,
   HouseholdDashboard,
-  SystemOverview,
   FamilyWorkspace,
   SettingsWorkspace,
   Timeline,
@@ -124,6 +124,9 @@ import {
 } from "./fixtures/settings";
 import {
   CardGallery,
+  SkeletonExample,
+  SystemOverviewExample,
+  EmptyResults,
   Checklist,
   InteractiveTable,
   PackingList,
@@ -266,7 +269,7 @@ export function categories({
               </Button>
               <Button
                 size={size}
-                variant="danger"
+                variant="secondary" tone="danger"
                 icon="delete-outline"
                 onClick={() => notify("已按下「刪除」")}
               >
@@ -278,6 +281,25 @@ export function categories({
               <Button size={size} disabled>
                 已停用
               </Button>
+            </Stack>
+          ),
+        },
+        {
+          name: "Button",
+          title: "情境與強調",
+          wide: true,
+          sample: '<Button tone="success" size="$size">核准加入</Button>\n<Button tone="danger" variant="secondary" size="$size">移除</Button>',
+          children: (
+            <Stack direction="row" gap={16} justify="center">
+              {([
+                ["info", "儲存變更"], ["success", "核准加入"], ["warning", "還原預設"],
+                ["danger", "確認刪除"], ["neutral", "取消"],
+              ] as const).map(([tone, label]) => (
+                <Stack gap={8} key={tone}>
+                  <Button size={size} tone={tone} onClick={() => notify(label, tone === "neutral" ? "info" : tone)}>{label}</Button>
+                  <Button size={size} tone={tone} variant="secondary" onClick={() => notify(label, tone === "neutral" ? "info" : tone)}>{label}</Button>
+                </Stack>
+              ))}
             </Stack>
           ),
         },
@@ -296,6 +318,7 @@ export function categories({
               <Badge size={size} tone="warning">
                 待確認
               </Badge>
+              <Badge size={size} tone="danger">未通過</Badge>
               <Badge size={size}>已取消</Badge>
             </Stack>
           ),
@@ -414,10 +437,11 @@ export function categories({
           title: "下拉選單",
           stretch: true,
           sample:
-            '<Select label="提醒時間" size="$size" options={[{ label: "當天", value: "today" }, { label: "前一天", value: "before" }]} />',
+            '<Select label="提醒時間" description="只適用於這次行程。" size="$size" options={[{ label: "當天", value: "today" }, { label: "前一天", value: "before" }]} />',
           children: (
             <Select
               label="提醒時間"
+              description="只適用於這次行程。"
               defaultValue="today"
               size={size}
               options={[
@@ -480,8 +504,8 @@ export function categories({
           name: "NumberField",
           title: "數字輸入框",
           stretch: true,
-          sample: '<NumberField label="出席人數" size="$size" min={1} defaultValue={1} />',
-          children: <NumberField label="出席人數" size={size} min={1} defaultValue={1} />,
+          sample: '<NumberField label="出席人數" description="包含自己。" size="$size" min={1} defaultValue={1} />',
+          children: <NumberField label="出席人數" description="包含自己。" size={size} min={1} defaultValue={1} />,
         },
         {
           name: "Slider",
@@ -510,11 +534,11 @@ export function categories({
         {
           name: "Checkbox",
           title: "核取方塊",
-          sample: '<Checkbox label="帶水壺" size="$size" defaultChecked />',
+          sample: '<Checkbox task label="帶水壺" size="$size" defaultChecked />',
           children: (
             <Stack direction="row" gap={24}>
-              <Checkbox label="帶水壺" size={size} defaultChecked />
-              <Checkbox label="帶餐具" size={size} />
+              <Checkbox task label="帶水壺" size={size} defaultChecked />
+              <Checkbox task label="帶餐具" size={size} />
             </Stack>
           ),
         },
@@ -569,11 +593,7 @@ export function categories({
                 layout="inline"
                 size={size}
                 defaultValue="family"
-                options={[
-                  { value: "family", label: "行程" },
-                  { value: "outing", label: "出遊聚餐" },
-                  { value: "chores", label: "家務採買" },
-                ]}
+                options={calendarCategories.map(({ id, label, color }) => ({ value: id, label, color }))}
               />
               <DatePicker
                 label="日期"
@@ -859,29 +879,27 @@ export function categories({
           name: "ThemeSwitch",
           title: "主題切換",
           wide: true,
-          sample: "<ThemeSwitch value={theme} onChange={setTheme} />",
-          children: <ThemeSwitch value={theme} onChange={setTheme} />,
+          sample: "<ThemeSwitch sync={false} value={theme} onChange={setTheme} />",
+          children: <ThemeSwitch sync={false} value={theme} onChange={setTheme} />,
         },
         {
           name: "ThemeSwitch",
           title: "主題預覽",
           wide: true,
           stretch: true,
-          sample: "<ThemeSwitch preview value={theme} onChange={setTheme} />",
-          children: <ThemeSwitch preview value={theme} onChange={setTheme} />,
+          sample: "<ThemeSwitch sync={false} preview value={theme} onChange={setTheme} />",
+          children: <ThemeSwitch sync={false} preview value={theme} onChange={setTheme} />,
         },
         {
           name: "LandingHero",
           title: "首頁主視覺",
           wide: true,
           stretch: true,
-          sample:
-            '<LandingHero title={"日常收支與行程"} description="記下今天的花費，查看接下來的安排。" primaryAction={{ label: "開始使用", href: "/" }} compact />',
+          sample: '<LandingHero title="日常收支與行程" primaryAction={{ label: "前往總覽", href: "/" }} compact />',
           children: (
             <LandingHero
-              title={"日常收支與行程"}
-              description="記下今天的花費，查看接下來的安排。"
-              primaryAction={{ label: "前往首頁", href: "/" }}
+              title="日常收支與行程"
+              primaryAction={{ label: "前往總覽", href: "/" }}
               secondaryAction={{ label: "開啟行事曆", href: "/calendar" }}
               compact
             />
@@ -889,49 +907,41 @@ export function categories({
         },
         {
           name: "LandingSection",
-          title: "首頁留白區塊",
+          title: "首頁區塊",
           wide: true,
           stretch: true,
-          sample: '<LandingSection title="共享清單" tone="accent" />',
-          children: (
-            <LandingSection
-              title="共享清單與分工"
-              description="支援 default、subtle 與主題色 accent 三種底色。"
-              tone="accent"
-            />
-          ),
+          sample: '<LandingSection title="週末行程" description="週日 09:30，河濱公園南門集合。" />',
+          children: <LandingSection title="週末行程" description="週日 09:30，河濱公園南門集合。" />,
         },
         {
           name: "SiteFooter",
-          title: "點陣品牌頁尾",
+          title: "頁尾導覽",
           wide: true,
           stretch: true,
-          sample: '<SiteFooter brand="Hearth" tagline="記錄每日收支，查看支出分類與近期行程。" columns={columns} copyright="© 2026 Hearth" />',
+          sample: '<SiteFooter brand="Hearth" columns={columns} copyright="© 2026 Hearth" />',
           children: (
             <SiteFooter
               brand="Hearth"
-              wordmark="Hearth"
-              tagline="記錄收支，安排行程。"
               columns={[
                 {
-                  heading: "功能",
+                  heading: "工作區",
                   links: [
-                    { label: "記帳", href: "/" },
-                    { label: "事件行事曆", href: "/calendar" },
+                    { label: "總覽", href: "/" },
+                    { label: "行事曆", href: "/calendar" },
                   ],
                 },
                 {
-                  heading: "日常情境",
+                  heading: "帳號",
                   links: [
-                    { label: "日常收支", href: "/" },
-                    { label: "週末出遊", href: "/calendar" },
+                    { label: "個人資料", href: "/settings" },
+                    { label: "登入裝置", href: "/settings?section=security&tab=devices" },
                   ],
                 },
                 {
-                  heading: "關於",
+                  heading: "偏好",
                   links: [
-                    { label: "隱私權政策", href: "/" },
-                    { label: "服務條款", href: "/" },
+                    { label: "外觀與介面", href: "/settings?section=appearance" },
+                    { label: "記帳偏好", href: "/settings?section=accounting" },
                   ],
                 },
               ]}
@@ -1016,8 +1026,8 @@ export function categories({
           name: "Disclosure",
           title: "展開區塊",
           stretch: true,
-          sample: '<Disclosure title="野餐清單">水壺、餐具、野餐墊</Disclosure>',
-          children: <Disclosure title="野餐清單">水壺、餐具、野餐墊</Disclosure>,
+          sample: '<Disclosure title="野餐清單" scrollOnOpen>水壺、餐具、野餐墊</Disclosure>',
+          children: <Disclosure title="野餐清單" scrollOnOpen>水壺、餐具、野餐墊</Disclosure>,
         },
         {
           name: "Card",
@@ -1026,7 +1036,7 @@ export function categories({
           stretch: true,
           sample:
             '<Card variant="elevated" leading={<CardDateBadge month="12月" day={13} />} title="河濱野餐" subtitle="週日 09:30，河濱公園" tags={[{ label: "出遊聚餐", tone: "info" }]} meta={[{ label: "進度", value: "2 / 4" }]} />',
-          children: <CardGallery notify={notify} />,
+          children: <CardGallery />,
         },
       ],
     },
@@ -1048,7 +1058,7 @@ export function categories({
         },
         {
           name: "ConfirmDialog",
-          title: "刪除確認",
+          title: "刪除與草稿確認",
           sample: '<ConfirmDialog title="刪除行程" message="確定刪除「家庭聚餐」嗎？" confirmLabel="確認刪除" open={open} onClose={close} onConfirm={remove} />',
           children: <ConfirmExample size={size} notify={notify} />,
         },
@@ -1063,7 +1073,7 @@ export function categories({
           name: "Drawer",
           title: "抽屜",
           sample:
-            '<Drawer side="right" title="提醒設定" open={open} onClose={() => setOpen(false)}>{children}</Drawer>',
+            '<Drawer side="right" width={416} footer={actions} title="提醒設定" open={open} onClose={() => setOpen(false)}>{children}</Drawer>',
           children: <DrawerExample size={size} notify={notify} />,
         },
         {
@@ -1143,15 +1153,22 @@ export function categories({
           ),
         },
         {
+          name: "Skeleton",
+          title: "載入骨架",
+          stretch: true,
+          sample: '<Skeleton variant="list" label="正在載入明細" />',
+          children: <SkeletonExample />,
+        },
+        {
           name: "Loading",
           title: "載入中",
           wide: true,
-          sample: '<Loading size="lg" label="正在載入行事曆" detail="同步家庭行程中" />',
+          sample: '<Loading size="lg" label="正在載入行事曆" />',
           children: (
             <Stack gap={24} align="center">
               <Loading size="sm" label="正在同步" />
               <Loading label="正在載入行程" />
-              <Loading size="lg" label="正在載入行事曆" detail="同步家庭行程中" />
+              <Loading size="lg" label="正在載入行事曆" />
             </Stack>
           ),
         },
@@ -1184,45 +1201,9 @@ export function categories({
           name: "EmptyState",
           title: "空白狀態",
           wide: true,
-          sample: '<EmptyState icon="calendar-month-outline" title="這天沒有行程" message="新增一筆活動，安排今日時間。" action={<Button variant="outline">新增行程</Button>} />',
-          children: (
-            <Stack gap={24}>
-              <EmptyState
-                size="sm"
-                icon="notifications-outline"
-                message="目前沒有未讀通知。"
-              />
-              <EmptyState
-                icon="calendar-month-outline"
-                title="這天沒有行程"
-                message="新增一筆活動，安排今日時間。"
-                action={
-                  <Button
-                    size={size}
-                    variant="outline"
-                    icon="add"
-                    onClick={() => notify("已開啟新增行程")}
-                  >
-                    新增行程
-                  </Button>
-                }
-              />
-              <EmptyState
-                size="sm"
-                error
-                message="無法讀取備份紀錄。"
-                action={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => notify("已重新載入")}
-                  >
-                    重試
-                  </Button>
-                }
-              />
-            </Stack>
-          ),
+          stretch: true,
+          sample: '<EmptyState title="找不到符合的行程" icon="search" action={<Button size="$size" variant="outline" onClick={clear}>清除篩選</Button>} />',
+          children: <EmptyResults size={size} />,
         },
       ],
     },
@@ -1495,7 +1476,7 @@ export function categories({
   });
   groups.push({
     id: "blocks",
-    title: "組合區塊 Blocks",
+    title: "組合區塊",
     icon: "layers-outline",
     examples: [
       {
@@ -1516,23 +1497,33 @@ export function categories({
       },
       {
         name: "SystemOverview",
-        title: "系統管理（離線狀態）",
+        title: "系統管理（示範資料）",
         wide: true,
         stretch: true,
-        sample: '<SystemOverview status={null} error="無法取得主機狀態，請重新整理。" />',
-        children: <SystemOverview status={null} error="無法取得主機狀態，請重新整理。" />
+        sample: '<SystemOverview status={status} onRefresh={refresh} onBackup={backup} />',
+        children: <SystemOverviewExample notify={notify} />,
       },
       {
         name: "HouseholdDashboard",
         title: "總覽與個人收支",
         wide: true,
         stretch: true,
-        sample: '<HouseholdDashboard today="2026-12-15" time="17:00" events={events} participants={participants} entries={entries} preferences={preferences} demo embedded />',
+        sample: '<HouseholdDashboard today="2026-12-15" time="17:00" events={events} categories={categories} participants={participants} entries={entries} preferences={preferences} demo embedded />',
         children: (
-          <HouseholdDashboard today="2026-12-15" time="17:00" events={initialCalendarEvents}
+          <HouseholdDashboard today="2026-12-15" time="17:00" events={initialCalendarEvents} categories={calendarCategories}
             participants={calendarParticipants} entries={demoLedger("2026-12-15")}
             preferences={initialSettingsAccountingPrefs} demo embedded />
         ),
+      },
+      {
+        name: "CalendarPreferenceEditor",
+        title: "行事曆偏好編輯",
+        sample: '<CalendarPreferenceEditor value={calendar} today="2026-12-15" onSave={save} />',
+        children: <CalendarPreferenceEditor value={initialSettingsCalendarPrefs} today="2026-12-15"
+          onSave={async () => {
+            notify("已示範儲存行事曆偏好", "success");
+            return true;
+          }} />,
       },
       {
         name: "CalendarWorkspace",
@@ -1558,9 +1549,10 @@ export function categories({
         wide: true,
         stretch: true,
         sample:
-          '<SettingsWorkspace profile={profile} household={household} members={members} calendarPrefs={calendarPrefs} accountingPrefs={accountingPrefs} sessions={sessions} />',
+          '<SettingsWorkspace today="2026-12-15" profile={profile} household={household} members={members} calendarPrefs={calendarPrefs} accountingPrefs={accountingPrefs} sessions={sessions} />',
         children: (
           <SettingsWorkspace
+            today="2026-12-15"
             profile={initialSettingsProfile}
             household={initialSettingsHousehold}
             members={initialSettingsMembers}
@@ -1881,8 +1873,19 @@ export function categories({
       },
     ],
   });
-  return groups.map((group) => ({
-    ...group,
-    href: group.id === "basics" ? "/ui" : `/ui?category=${group.id}`,
-  }));
+  return groups.map((group) => {
+    const href = group.id === "basics" ? "/ui" : `/ui?category=${group.id}`;
+    const counts = new Map<string, number>();
+    const examples = group.examples.map((example) => {
+      const occurrence = (counts.get(example.name) ?? 0) + 1;
+      counts.set(example.name, occurrence);
+      const slug = occurrence === 1 ? example.name : `${example.name}-${occurrence}`;
+      return {
+        ...example, slug,
+        href: `/ui?category=${group.id}&example=${slug}`,
+        heavy: group.id === "blocks" || group.id === "charts",
+      };
+    });
+    return { ...group, examples, href };
+  });
 }

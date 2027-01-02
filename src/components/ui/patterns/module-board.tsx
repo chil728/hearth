@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
   initialBoard,
   lanes,
 } from "@/domain/boards";
+import { useDraftStore, useExitPrompt, useUnsavedChanges } from "./unsaved-changes";
 import { FormActions } from "./actions";
 import { Button, Icon, IconButton } from "../primitives/base";
 import { DropdownMenu } from "../composites/forms/pickers";
@@ -46,6 +48,7 @@ export function useBoardEditor(
   modules: BoardModules,
   saved?: BoardLayout,
   onSave?: (layout: BoardLayout) => Promise<boolean>,
+  draftScope?: string,
 ) {
   const [local, setLocal] = useState(() => initialBoard(modules));
   const [draft, setDraft] = useState<BoardLayout | null>(null);
@@ -54,6 +57,23 @@ export function useBoardEditor(
   const anchor = useRef<HTMLDivElement>(null);
   const layout = draft ?? saved ?? local;
   const editing = draft !== null;
+  const store = useDraftStore<{ draft: BoardLayout; original: BoardLayout }>(
+    `layout:${Object.keys(modules).join(",")}`, draftScope,
+  );
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved ?? local);
+  const changes = {
+    pending: saving,
+    save: () => !!draft && store.save({ draft, original: saved ?? local }),
+    discard: () => store.clear(),
+  };
+  const exit = useExitPrompt("離開版面編輯？", changes);
+  function begin() {
+    const kept = store.read();
+    if (kept && JSON.stringify(kept.original) === JSON.stringify(layout)) {
+      setPrevious([layout]);
+      setDraft(kept.draft);
+    } else setDraft(layout);
+  }
   const change = (next: BoardLayout) => {
     if (!draft || saving || next === draft) return;
     setPrevious((history) => [...history.slice(-29), draft]);
@@ -62,13 +82,25 @@ export function useBoardEditor(
   function close() {
     setPrevious([]);
     setDraft(null);
-    requestAnimationFrame(() => anchor.current?.querySelector("button")?.focus());
+    requestAnimationFrame(() => {
+      const buttons = anchor.current?.querySelectorAll("button") ?? [];
+      Array.from(buttons).find((button) => button.getClientRects().length)?.focus();
+    });
+  }
+  function requestClose() {
+    if (saving) return;
+    if (dirty) exit.request(close);
+    else {
+      store.clear();
+      close();
+    }
   }
   async function save() {
     if (!draft || saving) return;
     setSaving(true);
     try {
       if (onSave && !(await onSave(draft))) return;
+      store.clear();
       setLocal(draft);
       close();
     } finally {
@@ -81,20 +113,21 @@ export function useBoardEditor(
         <FormActions
           size="sm"
           pending={saving}
-          onCancel={close}
+          onCancel={requestClose}
           onConfirm={save}
           submitLabel="儲存版面"
         />
       ) : (
-        <Button
-          variant="ghost"
-          icon="space-dashboard-outline"
-          size="sm"
-          aria-label="編輯版面"
-          onClick={() => setDraft(layout)}
-        >
-          <span className={styles.editLabel}>編輯版面</span>
-        </Button>
+        <>
+          <div className={styles.editLabel}>
+            <Button variant="ghost" icon="space-dashboard-outline" size="sm" onClick={begin}>
+              編輯版面
+            </Button>
+          </div>
+          <div className={styles.editIcon}>
+            <IconButton icon="space-dashboard-outline" label="編輯版面" onClick={begin} />
+          </div>
+        </>
       )}
     </div>
   );
@@ -103,6 +136,10 @@ export function useBoardEditor(
     layout,
     editing,
     actions,
+    exitDialog: exit.dialog,
+    requestClose,
+    dirty,
+    changes,
     change,
     saving,
     undo: previous.length
@@ -186,10 +223,10 @@ function BoardItem({
     sync();
     return () => observer.disconnect();
   }, [editing]);
-  const height = preview ?? tile.height;
+  const height = wide ? preview ?? tile.height : 0;
   const name = positions[tile.lane];
   const minWidth = wide ? Math.max(20, Math.min(100, Math.ceil(31200 / (laneWidth + 24)))) : 100;
-  const width = sizing ?? tile.width;
+  const width = wide ? sizing ?? tile.width : 100;
   return (
     <div
       className={styles.tile}
@@ -216,14 +253,17 @@ function BoardItem({
             }}
             onClick={onPick}
             onKeyDown={(event) => {
-              if (event.key === "Escape") onCancel();
+              if (event.key === "Escape" && (selected || dragged)) {
+                event.preventDefault();
+                onCancel();
+              }
               const direction = {
                 ArrowUp: "up",
                 ArrowDown: "down",
                 ArrowLeft: "left",
                 ArrowRight: "right",
               }[event.key];
-              if (direction) {
+              if (direction && (wide || direction === "up" || direction === "down")) {
                 event.preventDefault();
                 onAction(direction);
               }
@@ -234,11 +274,12 @@ function BoardItem({
           </button>
           <DropdownMenu
             size="sm"
-            label={name}
-            ariaLabel={`${title}位置和大小`}
+            label={wide ? name : "排序"}
+            ariaLabel={wide ? `${title}位置和大小` : `${title}排序`}
             items={[
               { value: "up", label: "上移", icon: "arrow-upward", disabled: first },
               { value: "down", label: "下移", icon: "arrow-downward", disabled: last },
+              ...(wide ? [
               ...lanes.map((lane) => ({
                 value: lane,
                 label: positions[lane],
@@ -249,6 +290,7 @@ function BoardItem({
                 ? [{ value: "half", label: "半欄寬", disabled: tile.width === 50 }]
                 : []),
               { value: "auto", label: "自動高度", disabled: !tile.height },
+              ] : []),
               { value: "hide", label: "隱藏模組", icon: "visibility-off-outline", disabled: only },
             ]}
             onAction={onAction}
@@ -283,7 +325,7 @@ function BoardItem({
           onCommit={(next) => onAction("width", next)}
         />
       )}
-      {editing && (
+      {editing && wide && (
         <ResizeHandle
           edge="bottom"
           label={`${title}高度`}
@@ -304,6 +346,7 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
   const editor = external ?? local;
   const embedded = !external;
   const { layout, editing, change } = editor;
+  useUnsavedChanges(!embedded && (editor.dirty || editor.saving), editor.changes);
   const root = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
@@ -346,6 +389,8 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
     (tile) => Object.hasOwn(modules, tile.id) && !tile.hidden && (editing || !!content[tile.id]),
   );
   const byLane = (lane: Lane) => visible.filter((tile) => tile.lane === lane);
+  const narrow = width < 720;
+  const ordered = lanes.flatMap(byLane);
   const columns = !!(byLane("left").length && byLane("right").length);
   const focus = (id: string) =>
     requestAnimationFrame(() => {
@@ -362,6 +407,20 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
     });
   }
   function relocate(id: string, drop: Drop) {
+    if (narrow) {
+      // Preserve column membership counts and the hidden tiles on desktop.
+      const ids = ordered.map((item) => item.id);
+      const dest = drop.before ? ids.indexOf(drop.before) : ids.lastIndexOf(byLane(drop.lane).at(-1)?.id ?? "") + 1;
+      const index = ids.indexOf(id);
+      if (dest < 0 || index < 0 || dest === index || dest === index + 1) return;
+      ids.splice(index, 1);
+      ids.splice(dest > index ? dest - 1 : dest, 0, id);
+      const slots = new Map(ordered.map((item, i) => [item.id, ids[i]]));
+      change({ ...layout, tiles: layout.tiles.map((item) => ({ ...item, id: slots.get(item.id) ?? item.id })) });
+      announce(`${modules[id].title}移至第 ${ids.indexOf(id) + 1} 個`);
+      focus(id);
+      return;
+    }
     change(move(layout, id, drop));
     announce(`${modules[id].title}已移至${positions[drop.lane]}`);
     focus(id);
@@ -380,11 +439,11 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
       return;
     }
     if (action === "up" || action === "down") {
-      const list = byLane(lane);
+      const list = narrow ? ordered : byLane(lane);
       const index = list.indexOf(tile);
       if (action === "up" && index > 0) relocate(id, { lane, before: list[index - 1].id });
       if (action === "down" && index < list.length - 1)
-        relocate(id, { lane, before: list[index + 2]?.id });
+        relocate(id, { lane: list[index + 1].lane, before: list[index + 2]?.id });
     } else if (lanes.includes(action as Lane) && action !== lane) {
       relocate(id, { lane: action as Lane });
     }
@@ -482,7 +541,7 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
   }
   function lane(name: Lane) {
     const items = byLane(name);
-    if (!items.length && (!editing || name === "top" || name === "bottom")) return null;
+    if (!items.length && (narrow || !editing || name === "top" || name === "bottom")) return null;
     return (
       <div
         className={styles.lane}
@@ -499,8 +558,8 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
             dragged={dragged === tile.id}
             before={target?.before === tile.id}
             wide={width >= 720}
-            first={!index}
-            last={index === items.length - 1}
+            first={narrow ? ordered[0] === tile : !index}
+            last={narrow ? ordered.at(-1) === tile : index === items.length - 1}
             only={visible.length === 1}
             onAction={(action, height) => act(tile, action, height)}
             onStart={(event) => start(event, tile.id)}
@@ -519,15 +578,26 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
       </div>
     );
   }
+  const cancelEditing = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || selected || drag.current ||
+        !(event.target instanceof Node) || !root.current?.contains(event.target)) return;
+    editor.requestClose();
+  });
+  useEffect(() => {
+    if (!editing) return;
+    document.addEventListener("keydown", cancelEditing);
+    return () => document.removeEventListener("keydown", cancelEditing);
+  }, [editing]);
   return (
     <div ref={root} className={styles.board} data-editing={editing || undefined}>
+      {editor.exitDialog}
       {!external && <div className={styles.local}>{editor.actions}</div>}
       {editing && (
         <div className={styles.bar} tabIndex={-1} ref={tools}>
           <span className={styles.hint}>
             {selected
               ? `已選「${modules[selected].title}」，點另一個標題交換位置`
-              : "拖曳標題移動，拉動邊緣調整大小。"}
+              : narrow ? "拖曳或用上下鍵排序。" : "拖曳標題移動，拉動邊緣調整大小。"}
           </span>
           <div className={styles.actions}>
             <DropdownMenu
@@ -561,6 +631,7 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
             <Button
               size="sm"
               variant="ghost"
+              tone="warning"
               disabled={editor.saving}
               onClick={() => {
                 select("");
@@ -574,7 +645,7 @@ export function ModuleBoard({ modules, editor: external, content, footer }: Boar
       )}
       <div className={styles.body} inert={editor.saving} data-drag={!!dragged || undefined}>
         {lane("top")}
-        {(editing || byLane("left").length + byLane("right").length > 0) && (
+        {((editing && !narrow) || byLane("left").length + byLane("right").length > 0) && (
           <div
             className={styles.columns}
             data-split={editing || columns || undefined}

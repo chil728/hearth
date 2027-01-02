@@ -224,9 +224,9 @@ export function TextArea({
 
 type ChoiceProps = Omit<FieldProps<"input">, "error">;
 
-export function Checkbox({ label, size = "md", ...props }: ChoiceProps) {
+export function Checkbox({ label, size = "md", task, ...props }: ChoiceProps & { task?: boolean }) {
   return (
-    <label className={styles.choice} data-size={size}>
+    <label className={styles.choice} data-size={size} data-task={task || undefined}>
       <span className={styles.check}>
         <input {...props} type="checkbox" />
         <Icon name="check" />
@@ -305,7 +305,7 @@ export function Switch({
     if (drag.moved && track?.hasPointerCapture(event.pointerId)) {
       track.releasePointerCapture(event.pointerId);
     }
-    if (drag.moved && dragProgress !== null) {
+    if (event.type !== "pointercancel" && drag.moved && dragProgress !== null) {
       suppressClick.current = true;
       const next = dragProgress >= 0.5;
       setDragProgress(null);

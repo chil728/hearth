@@ -14,3 +14,18 @@
 .pair {
   margin-inline-start: auto;
 }
+
+.choices {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (width < 28rem) {
+  .choices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

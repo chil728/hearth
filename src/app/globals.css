@@ -101,10 +101,6 @@ summary {
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
   }
-
-  :where(button:enabled:active, button[data-pressed]):not([aria-haspopup]):not([data-no-press]) {
-    transform: scale(0.97);
-  }
 }
 
 [data-scroll-fade] {
@@ -120,61 +116,68 @@ summary {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
 }
 
+/* Derive both heights here. A larger font can raise either minimum. */
 :where([data-size]) {
-  --control-height: var(--control-md);
-  --avatar-size: var(--control-md);
+  --control-base: var(--control-md);
   --control-padding: var(--space-3);
-  --field-height: var(--control-md);
-  --field-padding-x: var(--space-3);
-  --field-padding-y: 6px;
   --control-font: var(--type-control);
+  --control-extra: var(--space-2);
+  --field-padding-x: var(--control-padding);
+  --field-padding-y: 6px;
+  --field-font: var(--control-font);
+  --avatar-size: var(--control-base);
   --icon-size: 18px;
+
+  --control-floor: var(--control-base);
+  --field-floor: var(--control-base);
+  --control-height: max(
+    var(--control-base), var(--control-floor),
+    calc(var(--control-font) * var(--leading-control) + var(--control-extra))
+  );
+  --field-height: max(
+    var(--control-base), var(--field-floor),
+    calc(var(--field-font) * var(--leading-control) + 2 * var(--field-padding-y) + 2px)
+  );
 }
 
 :where([data-size="sm"]) {
-  --control-height: var(--control-sm);
-  --avatar-size: var(--control-sm);
+  --control-base: var(--control-sm);
   --control-padding: var(--space-2);
-  --field-height: var(--control-sm);
+  --control-extra: 6px;
   --field-padding-x: 10px;
-  --field-padding-y: 4px;
-  --control-font: var(--type-small);
-  --icon-size: 18px;
+  --field-padding-y: 3px;
 }
 
 :where([data-size="lg"]) {
-  --control-height: var(--control-lg);
-  --avatar-size: var(--control-lg);
+  --control-base: var(--control-lg);
   --control-padding: var(--space-4);
-  --field-height: var(--control-lg);
-  --field-padding-x: var(--space-4);
-  --field-padding-y: 8px;
   --control-font: var(--type-body);
+  --control-extra: var(--space-3);
+  --field-padding-y: var(--space-2);
   --icon-size: 20px;
 }
 
 @media (max-width: 48rem) {
   :where([data-size]) {
-    --control-height: 40px;
+    --control-floor: var(--compact-button-md);
+    --field-floor: var(--compact-field-md);
     --control-padding: 14px;
-    --field-height: 44px;
-    --field-padding-x: 14px;
+    --field-font: max(1rem, var(--control-font));
     --field-padding-y: 9px;
   }
 
   :where([data-size="sm"]) {
-    --control-height: 34px;
+    --control-floor: var(--compact-button-sm);
+    --field-floor: var(--compact-field-sm);
     --control-padding: 10px;
-    --field-height: 38px;
-    --field-padding-x: 12px;
+    --field-padding-x: var(--space-3);
     --field-padding-y: 6px;
   }
 
   :where([data-size="lg"]) {
-    --control-height: 46px;
-    --control-padding: 16px;
-    --field-height: 48px;
-    --field-padding-x: 16px;
+    --control-floor: var(--compact-button-lg);
+    --field-floor: var(--compact-field-lg);
+    --control-padding: var(--space-4);
     --field-padding-y: 11px;
   }
 }

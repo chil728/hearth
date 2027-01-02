@@ -174,6 +174,7 @@ export function Card({
         data-variant={variant === "default" ? "interactive" : variant}
         data-orientation={orientation}
         data-selected={selected || undefined}
+        aria-pressed={selected}
         data-clickable="true"
         onClick={onClick}
       >

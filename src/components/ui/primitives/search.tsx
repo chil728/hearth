@@ -10,6 +10,7 @@ export function SearchField({
   value,
   onChange,
   shortcut = false,
+  onSubmit,
   size = "md",
 }: {
   ref?: Ref<{ focus: () => void }>;
@@ -17,6 +18,7 @@ export function SearchField({
   value: string;
   onChange: (value: string) => void;
   shortcut?: boolean;
+  onSubmit?: () => void;
   size?: Size;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -67,8 +69,14 @@ export function SearchField({
         inputMode="search"
         value={value}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && !event.nativeEvent.isComposing && value) {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter" && value.trim() && onSubmit) {
             event.preventDefault();
+            onSubmit();
+          }
+          if (event.key === "Escape" && value) {
+            event.preventDefault();
+            event.stopPropagation();
             onChange("");
           }
         }}
@@ -87,10 +95,9 @@ export function SearchField({
         />
       ) : (
         shortcut && (
-          <span className={styles.keys} aria-hidden="true">
-            <kbd>{isMac ? <Icon name="keyboard-command-key" /> : "Ctrl"}</kbd>
-            <kbd>K</kbd>
-          </span>
+          <kbd className={styles.keys}>
+            {isMac ? <Icon name="keyboard-command-key" /> : "Ctrl"} K
+          </kbd>
         )
       )}
     </div>

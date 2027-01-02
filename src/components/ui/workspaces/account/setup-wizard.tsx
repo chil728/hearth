@@ -5,6 +5,7 @@ import { Navbar } from "../../composites/layout/navbar";
 import { DropdownMenu } from "../../composites/forms/pickers";
 import { Badge, Button, GoogleMark, Icon } from "../../primitives/base";
 import { LakeJourney } from "../../primitives/lake-journey";
+import type { Theme } from "../../primitives/theme";
 import styles from "./setup-wizard.module.css";
 
 export type SetupWizardProps = {
@@ -22,6 +23,7 @@ export type SetupWizardProps = {
   footer?: ReactNode;
   wide?: boolean;
   preview?: boolean;
+  previewTheme?: Theme;
   initial?: string;
   feedback?: ReactNode;
   pending?: boolean;
@@ -44,6 +46,7 @@ export function SetupWizard({
   footer,
   wide = false,
   preview = false,
+  previewTheme,
   initial,
   feedback,
   pending = false,
@@ -68,7 +71,12 @@ export function SetupWizard({
   }));
 
   return (
-    <div className={styles.root} data-embedded={embedded || undefined}>
+    <div
+      className={styles.root}
+      data-embedded={embedded || undefined}
+      data-wide={wide || undefined}
+      data-theme-preview={preview ? previewTheme : undefined}
+    >
       <div className={styles.view}>
         <LakeJourney progress={totalSteps > 1 ? stepIndex / (totalSteps - 1) : 1} initial={initial} />
       </div>
@@ -84,8 +92,8 @@ export function SetupWizard({
         </div>
       )}
       <Stage className={styles.stage}>
-        <div className={styles.sheet} data-wide={wide || undefined}>
-          {totalSteps > 1 && (
+        <div className={styles.sheet}>
+          {(totalSteps > 1 || preview) && (
             <div className={styles.guide}>
               <div className={styles.summary}>
                 {onStepSelect ? (
@@ -97,7 +105,7 @@ export function SetupWizard({
                     onAction={(value) => onStepSelect(Number(value))}
                   />
                 ) : (
-                  <span>{progress}</span>
+                  <span aria-hidden="true">{progress}</span>
                 )}
                 {preview && <span>僅供預覽，變更不會儲存。</span>}
               </div>
@@ -156,7 +164,7 @@ export function SetupGoogleBlock({
           <GoogleMark />
           <span className={styles.googleEmail}>{email}</span>
         </div>
-        <Badge size="sm" tone={linked ? "success" : "neutral"}>
+        <Badge tone={linked ? "success" : "neutral"}>
           {linked ? "已綁定" : "未綁定"}
         </Badge>
       </div>
@@ -192,7 +200,7 @@ export function SetupUsernameChecks({ value, id }: { value: string; id?: string 
       </div>
       {valid && value !== normalized && (
         <div className={styles.normalizedHandle}>
-          <span className={styles.normalizedLabel}>登入用戶名</span>
+          <span>登入用戶名</span>
           <span className={styles.normalizedValue}>{normalized}</span>
         </div>
       )}

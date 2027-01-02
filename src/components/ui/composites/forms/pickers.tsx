@@ -27,6 +27,7 @@ import {
   RangeCalendar as AriaRangeCalendar,
   Select as AriaSelect,
   SelectValue,
+  Text,
   TimeField,
 } from "react-aria-components";
 import { Button, Icon, type IconName, type Size } from "../../primitives/base";
@@ -43,7 +44,16 @@ function useMounted() {
   );
 }
 
-type Option = { value: string; label: string; disabled?: boolean };
+type Option = { value: string; label: string; disabled?: boolean; color?: string };
+
+function OptionLabel({ item }: { item: Option }) {
+  return (
+    <span className={styles.optionLabel}>
+      {item.color && <span className={styles.swatch} aria-hidden="true" style={{backgroundColor: item.color}} />}
+      {item.label}
+    </span>
+  );
+}
 type PickerProps = {
   label: string;
   name?: string;
@@ -80,12 +90,14 @@ function fieldProps({
 export function Select({
   options,
   hideLabel,
+  description,
   placeholder = "請選擇",
   ...props
 }: PickerProps & {
   options: readonly Option[];
   placeholder?: string;
   hideLabel?: boolean;
+  description?: string;
 }) {
   return (
     <I18nProvider locale="zh-TW">
@@ -99,9 +111,13 @@ export function Select({
       >
         {!hideLabel && <Label>{props.label}</Label>}
         <Trigger className={styles.input}>
-          <SelectValue />
+          <SelectValue<Option>>
+            {({ selectedItem, selectedText, isPlaceholder }) =>
+              isPlaceholder ? placeholder : selectedItem ? <OptionLabel item={selectedItem} /> : selectedText}
+          </SelectValue>
           <Icon name="expand-more" />
         </Trigger>
+        {description && <Text slot="description" className={styles.description}>{description}</Text>}
         {props.error && <FieldError>{props.error}</FieldError>}
         <Popover
           className={styles.popup}
@@ -114,13 +130,14 @@ export function Select({
               <ListBoxItem
                 className={styles.option}
                 textValue={item.label}
+                value={item}
                 key={item.value}
                 id={item.value}
                 isDisabled={item.disabled}
               >
                 {({ isSelected }) => (
                   <>
-                    <span>{item.label}</span>
+                    <OptionLabel item={item} />
                     {isSelected && <Icon name="check" />}
                   </>
                 )}

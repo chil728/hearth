@@ -54,7 +54,14 @@
   cursor: not-allowed;
 }
 
-.picker[data-invalid] > span {
+.description {
+  color: var(--color-text-muted);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.picker[data-invalid] > span:not(.description) {
   color: var(--color-danger);
   font-size: var(--type-small);
 }
@@ -138,6 +145,21 @@
 
 .list [role="option"] {
   justify-content: space-between;
+}
+
+.optionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.swatch {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-inner);
 }
 
 .list[role="menu"] {
@@ -241,7 +263,7 @@
 
 .calendar th {
   color: var(--color-text-muted);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   height: 26px;
   font-weight: var(--weight-medium);
 }
@@ -411,7 +433,7 @@
   .range {
     gap: var(--space-1);
     flex-wrap: nowrap;
-    font-size: var(--type-caption);
+    font-size: var(--type-small);
   }
   .range .part {
     padding-inline: 1px;
@@ -433,7 +455,7 @@
 
 @container date-field (max-width: 9.5rem) {
   .parts {
-    font-size: var(--type-caption);
+    font-size: var(--type-small);
   }
 
   .part {
@@ -451,7 +473,7 @@
 
 .clock :where(span) {
   color: var(--color-text-muted);
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
 }
 
 .column {
@@ -552,12 +574,13 @@
 }
 
 .picker[data-layout="inline"] :where(label, :global(.react-aria-Label)) {
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   line-height: 1.4;
 }
 
+.picker[data-layout="inline"] > .description,
 .picker[data-layout="inline"][data-invalid] > span {
   grid-column: 2;
 }

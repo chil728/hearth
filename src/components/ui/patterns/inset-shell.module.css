@@ -268,7 +268,7 @@
 }
 
 .brandSub {
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -289,7 +289,7 @@
 
 .groupLabel {
   padding: 2px 10px 2px;
-  font-size: var(--type-meta);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
   line-height: 1.4;
@@ -312,7 +312,7 @@
 }
 
 .themeLabel {
-  font-size: var(--type-caption);
+  font-size: var(--type-small);
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);
 }
@@ -481,17 +481,7 @@
 }
 
 .panel[data-tone="subtle"] .panelBody {
-  background: color-mix(in srgb, var(--color-bg) 35%, var(--color-surface-subtle));
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .panel[data-tone="subtle"] .panelBody {
-    background: var(--color-bg);
-  }
-}
-
-:global(:root[data-theme="dark"]) .panel[data-tone="subtle"] .panelBody {
-  background: var(--color-bg);
+  background: var(--color-panel-subtle);
 }
 
 .splitStage {

@@ -1,3 +1,24 @@
+.tones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  text-align: center;
+  font-size: var(--type-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tones [data-tone] {
+  display: block;
+  border-radius: var(--radius-control);
+  padding-block: var(--space-3);
+  margin-bottom: var(--space-1);
+  background-color: var(--tone-solid);
+  color: var(--tone-on-solid);
+  border: 1px solid var(--tone-edge);
+  font-weight: var(--weight-emphasis);
+}
+
 .palette,
 .type,
 .rules,
@@ -8,7 +29,7 @@
 }
 .palette {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: var(--space-3) var(--space-4);
 }
 .palette button {

@@ -40,7 +40,7 @@ Hearth runs directly on Node.js with [MongoDB Atlas](docs/self-hosting.md#mongod
 
 ## Previews
 
-The screenshots below come from the repository's Playwright visual regression suite (`tests/ui/site.spec.ts-snapshots/`) using sample data across light desktop and dark mobile viewports.
+The screenshots below come from the repository's Playwright visual regression suite (`tests/ui/baselines/`) using sample data across light desktop and dark mobile viewports.
 
 ### Overview and Personal Ledger
 
@@ -49,10 +49,10 @@ Balance summary, daily trend chart, recent transactions, mini calendar, and spen
 <table>
   <tr>
     <td width="76%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/HouseholdDashboard-desktop-light-win32.png" alt="Overview and personal ledger on light desktop" width="100%" />
+      <img src="tests/ui/baselines/HouseholdDashboard-desktop-light-win32.png" alt="Overview and personal ledger on light desktop" width="100%" />
     </td>
     <td width="24%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/HouseholdDashboard-mobile-dark-win32.png" alt="Overview and personal ledger on dark mobile" width="100%" />
+      <img src="tests/ui/baselines/HouseholdDashboard-mobile-dark-win32.png" alt="Overview and personal ledger on dark mobile" width="100%" />
     </td>
   </tr>
   <tr>
@@ -68,10 +68,10 @@ Month navigation, category toggles, and participant filters sit alongside the sc
 <table>
   <tr>
     <td width="76%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/CalendarWorkspace-desktop-light-win32.png" alt="Calendar workspace on light desktop" width="100%" />
+      <img src="tests/ui/baselines/CalendarWorkspace-desktop-light-win32.png" alt="Calendar workspace on light desktop" width="100%" />
     </td>
     <td width="24%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/CalendarWorkspace-mobile-dark-win32.png" alt="Calendar workspace on dark mobile" width="100%" />
+      <img src="tests/ui/baselines/CalendarWorkspace-mobile-dark-win32.png" alt="Calendar workspace on dark mobile" width="100%" />
     </td>
   </tr>
   <tr>
@@ -87,10 +87,10 @@ Settings groups profile, security, appearance, calendar, accounting, and member 
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/SettingsWorkspace-desktop-light-win32.png" alt="Settings workspace on light desktop" width="100%" />
+      <img src="tests/ui/baselines/SettingsWorkspace-desktop-light-win32.png" alt="Settings workspace on light desktop" width="100%" />
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/basics-desktop-light-win32.png" alt="UI component showcase on light desktop" width="100%" />
+      <img src="tests/ui/baselines/basics-desktop-light-win32.png" alt="UI component showcase on light desktop" width="100%" />
     </td>
   </tr>
   <tr>
@@ -106,10 +106,10 @@ The sign-in screen pairs the interactive `HearthLandscape` illustration with pas
 <table>
   <tr>
     <td width="76%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/login-desktop-light-win32.png" alt="Hearth sign-in page on light desktop with daylight lakeside cabin illustration" width="100%" />
+      <img src="tests/ui/baselines/login-desktop-light-win32.png" alt="Hearth sign-in page on light desktop with daylight lakeside cabin illustration" width="100%" />
     </td>
     <td width="24%" align="center" valign="top">
-      <img src="tests/ui/site.spec.ts-snapshots/login-mobile-dark-win32.png" alt="Hearth sign-in page on dark mobile with nighttime lakeside cabin illustration" width="100%" />
+      <img src="tests/ui/baselines/login-mobile-dark-win32.png" alt="Hearth sign-in page on dark mobile with nighttime lakeside cabin illustration" width="100%" />
     </td>
   </tr>
   <tr>
@@ -125,7 +125,7 @@ Visual decisions follow [anti-slop-ai.md](docs/anti-slop-ai.md), the [UI specifi
 | Aspect | Specification |
 | --- | --- |
 | Surfaces | Flat neutral graphite: `#FAFAFA` in light mode and `#141415` in dark mode, following OS or account preference |
-| Brand and Actions | Sky blue `#0EA5E9` for brand marks and charts; deep blue `#0369A1` for primary actions and solid active states (approx. `5.93:1` contrast with white text); tangerine `#F97316` for highlights and `:focus-visible` rings |
+| Brand and Actions | Sky blue `#0EA5E9` for brand marks and charts, deep blue `#0369A1` for primary actions, green `#15803D` for approval, orange `#F97316` for caution, and red `#DC2626` for destructive confirmations. Segments use a single neutral selection surface. |
 | Typography | Bundled `Noto Sans TC Variable` with Microsoft JhengHei and system sans-serif fallbacks; tabular numerals for vertical comparisons |
 | Icons | Google Material Symbols Rounded SVG paths sourced via [shadcn.io](https://www.shadcn.io/icons/material-symbols) and maintained in [symbols.ts](src/components/ui/foundations/symbols.ts) |
 | Illustration | [HearthLandscape](src/components/ui/primitives/hearth-landscape.tsx) (sign-in, empty ledger, `403`, and `404`) and [LakeJourney](src/components/ui/primitives/lake-journey.tsx) (`/setup` onboarding, paired with `lake-day.webp` and `lake-night.webp`) switch daylight and nighttime palettes by theme, respond only to pointer or touch interaction, and honor `prefers-reduced-motion` |
@@ -282,7 +282,7 @@ Open `http://127.0.0.1:3000` once the dev server is listening.
 - [Architecture Guide](docs/architecture.md): layer ownership, dependency rules, request flow, and HTTP status handling
 - [Self-Hosting and Maintenance Guide](docs/self-hosting.md): installation, Google OAuth and SMTP setup, Windows supervision, backup and restore, and Caddy HTTPS
 - [UI Specification](docs/ui-spec.md): color tokens, type scale, component layering, board editing, loading/empty/error states, and acceptance criteria
-- [UI refactoring plan](docs/ui-refactor-plan.md) describes proposed changes and acceptance tests.
+- [UI refactoring plan](docs/ui-refactor-plan.md) maps P0 through P5 to the implementation and regression tests.
 - [Authenticated UI tests](docs/ui-spec.md#登入後的回歸測試) cover edits and retries in an isolated workspace.
 - [anti-slop-ai.md](docs/anti-slop-ai.md): top-level UI design rules
 - [AGENTS.md](docs/AGENTS.md): repository conventions and component boundary rules

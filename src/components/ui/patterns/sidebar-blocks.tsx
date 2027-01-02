@@ -478,146 +478,76 @@ export function SettingsBlock({ onSaved }: { onSaved?: () => void } = {}) {
         onSaved?.();
       }}
     >
-      <div className={styles.settingsGrid}>
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>空間名稱</strong>
-            <Text muted small>
-              顯示在頁首與邀請訊息中
-            </Text>
-          </div>
-          <div className={styles.inlineControl}>
-            <TextField
-              label="空間名稱"
-              size="sm"
-              value={spaceName}
-              onChange={(e) => {
-                setSpaceName(e.target.value);
-                setSaved(false);
-              }}
-            />
-          </div>
-        </div>
-
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>每週起始日</strong>
-            <Text muted small>
-              套用至所有成員的行事曆檢視
-            </Text>
-          </div>
-          <div className={styles.inlineEnd}>
-            <SegmentedControl
-              label="每週起始日"
-              size="sm"
-              value={weekStart}
-              onChange={(next) => {
-                setWeekStart(next);
-                setSaved(false);
-              }}
-              options={[
-                { value: "sun", label: "週日" },
-                { value: "mon", label: "週一" },
-              ]}
-            />
-          </div>
-        </div>
-
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>通知方式</strong>
-            <Text muted small>
-              選擇行程異動與提醒的送達管道
-            </Text>
-          </div>
-          <div className={styles.inlineControl}>
-            <Select
-              label="通知方式"
-              size="sm"
-              value={reminder}
-              onChange={(val) => {
-                if (val) setReminder(val);
-                setSaved(false);
-              }}
-              options={[
-                { value: "push", label: "裝置推播" },
-                { value: "email", label: "電子郵件" },
-                { value: "both", label: "推播與信件" },
-                { value: "off", label: "僅站內提示" },
-              ]}
-            />
-          </div>
-        </div>
-
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>預設提前提醒</strong>
-            <Text muted small>
-              目前設定為活動開始前 {advanceMin} 分鐘
-            </Text>
-          </div>
-          <div className={styles.inlineControl}>
-            <Slider
-              label="預設提前提醒（分鐘）"
-              size="sm"
-              min={0}
-              max={60}
-              step={5}
-              value={advanceMin}
-              onChange={(val) => {
-                setAdvanceMin(val);
-                setSaved(false);
-              }}
-            />
-          </div>
-        </div>
-
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>行程異動即時通知</strong>
-            <Text muted small>
-              成員新增或修改活動時立即發送提醒
-            </Text>
-          </div>
-          <div className={styles.inlineEnd}>
-            <Switch
-              size="sm"
-              label="行程異動即時通知"
-              hideLabel
-              checked={notifyPush}
-              onChange={(e) => {
-                setNotifyPush(e.target.checked);
-                setSaved(false);
-              }}
-            />
-          </div>
-        </div>
-
-        <div className={styles.settingsRow}>
-          <div className={styles.settingsInfo}>
-            <strong>每週日傍晚寄送下週摘要</strong>
-            <Text muted small>
-              彙整未來七天行程與未完成準備清單
-            </Text>
-          </div>
-          <div className={styles.inlineEnd}>
-            <Switch
-              size="sm"
-              label="每週日傍晚寄送下週摘要"
-              hideLabel
-              checked={notifyDigest}
-              onChange={(e) => {
-                setNotifyDigest(e.target.checked);
-                setSaved(false);
-              }}
-            />
-          </div>
-        </div>
-      </div>
+      <Stack fullWidth>
+        <TextField
+          label="空間名稱"
+          value={spaceName}
+          onChange={(e) => {
+            setSpaceName(e.target.value);
+            setSaved(false);
+          }}
+        />
+        <Stack gap={8}>
+          <Text small>每週起始日</Text>
+          <SegmentedControl
+            label="每週起始日"
+            value={weekStart}
+            onChange={(next) => {
+              setWeekStart(next);
+              setSaved(false);
+            }}
+            options={[
+              { value: "sun", label: "週日" },
+              { value: "mon", label: "週一" },
+            ]}
+          />
+        </Stack>
+        <Select
+          label="通知方式"
+          value={reminder}
+          onChange={(val) => {
+            if (val) setReminder(val);
+            setSaved(false);
+          }}
+          options={[
+            { value: "push", label: "裝置推播" },
+            { value: "email", label: "電子郵件" },
+            { value: "both", label: "推播與信件" },
+            { value: "off", label: "僅站內提示" },
+          ]}
+        />
+        <Slider
+          label="預設提前提醒（分鐘）"
+          min={0}
+          max={60}
+          step={5}
+          value={advanceMin}
+          onChange={(val) => {
+            setAdvanceMin(val);
+            setSaved(false);
+          }}
+        />
+        <Switch
+          label="行程異動即時通知"
+          checked={notifyPush}
+          onChange={(e) => {
+            setNotifyPush(e.target.checked);
+            setSaved(false);
+          }}
+        />
+        <Switch
+          label="每週日傍晚寄送下週摘要"
+          checked={notifyDigest}
+          onChange={(e) => {
+            setNotifyDigest(e.target.checked);
+            setSaved(false);
+          }}
+        />
+      </Stack>
 
       <div className={styles.settingsFooter}>
-        {saved && <Alert tone="success">已儲存偏好設定</Alert>}
-        <Button type="button" variant="ghost" size="sm" onClick={resetDefaults}>
+        {saved && !onSaved && <Alert tone="success">已儲存偏好設定</Alert>}
+        <Button type="button" variant="ghost" tone="warning" size="sm" onClick={resetDefaults}>
           重設
         </Button>
         <Button type="submit" size="sm">

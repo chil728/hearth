@@ -281,8 +281,9 @@ export function ChecklistBlock({
       {visible.length ? (
         <ul className={styles.list}>
           {visible.map((item) => (
-            <li key={item.id} data-done={item.done || undefined}>
+            <li key={item.id}>
               <Checkbox
+                task
                 checked={item.done}
                 label={item.label}
                 onChange={() =>

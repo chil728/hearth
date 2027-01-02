@@ -24,6 +24,7 @@ import {
   SliderOutput,
   SliderThumb,
   SliderTrack,
+  Text,
 } from "react-aria-components";
 import { Icon, type Size } from "../../primitives/base";
 import { AriaIconButton } from "../../primitives/aria-button";
@@ -231,7 +232,8 @@ export function NumberField({
   step,
   hideLabel = false,
   fullWidth = false,
-}: NumericProps & { fullWidth?: boolean }) {
+  description,
+}: NumericProps & { fullWidth?: boolean; description?: string }) {
   const prevRef = useRef<number | undefined>(value ?? defaultValue);
   const [nudge, setNudge] = useState<{ dir: "up" | "down"; seq: number } | null>(null);
 
@@ -274,6 +276,7 @@ export function NumberField({
           </span>
           <AriaIconButton slot="increment" icon="add" label="增加" />
         </Group>
+        {description && <Text slot="description" className={fields.description}>{description}</Text>}
       </AriaNumberField>
     </I18nProvider>
   );

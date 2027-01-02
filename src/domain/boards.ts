@@ -6,17 +6,17 @@ export type BoardLayout = { split: number; tiles: BoardTile[] };
 export type BoardModules = Record<string, { title: string; lane: Lane; hidden?: boolean }>;
 
 export const overviewModules = {
-  balance: { title: "收支摘要", lane: "left" },
-  trend: { title: "每日收支", lane: "left" },
+  balance: { title: "收支摘要", lane: "top" },
   records: { title: "收支明細", lane: "left" },
-  calendar: { title: "月曆", lane: "right" },
+  trend: { title: "每日收支", lane: "left" },
   agenda: { title: "近期行程", lane: "right" },
+  calendar: { title: "月曆", lane: "right" },
   members: { title: "成員", lane: "right", hidden: true },
   categories: { title: "支出分類", lane: "right" },
 } satisfies BoardModules;
 
 export const systemModules = {
-  schedule: { title: "備份時間", lane: "left" },
+  schedule: { title: "備份時間", lane: "top" },
   history: { title: "備份紀錄", lane: "left" },
   policy: { title: "備份設定", lane: "left" },
   services: { title: "服務狀態", lane: "right" },

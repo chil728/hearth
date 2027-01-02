@@ -1,13 +1,18 @@
 import { evaluatePassword } from "@/domain/account-fields";
-import { useState } from "react";
+import { weekends } from "./fixtures/weekends";
+import { useRef, useState } from "react";
 import {
   Avatar,
+  BarChart,
   Badge,
   ChecklistBlock,
   ChoiceList,
   DataTable,
   MembersBlock,
   EventBlock,
+  EmptyState,
+  Skeleton,
+  type SkeletonLayout,
   PasswordStrength,
   SetupWizard,
   WheelPicker,
@@ -26,6 +31,7 @@ import {
   Drawer,
   NotificationList,
   type NotificationItem,
+  SystemOverview,
   type Notify,
   Switch,
   Select,
@@ -228,11 +234,65 @@ export function Checklist({ size }: Props) {
   );
 }
 
+const sampleTime = Date.parse("2026-12-15T17:00:00+08:00");
+
+export function SystemOverviewExample({ notify }: { notify: Notify }) {
+  const [offline, setOffline] = useState(false);
+  const [at, setTime] = useState(sampleTime);
+  const [records, setRecords] = useState(() => [
+    { kind: "manual", at: sampleTime - 3_600_000, bytes: 20480, verified: true },
+    { kind: "daily", at: sampleTime - 14 * 3_600_000, bytes: 19800, verified: true },
+    { kind: "daily", at: sampleTime - 38 * 3_600_000, bytes: 16384, verified: true },
+  ]);
+  return (
+    <Stack fullWidth gap={8} align="stretch">
+      <Switch label="模擬離線" checked={offline} onChange={(event) => setOffline(event.target.checked)} />
+      <SystemOverview
+        status={{
+          at, zone: "Asia/Taipei", mode: "boot", atlas: false, webStarted: sampleTime - 172800000,
+          dataBytes: 819200, indexBytes: 102400, freeBytes: 1073741824,
+          next: sampleTime + 36_000_000, due: false, ready: true, path: "D:\\Test-Backups",
+          failure: null, records, limits: { daily: 14, manual: 10 },
+        }}
+        stale={offline ? "offline" : null}
+        onRefresh={() => {
+          setOffline(false);
+          setTime(at + 60000);
+        }}
+        onBackup={() => {
+          const next = at + 60000;
+          setRecords([{ kind: "manual", at: next, bytes: 20480, verified: true }, ...records]);
+          setTime(next);
+          notify("已加入示範紀錄，未寫入主機。", "success");
+        }}
+      />
+    </Stack>
+  );
+}
+
 export function ConfirmExample({ size, notify }: Props & { notify: Notify }) {
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   return (
-    <>
-      <Button size={size} variant="danger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <Stack direction="row" gap={8}>
+      <Button size={size} variant="secondary" aria-haspopup="dialog" onClick={() => setLeaving(true)}>
+        離開編輯
+      </Button>
+      <ConfirmDialog
+        title="離開編輯？"
+        message="草稿只保留在目前分頁。"
+        tone="warning"
+        confirmLabel="捨棄並離開"
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        onConfirm={() => setLeaving(false)}
+        onSaveDraft={() => {
+          setLeaving(false);
+          notify("已示範儲存草稿");
+          return true;
+        }}
+      />
+      <Button size={size} variant="secondary" tone="danger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         刪除行程
       </Button>
       <ConfirmDialog
@@ -246,7 +306,7 @@ export function ConfirmExample({ size, notify }: Props & { notify: Notify }) {
           notify("已刪除示範行程");
         }}
       />
-    </>
+    </Stack>
   );
 }
 
@@ -281,6 +341,12 @@ export function DrawerExample({ size, notify }: Props & { notify: Notify }) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState({ enabled: true, when: "15" });
   const [draft, setDraft] = useState(settings);
+  const [kept, setKept] = useState<typeof settings>();
+  const [leaving, setLeaving] = useState(false);
+  function close() {
+    if (draft.enabled !== settings.enabled || draft.when !== settings.when) setLeaving(true);
+    else setOpen(false);
+  }
   return (
     <Stack direction="row" justify="center" gap={8}>
       {(["left", "right", "bottom"] as const).map((position) => (
@@ -290,7 +356,7 @@ export function DrawerExample({ size, notify }: Props & { notify: Notify }) {
           size={size}
           aria-haspopup="dialog"
           onClick={() => {
-            setDraft(settings);
+            setDraft(kept ?? settings);
             setSide(position);
             setOpen(true);
           }}
@@ -298,7 +364,25 @@ export function DrawerExample({ size, notify }: Props & { notify: Notify }) {
           {{ left: "左側", right: "右側", bottom: "底部" }[position]}
         </Button>
       ))}
-      <Drawer title="提醒設定" side={side} open={open} onClose={() => setOpen(false)}>
+      <Drawer
+        title="提醒設定"
+        side={side}
+        open={open}
+        width={side === "bottom" ? undefined : 416}
+        onClose={close}
+        footer={
+          <FormActions
+            onCancel={close}
+            submitLabel="儲存"
+            onConfirm={() => {
+              setSettings(draft);
+              setKept(undefined);
+              setOpen(false);
+              notify("已儲存提醒設定", "success");
+            }}
+          />
+        }
+      >
         <Stack gap={16}>
           <Switch
             label="行前提醒"
@@ -316,17 +400,27 @@ export function DrawerExample({ size, notify }: Props & { notify: Notify }) {
               { label: "提前 1 小時", value: "60" },
             ]}
           />
-          <FormActions
-            onCancel={() => setOpen(false)}
-            submitLabel="儲存"
-            onConfirm={() => {
-              setSettings(draft);
-              setOpen(false);
-              notify("已儲存提醒設定", "success");
-            }}
-          />
         </Stack>
       </Drawer>
+      <ConfirmDialog
+        title="離開提醒設定？"
+        message="可在這個範例中繼續編輯草稿。"
+        open={leaving}
+        confirmLabel="捨棄並離開"
+        tone="warning"
+        onClose={() => setLeaving(false)}
+        onConfirm={() => {
+          setKept(undefined);
+          setLeaving(false);
+          setOpen(false);
+        }}
+        onSaveDraft={() => {
+          setKept(draft);
+          setLeaving(false);
+          setOpen(false);
+          return true;
+        }}
+      />
     </Stack>
   );
 }
@@ -455,7 +549,58 @@ export function InteractiveTable({ size }: Props) {
   );
 }
 
-export function CardGallery({ notify }: { notify: Notify }) {
+const skeletonOptions = [
+  { label: "明細", value: "list" },
+  { label: "行事曆", value: "calendar" },
+  { label: "圖表", value: "chart" },
+  { label: "個人資料", value: "profile" },
+  { label: "總覽", value: "summary" },
+] as const;
+
+export function SkeletonExample() {
+  const [layout, setLayout] = useState<SkeletonLayout>("list");
+  const selected = skeletonOptions.find((item) => item.value === layout);
+  return (
+    <Stack gap={16}>
+      <Select
+        size="sm"
+        label="骨架版面"
+        options={skeletonOptions}
+        value={layout}
+        onChange={(value) => {
+          const next = skeletonOptions.find((item) => item.value === value);
+          if (next) setLayout(next.value);
+        }}
+      />
+      <Skeleton variant={layout} label={`正在載入${selected?.label}`} />
+    </Stack>
+  );
+}
+
+export function EmptyResults({ size }: Props) {
+  const search = useRef<{ focus: () => void }>(null);
+  const [query, setQuery] = useState("聚餐");
+  const events = ["河濱野餐", "圖書館還書"].filter((title) => title.includes(query.trim()));
+  return (
+    <Stack gap={16}>
+      <SearchField ref={search} label="搜尋行程標題" size={size} value={query} onChange={setQuery} />
+      {events.length ? events.map((title) => <Text key={title}>{title}</Text>) : (
+        <EmptyState
+          title="找不到符合的行程"
+          icon="search"
+          action={<Button variant="outline" size={size} onClick={() => {
+            setQuery("");
+            search.current?.focus();
+          }}>清除篩選</Button>}
+        />
+      )}
+    </Stack>
+  );
+}
+
+export function CardGallery() {
+  const [details, setDetails] = useState(false);
+  const [reminder, setReminder] = useState(false);
   const [scope, setScope] = useState<"family" | "admin">("family");
   const [checked, setChecked] = useState<string[]>(["water", "mat"]);
   const tasks = [
@@ -473,7 +618,6 @@ export function CardGallery({ notify }: { notify: Notify }) {
 
   return (
     <Stack gap={16}>
-      {/* Row 1: Image + Description Cover Card + Horizontal-Split Card (水平分隔卡片) */}
       <CardRow columns={2}>
         <Card
           variant="default"
@@ -486,10 +630,6 @@ export function CardGallery({ notify }: { notify: Notify }) {
               已確認
             </Badge>
           }
-          tags={[
-            { label: "出遊聚餐", tone: "info" },
-            { label: "3 位成員" },
-          ]}
           footer={
             <>
               <Stack direction="row" gap={8}>
@@ -500,49 +640,37 @@ export function CardGallery({ notify }: { notify: Notify }) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => notify("已開啟河濱野餐詳情")}
+                aria-expanded={details}
+                onClick={() => setDetails(!details)}
               >
-                查看詳情
+                {details ? "收合詳情" : "查看詳情"}
               </Button>
             </>
           }
         >
-          <Text small>攜帶野餐墊、柑橘水果與輕食餐盒，午後順道前往市立圖書館還書。</Text>
+          {details && <Text>在南門集合。午餐後去市立圖書館還書。</Text>}
         </Card>
 
         <Card
           variant="elevated"
           splitHorizontal
-          leading={<CardDateBadge month="12月" day={13} />}
-          title="2026 週末與日常摘要"
-          subtitle="水平分隔卡片：上方重點區、下方明細與進度"
-          metric={{
-            value: "104",
-            unit: "天",
-            detail: "2026 全年週末天數，占平年 365 天之 28%",
-          }}
+          title="2026 年週末"
+          metric={{ value: "104", unit: "天" }}
           meta={[
-            { label: "平日天數", value: "261 天" },
-            { label: "每月範圍", value: "8 – 10 天" },
+            { label: "平日", value: "261 天" },
+            { label: "每月週末", value: "8 – 10 天" },
           ]}
-          footer={
-            <Text small muted>
-              依據 2026 實際日曆統計
-            </Text>
-          }
         >
-          <Progress label="週末占比" size="sm" value={104} max={365} />
+          <BarChart title="每月週末天數" size="sm" data={weekends} unit=" 天" />
         </Card>
       </CardRow>
 
-      {/* Row 2: Vertical-Split Profile Card (垂直分隔卡片) + Interactive Checklist Card */}
       <CardRow columns={2}>
         <Card
           variant="default"
           orientation="horizontal"
           media={<Avatar name="小安" src="/ui/aidan.svg" size="lg" />}
           title="小安"
-          subtitle="垂直分隔卡片：成員與分工資訊"
           action={
             <Badge size="sm" tone="info">
               成員
@@ -561,7 +689,6 @@ export function CardGallery({ notify }: { notify: Notify }) {
         <Card
           variant="subtle"
           title="出遊行前準備"
-          subtitle={`已完成 ${checked.length} 項，尚餘 ${tasks.length - checked.length} 項`}
           action={
             <Badge
               size="sm"
@@ -595,72 +722,39 @@ export function CardGallery({ notify }: { notify: Notify }) {
         <Card
           variant="interactive"
           padding={16}
-          leading={<Icon name="group-outline" />}
-          title="與成員共享"
-          subtitle="所有成員可檢視、新增並編輯行程"
+          title="成員可編輯"
+          subtitle="所有成員都能新增、修改行程。"
           selected={scope === "family"}
           onClick={() => setScope("family")}
-          footer={
-            <Text small muted>
-              {scope === "family" ? "目前已套用" : "點擊切換為共享"}
-            </Text>
-          }
+          action={scope === "family" && <Icon name="check" />}
         />
-
         <Card
           variant="interactive"
           padding={16}
-          leading={<Icon name="home-outline" />}
-          title="僅限管理員編輯"
-          subtitle="成員僅能檢視行事曆，由管理員統一維護"
+          title="僅管理員可編輯"
+          subtitle="其他成員只能查看行程。"
           selected={scope === "admin"}
           onClick={() => setScope("admin")}
-          footer={
-            <Text small muted>
-              {scope === "admin" ? "目前已套用" : "點擊切換為僅管理員"}
-            </Text>
-          }
+          action={scope === "admin" && <Icon name="check" />}
         />
       </CardRow>
 
-      <CardRow columns={3}>
+      <CardRow columns={2}>
         <Card
           variant="outline"
           padding={16}
-          leading={<Icon name="article-outline" />}
-          title="線框說明卡"
-          subtitle="開放版面與規則摘要"
-          footer={
-            <Text small muted>
-              3 位成員共用
-            </Text>
-          }
-        >
-          <Text small>以透明底面與清晰細框承載次要資訊，避免過度堆疊陰影。</Text>
-        </Card>
-
-        <Card
-          variant="accent"
-          padding={16}
-          leading={<Icon name="notifications-outline" />}
-          title="外婆生日提醒"
-          subtitle="2026 年 12 月 16 日"
-          metric={{ value: "3", unit: "天後" }}
-          footer={<Text small>提前預訂水果蛋糕</Text>}
+          leading={<CardDateBadge month="12月" day={16} />}
+          title="外婆生日"
+          subtitle="12 月 16 日，全天"
+          footer={<Text>提前預訂水果蛋糕</Text>}
         />
-
         <Card
-          variant="dashed"
+          variant={reminder ? "accent" : "dashed"}
           padding={16}
-          leading={<Icon name="add" />}
-          title="建立新家庭相簿"
-          subtitle="集中整理週末出遊照片與備忘"
-          onClick={() => notify("已開啟建立相簿流程", "info")}
-          footer={
-            <Text small muted>
-              點擊新增自訂群組
-            </Text>
-          }
+          title={reminder ? "取消蛋糕提醒" : "設定蛋糕提醒"}
+          subtitle="12 月 15 日 17:00"
+          selected={reminder}
+          onClick={() => setReminder(!reminder)}
         />
       </CardRow>
     </Stack>

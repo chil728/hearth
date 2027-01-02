@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../primitives/base";
 import { Dialog, useToast } from "../composites/feedback/feedback";
 import { Stack } from "../composites/layout/layout";
@@ -12,6 +12,8 @@ export function Preview({
   sample,
   wide,
   stretch,
+  href,
+  defer,
   children,
 }: {
   title: string;
@@ -19,9 +21,21 @@ export function Preview({
   sample: string;
   wide?: boolean;
   stretch?: boolean;
+  href?: string;
+  defer?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const article = useRef<HTMLElement>(null);
+  const [ready, setReady] = useState(!defer);
+  useEffect(() => {
+    if (ready || !defer || !article.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setReady(true);
+    }, { rootMargin: "500px 0px" });
+    observer.observe(article.current);
+    return () => observer.disconnect();
+  }, [defer, ready]);
   const { notify, toast, dismiss } = useToast();
   const code = `import { ${name} } from "@/components/ui";\n\n${sample}`;
   async function copy() {
@@ -33,12 +47,13 @@ export function Preview({
     }
   }
   return (
-    <article className={styles.preview} data-wide={wide}>
+    <article className={styles.preview} ref={article} data-wide={wide} onFocusCapture={() => setReady(true)}>
       <div className={styles.top}>
         <h2>
           {title}
           <span lang="en">{name}</span>
         </h2>
+        {href && <IconButton href={href} label={`單獨查看${title}`} icon="open-in-new" />}
         {sample && (
           <IconButton
             label={`查看 ${name} 程式碼`}
@@ -49,7 +64,7 @@ export function Preview({
         )}
       </div>
       <div className={styles.stage} data-stretch={stretch}>
-        {children}
+        {ready || !defer ? children : <div className={styles.reserve} aria-hidden="true" />}
       </div>
       <Dialog
         title={name}
